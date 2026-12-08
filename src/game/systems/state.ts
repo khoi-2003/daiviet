@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { CourtProfile, DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 7;
+export const GAME_STATE_VERSION = 8;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -60,6 +60,7 @@ export function createCourtProfile(id: NationId): CourtProfile {
     },
   };
   const profile = JSON.parse(JSON.stringify(profiles[id])) as CourtProfile;
+  profile.governmentModel = 'chancellor';
   profile.chiefMinister = {
     id: id + '-chief',
     name: id === 'daiviet' ? 'Lê Sát' : 'Đại thần phụ chính',
@@ -172,7 +173,7 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     nations,
     provinceOwners,
     provinceArmies,
-    provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),
+    provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),\n    localGovernors,\n    provinceAdministration,\n    administrativeReform: campaignEra >= 1460 ? 'thirteen-circuits' : 'five-circuits',\n    mapDetailLevel: 'regional',
     diplomacy,
     history: [
       {
