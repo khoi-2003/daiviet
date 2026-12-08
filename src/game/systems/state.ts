@@ -149,7 +149,7 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
   const localGovernors: NonNullable<GameState['localGovernors']> = {};
   const provinceAdministration: NonNullable<GameState['provinceAdministration']> = {};
   for (const [index, province] of PROVINCES.entries()) {
-    const governorName = playerNation === 'daiviet'
+    const governorName = provinceOwners[province.id] === 'daiviet'
       ? ['Nguyễn Văn An', 'Trần Công', 'Lê Bá', 'Phạm Hữu', 'Đỗ Cảnh'][index % 5]
       : ['Quan trấn thủ', 'Đại thần địa phương', 'Tướng giữ thành'][index % 3];
     localGovernors[province.id] = {
