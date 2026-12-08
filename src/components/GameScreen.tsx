@@ -5,6 +5,7 @@ import {
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { computeEconomy } from '@/game/systems/economy';
+import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
 import { areAtWar } from '@/game/systems/state';
 import { declareWar, makePeace, moveArmy, resolveBattle } from '@/game/systems/military';
@@ -22,7 +23,7 @@ interface Props {
   onExit: () => void;
 }
 
-type LeftTab = 'nation' | 'diplomacy' | 'log';
+type LeftTab = 'nation' | 'court' | 'diplomacy' | 'log';
 
 export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null);
@@ -37,6 +38,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const player = state.nations[state.playerNation];
   const economy = useMemo(() => computeEconomy(state, state.playerNation), [state]);
   const relations = useMemo(() => listRelations(state, state.playerNation), [state]);
+  const councilAdvice = useMemo(() => getCouncilAdvice(state, state.playerNation), [state]);
+  const court = player.court;
   const provinceInfo = selectedProvinceId ? getProvinceInfo(state, selectedProvinceId) : undefined;
   const selectedProvinceBuildings = selectedProvinceId ? (state.provinceBuildings?.[selectedProvinceId] ?? []) : [];
 
@@ -76,6 +79,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const result = buildProvinceBuilding(nextState, selectedProvinceId, type);
     if (result.success) onStateChange(nextState);
     flash(result.message);
+  };
+
+  const handleCouncilPolicy = (policyId: PolicyId) => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const success = enactCouncilPolicy(nextState, nextState.playerNation, policyId);
+    if (success) onStateChange(nextState);
+    flash(success ? 'Triều đình đã thi hành quyết sách.' : 'Không thể thi hành quyết sách này với tình hình hiện tại.');
   };
 
   const handleRecruit = (kind: 'army' | 'navy') => {
@@ -316,6 +326,72 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   </ul>
                 </div>
               </>
+            )}
+
+            {leftTab === 'court' && (
+              <div className="space-y-4">
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="text-xs text-[#8a7355]">Người đứng đầu triều đình</p>
+                  <p className="mt-1 text-lg font-bold">{court?.rulerTitle ?? 'Quốc chủ'} {court?.rulerName ?? player.name}</p>
+                  <p className="mt-1 text-xs text-[#6b543c]">Mục tiêu lâu dài: {{
+                    prosperity: 'Phồn vinh kinh tế', expansion: 'Mở rộng bờ cõi', security: 'An ninh quốc gia',
+                    influence: 'Mở rộng ảnh hưởng', stability: 'Ổn định trong nước',
+                  }[court?.longTermGoal ?? 'stability']}</p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {([
+                      ['Quân sự', court?.traits.military],
+                      ['Chính trị', court?.traits.politics],
+                      ['Kinh tế', court?.traits.economy],
+                      ['Trí tuệ', court?.traits.wisdom],
+                      ['Tham vọng', court?.traits.ambition],
+                      ['Nhân từ', court?.traits.benevolence],
+                      ['Đa nghi', court?.traits.suspicion],
+                      ['Quyết đoán', court?.traits.decisiveness],
+                    ] as const).map(([label, value]) => (
+                      <div key={label} className="rounded bg-[#f7efd9] px-2 py-1.5">
+                        <div className="flex justify-between text-xs"><span>{label}</span><strong>{value ?? 50}</strong></div>
+                        <div className="mt-1 h-1.5 rounded bg-[#d8c79c]">
+                          <div className="h-1.5 rounded bg-[#7d9b5e]" style={{ width: `${value ?? 50}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+                <section>
+                  <p className="font-semibold mb-2">Các đại thần trong triều</p>
+                  <div className="space-y-2">
+                    {(court?.ministers ?? []).map((minister) => (
+                      <div key={minister.id} className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium">{minister.name}</span>
+                          <span className="text-[11px] text-[#8a7355]">Tài năng {minister.skill}</span>
+                        </div>
+                        <div className="mt-1 text-[11px] text-[#6b543c]">
+                          Trung thành {minister.loyalty} · Tham vọng {minister.ambition} · Liêm chính {minister.integrity}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+                <section>
+                  <p className="font-semibold mb-1">Tấu nghị và quyết sách</p>
+                  <p className="text-xs text-[#8a7355] mb-2">Đại thần đánh giá tình hình quốc gia và đề xuất phương án. Bạn có quyền chấp thuận hoặc tự điều hành theo ý mình.</p>
+                  <div className="space-y-2">
+                    {councilAdvice.length ? councilAdvice.map((advice) => (
+                      <div key={advice.id} className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                        <p className="font-semibold">{advice.title}</p>
+                        <p className="mt-1 text-xs text-[#6b543c]">{advice.reason}</p>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#8a7355]">Đề xuất bởi {advice.minister}</span>
+                          <button onClick={() => handleCouncilPolicy(advice.id)} className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white">Chấp thuận</button>
+                        </div>
+                      </div>
+                    )) : (
+                      <p className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3 text-xs text-[#6b543c]">Triều đình chưa có đề xuất cấp thiết. Bạn có thể tự xây dựng, tuyển quân hoặc điều chỉnh ngoại giao.</p>
+                    )}
+                  </div>
+                </section>
+              </div>
             )}
 
             {leftTab === 'diplomacy' && (
