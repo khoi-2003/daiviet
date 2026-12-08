@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Side = 'player' | 'enemy';
 type UnitKind = 'infantry' | 'archer' | 'cavalry' | 'elephant' | 'navy';
@@ -67,6 +67,7 @@ export default function BattleScreen(props: Props) {
   const [tactic, setTactic] = useState<'assault' | 'defence' | 'ambush'>('assault');
   const [skillUsed, setSkillUsed] = useState(false);
   const [moraleBuff, setMoraleBuff] = useState(false);
+  const finished = useRef(false);
   const active = units.find(u => u.id === selected);
   const playerAlive = units.filter(u => u.side === 'player');
   const enemyAlive = units.filter(u => u.side === 'enemy');
@@ -78,6 +79,8 @@ export default function BattleScreen(props: Props) {
     else if (playerAlive.length === 0) finish('defeat');
   }, [enemyAlive.length, playerAlive.length]);
   const finish = (outcome: BattleResult['outcome'], nextUnits = units) => {
+    if (finished.current) return;
+    finished.current = true;
     const lost = (side: Side) => {
       const original = side === 'player' ? Math.max(1, props.playerForce) : Math.max(1, props.enemyForce);
       const remaining = nextUnits.filter(u => u.side === side).reduce((n, u) => n + u.hp, 0);
@@ -122,9 +125,6 @@ export default function BattleScreen(props: Props) {
     } else if (skill === 'ambush') {
       setTactic('ambush');
       setEvent('Chủ soái ra lệnh phục kích: quân ẩn trong rừng được tăng sức đánh.');
-    } else if (skill === 'defence') {
-      setTactic('defence');
-      setEvent('Chủ soái hạ lệnh giữ trận tuyến, củng cố thế phòng ngự.');
     } else if (skill === 'defence') {
       setTactic('defence');
       setEvent('Chủ soái hạ lệnh giữ trận tuyến, củng cố thế phòng ngự.');
