@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight,
+  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight, BookOpen,
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import BattleScreen from './BattleScreen';
@@ -19,6 +19,7 @@ import { saveGame } from '@/game/systems/save';
 import { advanceMonth } from '@/game/systems/turnLoop';
 import { BUILDING_DEFINITIONS, buildProvinceBuilding } from '@/game/systems/buildings';
 import { getProvinceInfo, hexColor, NATION_LABEL, RELATION_LABEL, TERRAIN_LABEL } from '@/game/selectors';
+import { commandCapacity, MINISTRY_INFO, TECHNOLOGIES, researchTechnology, type MinistryTrack } from '@/game/systems/technology';
 import type { BuildingType, GameEvent, GameState, NationId } from '@/game/types';
 
 interface Props {
@@ -27,8 +28,8 @@ interface Props {
   onExit: () => void;
 }
 
-type LeftTab = 'nation' | 'court' | 'diplomacy' | 'log';
-type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; fortLevel: number; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number; attackerTemperament?: string; defenderTemperament?: string };
+type LeftTab = 'nation' | 'court' | 'technology' | 'diplomacy' | 'log';
+type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; attackerCommandCapacity: number; defenderCommandCapacity: number; fortLevel: number; settlementSize: 'small' | 'medium' | 'large'; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number; attackerTemperament?: string; defenderTemperament?: string };
 
 export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null);
@@ -50,7 +51,11 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const defenderGeneral = state.nations[pending.defender].court?.ministers.find(m => m.role === 'military' && !m.office?.startsWith('Đã '));
     const province = PROVINCE_BY_ID[pending.provinceId];
     const fortress = (state.provinceBuildings?.[pending.provinceId] ?? []).filter(b => b.type === 'fortress').reduce((sum, b) => sum + b.level, 0);
-    setActiveBattle({ provinceId: pending.provinceId, fromProvinceId: pending.fromProvinceId, attacker: pending.attacker, defender: pending.defender, attackerForce: state.provinceArmies[pending.fromProvinceId] ?? 0, defenderForce: state.provinceArmies[pending.provinceId] ?? 0, fortLevel: (province?.fortLevel ?? 0) + fortress, attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân địch', attackerSkill: attackerGeneral?.skill ?? 55, defenderGeneral: defenderGeneral?.name ?? 'Tướng trấn thủ', defenderSkill: defenderGeneral?.skill ?? 50, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament });
+    const attackerSkill = attackerGeneral?.skill ?? 55;
+    const defenderSkill = defenderGeneral?.skill ?? state.localGovernors?.[pending.provinceId]?.militarySkill ?? 50;
+    const attackerCapacity = commandCapacity(state, attackerSkill, pending.attacker);
+    const defenderCapacity = commandCapacity(state, defenderSkill, pending.defender) + (province?.fortLevel ?? 0) * 4;
+    setActiveBattle({ provinceId: pending.provinceId, fromProvinceId: pending.fromProvinceId, attacker: pending.attacker, defender: pending.defender, attackerForce: state.provinceArmies[pending.fromProvinceId] ?? 0, defenderForce: state.provinceArmies[pending.provinceId] ?? 0, attackerCommandCapacity: attackerCapacity, defenderCommandCapacity: defenderCapacity, fortLevel: (province?.fortLevel ?? 0) + fortress, settlementSize: SETTLEMENTS_BY_PROVINCE[pending.provinceId]?.find(item => item.kind === 'citadel')?.scale ?? 'small', attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân địch', attackerSkill, defenderGeneral: defenderGeneral?.name ?? state.localGovernors?.[pending.provinceId]?.name ?? 'Tướng trấn thủ', defenderSkill, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament });
   }, [state.pendingBattle, activeBattle, state]);
 
   const player = state.nations[state.playerNation];
@@ -274,11 +279,15 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const defenderGeneral = state.nations[defender].court?.ministers.find(m => m.role === 'military' && !m.office?.startsWith('Đã '));
     const province = PROVINCE_BY_ID[selectedProvinceId];
     const fortress = (state.provinceBuildings?.[selectedProvinceId] ?? []).filter(b => b.type === 'fortress').reduce((sum, b) => sum + b.level, 0);
+    const attackerSkill = attackerGeneral?.skill ?? 55;
+    const defenderSkill = defenderGeneral?.skill ?? state.localGovernors?.[selectedProvinceId]?.militarySkill ?? 50;
+    const attackerCapacity = commandCapacity(state, attackerSkill, state.playerNation);
+    const defenderCapacity = commandCapacity(state, defenderSkill, defender) + (province?.fortLevel ?? 0) * 4;
     setActiveBattle({
       provinceId: selectedProvinceId, fromProvinceId, attacker: state.playerNation, defender,
-      attackerForce, defenderForce, fortLevel: (province?.fortLevel ?? 0) + fortress,
-      attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân ta', attackerSkill: attackerGeneral?.skill ?? 55,
-      defenderGeneral: defenderGeneral?.name ?? 'Tướng trấn thủ', defenderSkill: defenderGeneral?.skill ?? 50, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament,
+      attackerForce, defenderForce, attackerCommandCapacity: attackerCapacity, defenderCommandCapacity: defenderCapacity, fortLevel: (province?.fortLevel ?? 0) + fortress, settlementSize: SETTLEMENTS_BY_PROVINCE[selectedProvinceId]?.find(item => item.kind === 'citadel')?.scale ?? 'small',
+      attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân ta', attackerSkill,
+      defenderGeneral: defenderGeneral?.name ?? state.localGovernors?.[selectedProvinceId]?.name ?? 'Tướng trấn thủ', defenderSkill, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament,
     });
   };
 
@@ -286,8 +295,12 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     if (!activeBattle) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const { provinceId, fromProvinceId, attacker, defender, attackerForce, defenderForce } = activeBattle;
-    const attackerSurvivors = Math.max(0, attackerForce - result.attackerLosses);
-    const defenderSurvivors = Math.max(0, defenderForce - result.defenderLosses);
+    const attackerCommitted = Math.min(attackerForce, activeBattle.attackerCommandCapacity);
+    const defenderCommitted = Math.min(defenderForce, activeBattle.defenderCommandCapacity);
+    const attackerReserve = Math.max(0, attackerForce - attackerCommitted);
+    const defenderReserve = Math.max(0, defenderForce - defenderCommitted);
+    const attackerSurvivors = Math.max(0, attackerCommitted - result.attackerLosses);
+    const defenderSurvivors = Math.max(0, defenderCommitted - result.defenderLosses);
     const playerIsAttacker = attacker === nextState.playerNation;
     const playerWon = result.outcome === 'victory';
     const playerRetreated = result.outcome === 'retreat';
@@ -295,18 +308,18 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     nextState.pendingBattle = undefined;
     if (attackersCapture) {
       nextState.provinceOwners[provinceId] = attacker;
-      nextState.provinceArmies[fromProvinceId] = 0;
+      nextState.provinceArmies[fromProvinceId] = attackerReserve;
       nextState.provinceArmies[provinceId] = attackerSurvivors;
       nextState.nations[defender].stability = Math.max(0, nextState.nations[defender].stability - 5);
       if (playerIsAttacker) nextState.nations[attacker].resources.prestige += 5;
       if (!playerIsAttacker && playerRetreated) {
         const retreatTo = (PROVINCE_BY_ID[provinceId]?.neighbors ?? []).find(id => nextState.provinceOwners[id] === defender);
-        if (retreatTo) nextState.provinceArmies[retreatTo] = (nextState.provinceArmies[retreatTo] ?? 0) + defenderSurvivors;
+        if (retreatTo) nextState.provinceArmies[retreatTo] = (nextState.provinceArmies[retreatTo] ?? 0) + defenderSurvivors + defenderReserve;
       }
       nextState.history.push({ year: nextState.currentYear, text: `${PROVINCE_BY_ID[provinceId]?.name ?? provinceId} thất thủ sau trận đánh chiến thuật; quân ${nextState.nations[attacker].name} kiểm soát địa bàn.` });
     } else {
-      nextState.provinceArmies[fromProvinceId] = attackerSurvivors;
-      nextState.provinceArmies[provinceId] = defenderSurvivors;
+      nextState.provinceArmies[fromProvinceId] = attackerSurvivors + attackerReserve;
+      nextState.provinceArmies[provinceId] = defenderSurvivors + defenderReserve;
       nextState.history.push({ year: nextState.currentYear, text: playerRetreated ? `Quân ${nextState.nations[state.playerNation].name} rút khỏi chiến trường tại ${PROVINCE_BY_ID[provinceId]?.name ?? provinceId}.` : `Quân ${nextState.nations[defender].name} giữ được ${PROVINCE_BY_ID[provinceId]?.name ?? provinceId} sau trận phòng thủ.` });
     }
     for (const nationId of [attacker, defender]) {
@@ -441,6 +454,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               [
                 ['nation', 'Quốc gia', Crown],
                 ['court', 'Triều đình', Users],
+                ['technology', 'Công nghệ', BookOpen],
                 ['diplomacy', 'Ngoại giao', ScrollText],
                 ['log', 'Sử sách', MapIcon],
               ] as const
@@ -762,6 +776,48 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               </div>
             )}
 
+
+            {leftTab === 'technology' && (
+              <section className="space-y-3">
+                <div>
+                  <p className="font-semibold text-base">Bách khoa triều chính</p>
+                  <p className="mt-1 text-xs text-[#6b543c]">Sáu bộ phụ trách sáu nhánh nghiên cứu. Nghiên cứu tiêu tốn tiền đồng và lương thực; các cấp sau cần hoàn thành tiền đề.</p>
+                </div>
+                {(['personnel', 'finance', 'rites', 'military', 'justice', 'works'] as MinistryTrack[]).map((ministry) => (
+                  <section key={ministry} className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                    <h3 className="font-bold text-[#4a3826]">{MINISTRY_INFO[ministry].name}</h3>
+                    <p className="mb-2 text-[11px] text-[#8a7355]">{MINISTRY_INFO[ministry].focus}</p>
+                    <div className="space-y-2">
+                      {TECHNOLOGIES.filter(tech => tech.ministry === ministry).map(tech => {
+                        const level = state.technologies?.[tech.id] ?? 0;
+                        const copperCost = 180 + level * 140;
+                        const riceCost = 25 + level * 15;
+                        const locked = tech.prerequisites?.some(id => (state.technologies?.[id] ?? 0) < 1) ?? false;
+                        return <div key={tech.id} className="border-t border-[#d2c19a] pt-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold">{tech.name} · cấp {level}/{tech.maxLevel}</p>
+                              <p className="mt-0.5 text-[11px] text-[#6b543c]">{tech.description}</p>
+                              {locked && <p className="mt-1 text-[10px] text-[#9b5138]">Chưa đủ nghiên cứu tiền đề</p>}
+                            </div>
+                            <button disabled={level >= tech.maxLevel || locked || player.resources.copperCash < copperCost || player.resources.rice < riceCost} onClick={() => {
+                              const next = JSON.parse(JSON.stringify(state)) as GameState;
+                              const result = researchTechnology(next, tech.id);
+                              if (result.success) onStateChange(next);
+                              flash(result.message);
+                            }} className="shrink-0 rounded bg-[#6d7f4d] px-2 py-1 text-[10px] text-white disabled:cursor-not-allowed disabled:bg-[#b7aa8d]">
+                              {level >= tech.maxLevel ? 'Tối đa' : locked ? 'Khóa' : 'Nghiên cứu · ' + copperCost + 'đ / ' + riceCost + ' lúa'}
+                            </button>
+                          </div>
+                        </div>;
+                      })}
+                    </div>
+                  </section>
+                ))}
+                <p className="text-[10px] text-[#8a7355]">Hộ bộ tăng lúa, kho lương và thương thu; Binh bộ tăng hiệu quả quân; Lại bộ và một số nhánh Binh bộ tăng năng lực chỉ huy; Hình bộ và Công bộ mở chiến thuật dã chiến.</p>
+              </section>
+            )}
+
             {leftTab === 'diplomacy' && (
               <ul className="space-y-3">
                 {relations.map((rel) => (
@@ -1056,9 +1112,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           provinceTerrain={PROVINCE_BY_ID[activeBattle.provinceId]?.terrain ?? 'plains'}
           playerName={state.nations[state.playerNation].name}
           enemyName={state.nations[state.playerNation === activeBattle.attacker ? activeBattle.defender : activeBattle.attacker].name}
-          playerForce={state.playerNation === activeBattle.attacker ? activeBattle.attackerForce : activeBattle.defenderForce}
-          enemyForce={state.playerNation === activeBattle.attacker ? activeBattle.defenderForce : activeBattle.attackerForce}
+          playerForce={Math.min(state.playerNation === activeBattle.attacker ? activeBattle.attackerForce : activeBattle.defenderForce, state.playerNation === activeBattle.attacker ? activeBattle.attackerCommandCapacity : activeBattle.defenderCommandCapacity)}
+          enemyForce={Math.min(state.playerNation === activeBattle.attacker ? activeBattle.defenderForce : activeBattle.attackerForce, state.playerNation === activeBattle.attacker ? activeBattle.defenderCommandCapacity : activeBattle.attackerCommandCapacity)}
           fortLevel={activeBattle.fortLevel}
+          settlementSize={activeBattle.settlementSize}
           playerIsAttacker={state.playerNation === activeBattle.attacker}
           playerGeneral={state.playerNation === activeBattle.attacker ? activeBattle.attackerGeneral : activeBattle.defenderGeneral}
           playerSkill={state.playerNation === activeBattle.attacker ? activeBattle.attackerSkill : activeBattle.defenderSkill}
@@ -1066,6 +1123,9 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           enemySkill={state.playerNation === activeBattle.attacker ? activeBattle.defenderSkill : activeBattle.attackerSkill}
           playerTemperament={state.playerNation === activeBattle.attacker ? activeBattle.attackerTemperament : activeBattle.defenderTemperament}
           enemyTemperament={state.playerNation === activeBattle.attacker ? activeBattle.defenderTemperament : activeBattle.attackerTemperament}
+          playerCommandCapacity={state.playerNation === activeBattle.attacker ? activeBattle.attackerCommandCapacity : activeBattle.defenderCommandCapacity}
+          enemyCommandCapacity={state.playerNation === activeBattle.attacker ? activeBattle.defenderCommandCapacity : activeBattle.attackerCommandCapacity}
+          technologies={state.technologies}
           onFinish={handleBattleFinish}
         />
       )}

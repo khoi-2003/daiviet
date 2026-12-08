@@ -225,6 +225,8 @@ export interface GameState {
   provinceOwners: Record<string, NationId>;
   provinceArmies: Record<string, number>;
   provinceBuildings: Record<string, ProvinceBuilding[]>;
+  /** Levels of the six-ministry technology tracks, keyed by technology id. */
+  technologies?: Record<string, number>;
   localGovernors?: Record<string, LocalGovernor>;
   provinceAdministration?: Record<string, { taxRate: number; order: number; prosperity: number; corruption: number }>;
   administrativeReform?: 'five-circuits' | 'twelve-circuits' | 'thirteen-circuits';

@@ -79,6 +79,7 @@ export function loadGame(slotId: string): GameState | undefined {
       mapDetailLevel?: GameState['mapDetailLevel'];
       pendingCrisis?: GameState['pendingCrisis'];
       socialEventCooldown?: number;
+      technologies?: Record<string, number>;
     };
 
     if (slot.data.version === 1) {
@@ -148,6 +149,7 @@ export function loadGame(slotId: string): GameState | undefined {
     legacy.mapDetailLevel = legacy.mapDetailLevel ?? 'regional';
     legacy.pendingCrisis = legacy.pendingCrisis;
     legacy.socialEventCooldown = legacy.socialEventCooldown ?? 0;
+    legacy.technologies = legacy.technologies ?? {};
     for (const nation of Object.values(legacy.nations)) {
       if (nation.court) {
         nation.court.examCandidates = nation.court.examCandidates ?? [];
