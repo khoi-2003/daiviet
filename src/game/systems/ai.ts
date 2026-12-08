@@ -225,6 +225,28 @@ export function runAiTurn(state: GameState, nation: NationId): void {
     }
   }
 
+  // A court may exploit an enemy already fighting another neighbor, creating an opportunistic second front.
+  const coalitionTarget = [...borderingNations]
+    .filter((other) => !areAtWar(state, nation, other))
+    .filter((other) => listRelations(state, other).some((entry) => entry.relation === 'war' && entry.other !== nation))
+    .map((other) => ({ other, power: computeStrength(state, other).power }))
+    .filter((entry) => strength.power > entry.power * 0.92)
+    .sort((a, b) => a.power - b.power)[0];
+  const coordinationChance = Math.max(0.02, Math.min(0.42,
+    0.08 + profile.traits.politics * 0.002 + profile.traits.ambition * 0.0015
+    - profile.traits.suspicion * 0.001));
+  if (coalitionTarget && Math.random() < coordinationChance) {
+    const existingEnemy = listRelations(state, coalitionTarget.other).find((entry) => entry.relation === 'war');
+    if (existingEnemy && borderingNations.has(existingEnemy.other)) {
+      declareWar(state, nation, existingEnemy.other);
+      state.history.push({
+        year: state.currentYear,
+        text: 'Hội đồng cơ mật ' + ns.name + ' nhận thấy đối phương đang sa lầy ở mặt trận khác và quyết định phối hợp gây sức ép từ hướng mới.',
+      });
+      return;
+    }
+  }
+
   // Exhausted or cautious rulers seek peace; ambitious rulers may prolong a costly war.
   if (ns.warExhaustion > 35) {
     const peaceChance = Math.min(0.92, 0.25 + profile.traits.wisdom * 0.004 + profile.traits.politics * 0.002 - profile.traits.ambition * 0.002);
@@ -248,8 +270,8 @@ export function runAiTurn(state: GameState, nation: NationId): void {
   }
 
   // A declaration requires military confidence, ambition and a clear advantage.
-  const canConsiderWar = profile.traits.ambition > 58 && profile.traits.military > 55 && ns.stability > 48 && ns.warExhaustion < 25;
-  if (canConsiderWar && Math.random() < (profile.traits.ambition / 100) * (profile.traits.decisiveness / 100) * 0.55) {
+  const canConsiderWar = profile.traits.ambition > 58 && profile.traits.military > 55 && profile.traits.suspicion < 88 && ns.stability > 48 && ns.warExhaustion < 25;
+  if (canConsiderWar && Math.random() < (profile.traits.ambition / 100) * (profile.traits.decisiveness / 100) * (1 - profile.traits.suspicion / 160) * 0.55) {
     const target = [...borderingNations]
       .filter((other) => !areAtWar(state, nation, other))
       .map((other) => ({ other, power: computeStrength(state, other).power }))
