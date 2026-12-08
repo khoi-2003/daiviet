@@ -6,7 +6,7 @@ import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
-import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision, interactWithMinister, resolveSocialCrisis } from '@/game/systems/governance';
+import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision, interactWithMinister, interactWithGovernor, resolveSocialCrisis } from '@/game/systems/governance';
 import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
@@ -154,6 +154,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     flash(success ? 'Triều đình đã thi hành quyết sách.' : 'Không thể thi hành quyết sách này với tình hình hiện tại.');
   };
 
+
+
+  const handleGovernorInteraction = (provinceId: string, action: 'audience' | 'reward' | 'investigate' | 'dismiss') => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const success = interactWithGovernor(nextState, provinceId, action);
+    if (success) onStateChange(nextState);
+    flash(success ? 'Đã ban hành chỉ dụ đối với quan địa phương.' : 'Không thể thực hiện quyết định này.');
+  };
 
   const handleMinisterInteraction = (ministerId: string, action: 'audience' | 'reward' | 'reprimand' | 'dismiss') => {
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
@@ -850,6 +858,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <span>Trật tự {admin.order.toFixed(0)}</span><span>Phồn vinh {admin.prosperity.toFixed(0)}</span>
                     <span>Tham nhũng {admin.corruption.toFixed(0)}</span><span>Thuế {admin.taxRate}%</span>
                   </div>}
+                  <p className="mt-2 text-[10px] text-[#6b543c]">Tính cách: {governor.social?.temperament ?? 'đang đánh giá'} · Hào cảm: {governor.social?.affinity ?? '—'} · Sức khỏe: {governor.social?.health ?? '—'}</p>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <button onClick={() => handleGovernorInteraction(provinceInfo.province.id,'audience')} className="rounded border border-[#9b835e] px-2 py-1 text-[10px]">Triệu kiến</button>
+                    <button onClick={() => handleGovernorInteraction(provinceInfo.province.id,'reward')} className="rounded border border-[#9b835e] px-2 py-1 text-[10px]">Ban thưởng · 30</button>
+                    <button onClick={() => handleGovernorInteraction(provinceInfo.province.id,'investigate')} className="rounded border border-[#9b835e] px-2 py-1 text-[10px]">Thanh tra</button>
+                    <button onClick={() => handleGovernorInteraction(provinceInfo.province.id,'dismiss')} className="rounded border border-[#9b4938] px-2 py-1 text-[10px] text-[#9b4938]">Cách chức</button>
+                  </div>
                 </section>;
               })()}
               <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
