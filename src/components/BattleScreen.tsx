@@ -42,29 +42,29 @@ function makeBoard(fort: number): Tile[][] {
     if ((x * 5 + y * 3) % 23 === 0) terrain = 'hill';
     if (x === 4 && y >= 2 && y <= 5) terrain = 'river';
     if ((x === 1 && y === 3) || (x === 8 && y === 4)) terrain = 'marsh';
-    if (fort > 0 && y === 0 && x >= 2 && x <= 7) terrain = x === 4 || x === 5 ? 'gate' : 'wall';
+    if (fort > 0 && y === 2 && x >= 2 && x <= 7) terrain = x === 4 || x === 5 ? 'gate' : 'wall';
     return { terrain };
   }));
 }
-function makeArmy(side: Side, force: number, fort: number): Unit[] {
-  const base = force <= 0 ? (fort > 0 ? 1 : 0) : Math.max(3, Math.min(6, Math.ceil(force / 4)));
+function makeArmy(side: Side, force: number, isDefender: boolean): Unit[] {
+  const base = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(6, Math.ceil(force / 4)));
   const kinds: UnitKind[] = ['infantry', 'archer', 'cavalry', ...(force >= 12 ? ['elephant' as const] : []), ...(force >= 16 ? ['navy' as const] : [])];
   return Array.from({ length: base }, (_, i) => {
     const kind = kinds[i % kinds.length];
     const hp = clamp(Math.round(force / base / 2), 2, 5);
     const x = kind === 'navy' ? 4 : 1 + i;
-    const y = kind === 'navy' ? (fort > 0 ? 2 : 5) : fort > 0 ? 1 : 6;
+    const y = kind === 'navy' ? (isDefender ? 4 : 5) : isDefender ? 1 : 6;
     return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, moved: false, attacked: false, morale: 70 };
   });
 }
 export default function BattleScreen(props: Props) {
   const [board] = useState(() => makeBoard(props.fortLevel));
-  const [units, setUnits] = useState<Unit[]>(() => [...makeArmy('player', props.playerForce, props.playerIsAttacker ? 0 : props.fortLevel), ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker ? props.fortLevel : 0)]);
+  const [units, setUnits] = useState<Unit[]>(() => [...makeArmy('player', props.playerForce, !props.playerIsAttacker), ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker)]);
   const [selected, setSelected] = useState<string | null>(null);
   const [round, setRound] = useState(1);
   const [weather, setWeather] = useState(() => ['Trời quang', 'Mưa lớn', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 4)]);
   const [event, setEvent] = useState('Quân sĩ dàn trận, chờ lệnh chủ soái.');
-  const [tactic, setTactic] = useState<'assault' | 'defence' | 'ambush'>('assault');
+  const [tactic, setTactic] = useState<'assault' | 'defence' | 'ambush'>(props.playerIsAttacker ? 'assault' : 'defence');
   const [skillUsed, setSkillUsed] = useState(false);
   const [moraleBuff, setMoraleBuff] = useState(false);
   const finished = useRef(false);
@@ -115,8 +115,10 @@ export default function BattleScreen(props: Props) {
   const attack = (attacker: Unit, target: Unit) => {
     const range = INFO[attacker.kind].range - ((weather === 'Mưa lớn' || weather === 'Sương mù') && attacker.kind === 'archer' ? 1 : 0);
     if (attacker.attacked || distance(attacker, target.x, target.y) > Math.max(1, range)) return;
-    const terrainDef = TERRAIN[board[target.y][target.x].terrain].defence;
-    const power = INFO[attacker.kind].power + (moraleBuff ? 1 : 0) + (tactic === 'assault' ? 1 : 0) + (tactic === 'ambush' && board[attacker.y][attacker.x].terrain === 'forest' ? 2 : 0);
+    const fortBonus = props.fortLevel > 0 && props.playerIsAttacker && target.y === 1 ? 1 : 0;
+    const terrainDef = TERRAIN[board[target.y][target.x].terrain].defence + fortBonus;
+    const moraleBonus = attacker.morale >= 80 ? 1 : attacker.morale < 30 ? -1 : 0;
+    const power = INFO[attacker.kind].power + moraleBonus + (moraleBuff ? 1 : 0) + (tactic === 'assault' ? 1 : 0) + (tactic === 'ambush' && board[attacker.y][attacker.x].terrain === 'forest' ? 2 : 0);
     const damage = Math.max(1, power + Math.floor((props.playerSkill - 50) / 35) - terrainDef);
     const next = units.map(u => u.id === attacker.id ? { ...u, attacked: true } : u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 18 } : u).filter(u => u.hp > 0);
     setUnits(next);
@@ -145,6 +147,7 @@ export default function BattleScreen(props: Props) {
   const endTurn = () => {
 
     let next = units.map(u => ({ ...u, moved: false, attacked: false }));
+    if (weather === 'Nắng gắt') next = next.map(u => ({ ...u, morale: Math.max(0, u.morale - 3) }));
     const enemy = next.filter(u => u.side === 'enemy');
     for (const foe of enemy) {
       const friends = next.filter(u => u.side === 'player');
@@ -156,7 +159,10 @@ export default function BattleScreen(props: Props) {
       })[0];
       if (!target) continue;
       if (distance(foe, target.x, target.y) <= INFO[foe.kind].range) {
-        const damage = Math.max(1, INFO[foe.kind].power + Math.floor((props.enemySkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - (tactic === 'defence' ? 1 : 0));
+        const fortBonus = props.fortLevel > 0 && !props.playerIsAttacker && target.y === 1 ? 1 : 0;
+        const moraleBonus = foe.morale >= 80 ? 1 : foe.morale < 30 ? -1 : 0;
+        const heatPenalty = weather === 'Nắng gắt' ? 1 : 0;
+        const damage = Math.max(1, INFO[foe.kind].power + moraleBonus + Math.floor((props.enemySkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - fortBonus - (tactic === 'defence' ? 1 : 0) + heatPenalty);
         next = next.map(u => u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 15 } : u);
       } else {
         const candidates = [[foe.x + 1, foe.y], [foe.x - 1, foe.y], [foe.x, foe.y + 1], [foe.x, foe.y - 1], ...(INFO[foe.kind].move > 1 ? [[foe.x + 2, foe.y], [foe.x - 2, foe.y], [foe.x, foe.y + 2], [foe.x, foe.y - 2]] : [])];
@@ -195,7 +201,7 @@ export default function BattleScreen(props: Props) {
   const cellSize = 'minmax(0, 1fr)';
   const selectedEnemy = active && active.side === 'player' ? enemyAlive.filter(u => distance(active, u.x, u.y) <= INFO[active.kind].range) : [];
   const canSelectTile = (x: number, y: number) => !!active && active.side === 'player' && (canMove(active, x, y) || selectedEnemy.some(u => u.x === x && u.y === y));
-  const fortText = props.fortLevel > 0 ? 'Địch có thành lũy: tường và cổng tăng khả năng phòng thủ.' : 'Địa hình tự nhiên quyết định lợi thế phòng ngự.';
+  const fortText = props.fortLevel > 0 ? 'Thành lũy có tường và cổng; quân phòng thủ phía sau tường được tăng phòng ngự.' : 'Địa hình tự nhiên quyết định lợi thế phòng ngự.';
   return <div className="fixed inset-0 z-[80] overflow-y-auto bg-[#171b1b] p-2 text-[#f4ead4] sm:p-4">
     <div className="mx-auto max-w-7xl">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#8b7652] pb-3">
