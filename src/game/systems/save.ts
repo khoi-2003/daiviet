@@ -62,6 +62,7 @@ export function loadGame(slotId: string): GameState | undefined {
       nations: Record<string, {
         army: number;
         resources: { gold?: number; copperCash: number; silver: number };
+        court?: GameState['nations'][NationId]['court'];
       }>;
       provinceArmies?: Record<string, number>;
       provinceBuildings?: GameState['provinceBuildings'];
@@ -106,6 +107,9 @@ export function loadGame(slotId: string): GameState | undefined {
       });
     }
     legacy.provinceArmies = legacy.provinceArmies ?? provinceArmies;
+    for (const nationId of Object.keys(legacy.nations) as NationId[]) {
+      legacy.nations[nationId].court = legacy.nations[nationId].court ?? createCourtProfile(nationId);
+    }
     legacy.version = GAME_STATE_VERSION;
     return legacy as GameState;
   }
