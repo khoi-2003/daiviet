@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 type Side = 'player' | 'enemy';
 type UnitKind = 'infantry' | 'archer' | 'cavalry' | 'elephant' | 'navy';
@@ -62,7 +62,6 @@ export default function BattleScreen(props: Props) {
   const [units, setUnits] = useState<Unit[]>(() => [...makeArmy('player', props.attackerForce, 0), ...makeArmy('enemy', props.defenderForce, props.fortLevel)]);
   const [selected, setSelected] = useState<string | null>(null);
   const [round, setRound] = useState(1);
-  const [phase, setPhase] = useState<'player' | 'enemy'>('player');
   const [weather, setWeather] = useState(() => ['Trời quang', 'Mưa lớn', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 4)]);
   const [event, setEvent] = useState('Quân sĩ dàn trận, chờ lệnh chủ soái.');
   const [tactic, setTactic] = useState<'assault' | 'defence' | 'ambush'>('assault');
@@ -84,9 +83,10 @@ export default function BattleScreen(props: Props) {
   };
   const occupied = (x: number, y: number, except?: string) => units.some(u => u.id !== except && u.x === x && u.y === y);
   const canMove = (u: Unit, x: number, y: number) => {
-    if (u.moved || phase !== 'player' || occupied(x, y, u.id) || x < 0 || x >= W || y < 0 || y >= H) return false;
+    if (u.moved || false || occupied(x, y, u.id) || x < 0 || x >= W || y < 0 || y >= H) return false;
     const tile = board[y][x].terrain;
-    if (tile === 'river' || tile === 'wall' || tile === 'mountain') return false;
+    if (tile === 'wall' || tile === 'mountain') return false;
+    if (u.kind === 'navy' ? tile !== 'river' : tile === 'river') return false;
     const max = INFO[u.kind].move;
     const cost = TERRAIN[tile].cost;
     return distance(u, x, y) <= max && cost <= max;
@@ -118,13 +118,16 @@ export default function BattleScreen(props: Props) {
     } else if (skill === 'ambush') {
       setTactic('ambush');
       setEvent('Chủ soái ra lệnh phục kích: quân ẩn trong rừng được tăng sức đánh.');
+    } else if (skill === 'defence') {
+      setTactic('defence');
+      setEvent('Chủ soái hạ lệnh giữ trận tuyến, củng cố thế phòng ngự.');
     } else {
       setTactic('assault');
       setEvent('Chủ soái phát lệnh tổng tiến công.');
     }
   };
   const endTurn = () => {
-    if (phase !== 'player') return;
+
     let next = units.map(u => ({ ...u, moved: false, attacked: false }));
     const enemy = next.filter(u => u.side === 'enemy');
     for (const foe of enemy) {
@@ -133,11 +136,11 @@ export default function BattleScreen(props: Props) {
       const target = friends.sort((a, b) => distance(foe, a.x, a.y) - distance(foe, b.x, b.y))[0];
       if (!target) continue;
       if (distance(foe, target.x, target.y) <= INFO[foe.kind].range) {
-        const damage = Math.max(1, INFO[foe.kind].power + Math.floor((props.defenderSkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence);
+        const damage = Math.max(1, INFO[foe.kind].power + Math.floor((props.defenderSkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - (tactic === 'defence' ? 1 : 0));
         next = next.map(u => u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 15 } : u);
       } else {
         const candidates = [[foe.x + 1, foe.y], [foe.x - 1, foe.y], [foe.x, foe.y + 1], [foe.x, foe.y - 1], [foe.x + 2, foe.y], [foe.x - 2, foe.y]];
-        const spot = candidates.find(([x, y]) => x >= 0 && x < W && y >= 0 && y < H && !next.some(u => u.id !== foe.id && u.x === x && u.y === y) && !['river', 'wall', 'mountain'].includes(board[y][x].terrain));
+        const spot = candidates.find(([x, y]) => x >= 0 && x < W && y >= 0 && y < H && !next.some(u => u.id !== foe.id && u.x === x && u.y === y) && !['wall', 'mountain'].includes(board[y][x].terrain) && (foe.kind === 'navy' ? board[y][x].terrain === 'river' : board[y][x].terrain !== 'river'));
         if (spot) next = next.map(u => u.id === foe.id ? { ...u, x: spot[0], y: spot[1] } : u);
       }
     }
@@ -145,7 +148,6 @@ export default function BattleScreen(props: Props) {
     setUnits(next);
     if (!next.some(u => u.side === 'player')) { finish('defeat', next); return; }
     if (!next.some(u => u.side === 'enemy')) { finish('victory', next); return; }
-    setPhase('player');
     setRound(r => r + 1);
     setSkillUsed(false);
     setMoraleBuff(false);
@@ -177,7 +179,7 @@ export default function BattleScreen(props: Props) {
               const selectedHere = active?.x === x && active?.y === y;
               const bg: Record<Terrain, string> = { plain: 'bg-[#b6a777]', forest: 'bg-[#426044]', hill: 'bg-[#897b55]', mountain: 'bg-[#696b69]', river: 'bg-[#326b88]', marsh: 'bg-[#637c62]', wall: 'bg-[#77716a]', gate: 'bg-[#a17a48]' };
               return <button key={x + '-' + y} onClick={() => {
-                if (unit?.side === 'player' && phase === 'player') { setSelected(unit.id === selected ? null : unit.id); return; }
+                if (unit?.side === 'player' && true) { setSelected(unit.id === selected ? null : unit.id); return; }
                 if (unit?.side === 'enemy' && active?.side === 'player') { attack(active, unit); return; }
                 if (active && canMove(active, x, y)) moveSelected(x, y);
               }} title={TERRAIN[tile.terrain].label} className={`relative flex aspect-square min-w-0 items-center justify-center rounded-[3px] text-base sm:text-xl ${bg[tile.terrain]} ${selectedHere ? 'ring-2 ring-yellow-300' : ''} ${canSelectTile(x, y) ? 'outline outline-2 outline-yellow-200' : ''} `}>
@@ -189,7 +191,7 @@ export default function BattleScreen(props: Props) {
           <p className="mt-2 text-[11px] text-[#c7b99c]">Chọn quân ta, sau đó chọn ô viền vàng để di chuyển hoặc chọn quân địch trong tầm để tấn công. 🧱 Tường thành không thể vượt qua; 🚪 cổng thành là điểm đột phá.</p>
         </section>
         <aside className="space-y-3">
-          <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Lệnh chủ soái</h3><p className="mt-1 text-xs text-[#c8c0ae]">{props.attackerGeneral} · {props.attackerSkill} điểm thao lược</p><div className="mt-2 grid gap-2"><button disabled={skillUsed} onClick={() => useSkill('inspire')} className="rounded bg-[#506b4c] p-2 text-left text-xs disabled:opacity-40">📣 Khích lệ quân sĩ <span className="block opacity-70">Tăng sĩ khí và sức đánh trong lượt</span></button><button disabled={skillUsed} onClick={() => useSkill('ambush')} className="rounded bg-[#596044] p-2 text-left text-xs disabled:opacity-40">🌲 Bày trận phục kích <span className="block opacity-70">Chọn thế trận phục kích</span></button><button disabled={skillUsed} onClick={() => useSkill('charge')} className="rounded bg-[#78513a] p-2 text-left text-xs disabled:opacity-40">⚔️ Tổng tiến công <span className="block opacity-70">Tăng sức đột kích</span></button></div></section>
+          <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Lệnh chủ soái</h3><p className="mt-1 text-xs text-[#c8c0ae]">{props.attackerGeneral} · {props.attackerSkill} điểm thao lược</p><div className="mt-2 grid gap-2"><button disabled={skillUsed} onClick={() => useSkill('inspire')} className="rounded bg-[#506b4c] p-2 text-left text-xs disabled:opacity-40">📣 Khích lệ quân sĩ <span className="block opacity-70">Tăng sĩ khí và sức đánh trong lượt</span></button><button disabled={skillUsed} onClick={() => useSkill('ambush')} className="rounded bg-[#596044] p-2 text-left text-xs disabled:opacity-40">🌲 Bày trận phục kích <span className="block opacity-70">Chọn thế trận phục kích</span></button><button disabled={skillUsed} onClick={() => useSkill('charge')} className="rounded bg-[#78513a] p-2 text-left text-xs disabled:opacity-40">⚔️ Tổng tiến công <span className="block opacity-70">Tăng sức đột kích</span></button><button disabled={skillUsed} onClick={() => useSkill('defence')} className="rounded bg-[#3f5963] p-2 text-left text-xs disabled:opacity-40">🛡️ Giữ trận tuyến <span className="block opacity-70">Giảm sát thương nhận trong lượt</span></button></div></section>
           <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Tình hình chiến trường</h3><p className="mt-2 text-xs">{event}</p><p className="mt-2 text-[11px] text-[#c8c0ae]">{weatherHint}</p><p className="mt-2 text-[11px] text-[#c8c0ae]">{fortText}</p><div className="mt-3 grid grid-cols-2 gap-2 text-[11px]"><span>Bộ binh · 1 ô</span><span>Cung binh · bắn 2 ô</span><span>Kỵ binh · 2 ô</span><span>Tượng binh · phá trận</span><span>Thủy binh · đường nước</span><span>Địa hình · có lợi thế</span></div></section>
           <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Quân lệnh</h3><p className="mt-1 text-xs text-[#c8c0ae]">Kết thúc lượt để quân địch hành động. Tướng giỏi làm tăng hiệu quả chiến đấu; quân giữ vị trí cao hoặc trong thành khó bị đánh bật.</p><button onClick={endTurn} className="mt-3 w-full rounded bg-[#b18a4d] p-3 font-bold text-[#201b13] hover:bg-[#c9a568]">Kết thúc lượt {round}</button></section>
         </aside>
