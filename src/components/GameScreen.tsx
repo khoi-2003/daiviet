@@ -5,6 +5,7 @@ import {
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
+import { getRulerPortrait } from '@/game/rulerPortraits';
 import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
@@ -42,6 +43,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const relations = useMemo(() => listRelations(state, state.playerNation), [state]);
   const councilAdvice = useMemo(() => getCouncilAdvice(state, state.playerNation), [state]);
   const court = player.court;
+  const rulerPortrait = getRulerPortrait(state, state.playerNation);
   const usesSixMinistries = state.courtModel === 'six-ministries' || (state.courtModel === 'auto' && state.mode === 'historical' && state.playerNation === 'daiviet' && state.currentYear >= 1466);
   const courtMinisters = court?.ministers ?? [];
   const sixMinistryRoles = ['personnel', 'finance', 'rites', 'military', 'justice', 'works'];
@@ -393,10 +395,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 <section className="relative min-h-[190px] overflow-hidden rounded-lg border-2 border-[#9b713a] shadow-lg">
                   <img src="/assets/court-hall.svg" alt="Chính điện Đại Việt, ngai vàng và bá quan văn võ" className="absolute inset-0 h-full w-full object-cover" />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#1b100c]/95 via-[#1b100c]/35 to-transparent" />
-                  <div className="relative flex min-h-[190px] flex-col justify-end p-4 text-[#fff0c5]">
+                  <div className="relative flex min-h-[190px] items-end justify-between p-4 text-[#fff0c5]">
+                    <div className="max-w-[65%]">
                     <p className="text-[10px] tracking-[0.22em] text-[#f3d28a]">CHÍNH ĐIỆN THĂNG LONG</p>
                     <h2 className="mt-1 text-2xl font-bold">{court?.rulerTitle ?? 'Quốc chủ'} {court?.rulerName ?? player.name}</h2>
                     <p className="mt-1 text-xs text-[#f4dfb3]">{usesSixMinistries ? 'Thể chế Lục bộ · Vua trực tiếp điều hành triều chính' : 'Thể chế Tể tướng · Đại thần đứng đầu bá quan, quyền dưới vua'}</p>
+                    </div>
+                    <img src={rulerPortrait} alt={`Chân dung ${court?.rulerName ?? player.name}`} className="h-36 w-28 shrink-0 rounded-t-full border-2 border-[#d6b36d] bg-[#c9a777] object-cover object-top shadow-xl" />
                   </div>
                 </section>
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
