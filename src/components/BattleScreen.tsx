@@ -10,9 +10,9 @@ interface Unit {
 }
 interface BattleResult { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number; }
 interface Props {
-  provinceName: string; attackerName: string; defenderName: string;
-  attackerForce: number; defenderForce: number; fortLevel: number;
-  attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number;
+  provinceName: string; playerName: string; enemyName: string;
+  playerForce: number; enemyForce: number; fortLevel: number; playerIsAttacker: boolean;
+  playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number;
   onFinish: (result: BattleResult) => void;
 }
 const W = 10, H = 8;
@@ -52,14 +52,14 @@ function makeArmy(side: Side, force: number, fort: number): Unit[] {
   return Array.from({ length: base }, (_, i) => {
     const kind = kinds[i % kinds.length];
     const hp = clamp(Math.round(force / base / 2), 2, 5);
-    const x = 1 + ((i * 2) % 8);
-    const y = side === 'player' ? 6 + (i % 2) : (fort > 0 ? 1 + (i % 2) : i % 2);
+    const x = kind === 'navy' ? 4 : 1 + i;
+    const y = kind === 'navy' ? (side === 'player' ? 5 : 2) : side === 'player' ? 6 : (fort > 0 ? 1 : 0);
     return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, moved: false, attacked: false, morale: 70 };
   });
 }
 export default function BattleScreen(props: Props) {
   const [board] = useState(() => makeBoard(props.fortLevel));
-  const [units, setUnits] = useState<Unit[]>(() => [...makeArmy('player', props.attackerForce, 0), ...makeArmy('enemy', props.defenderForce, props.fortLevel)]);
+  const [units, setUnits] = useState<Unit[]>(() => [...makeArmy('player', props.playerForce, props.playerIsAttacker ? 0 : props.fortLevel), ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker ? props.fortLevel : 0)]);
   const [selected, setSelected] = useState<string | null>(null);
   const [round, setRound] = useState(1);
   const [weather, setWeather] = useState(() => ['Trời quang', 'Mưa lớn', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 4)]);
@@ -75,11 +75,11 @@ export default function BattleScreen(props: Props) {
   const weatherHint = weather === 'Mưa lớn' ? 'Cung binh giảm tầm bắn; đường lầy khó cơ động.' : weather === 'Sương mù' ? 'Tầm nhìn giảm, khó phát hiện quân mai phục.' : weather === 'Nắng gắt' ? 'Sĩ khí giảm nhẹ nếu kéo dài trận đánh.' : 'Không có bất lợi thời tiết đáng kể.';
   const finish = (outcome: BattleResult['outcome'], nextUnits = units) => {
     const lost = (side: Side) => {
-      const original = side === 'player' ? Math.max(1, props.attackerForce) : Math.max(1, props.defenderForce);
+      const original = side === 'player' ? Math.max(1, props.playerForce) : Math.max(1, props.enemyForce);
       const remaining = nextUnits.filter(u => u.side === side).reduce((n, u) => n + u.hp, 0);
       return clamp(Math.round(original * (1 - remaining / Math.max(1, nextUnits.filter(u => u.side === side).reduce((n, u) => n + u.maxHp, 0)))), 0, original);
     };
-    props.onFinish({ outcome, attackerLosses: lost('player'), defenderLosses: lost('enemy') });
+    props.onFinish({ outcome, attackerLosses: props.playerIsAttacker ? lost('player') : lost('enemy'), defenderLosses: props.playerIsAttacker ? lost('enemy') : lost('player') });
   };
   const occupied = (x: number, y: number, except?: string) => units.some(u => u.id !== except && u.x === x && u.y === y);
   const canMove = (u: Unit, x: number, y: number) => {
@@ -100,8 +100,8 @@ export default function BattleScreen(props: Props) {
     const range = INFO[attacker.kind].range - (weather === 'Mưa lớn' && attacker.kind === 'archer' ? 1 : 0);
     if (attacker.attacked || distance(attacker, target.x, target.y) > Math.max(1, range)) return;
     const terrainDef = TERRAIN[board[target.y][target.x].terrain].defence;
-    const power = INFO[attacker.kind].power + (moraleBuff ? 1 : 0) + (tactic === 'assault' ? 1 : 0);
-    const damage = Math.max(1, power + Math.floor((props.attackerSkill - 50) / 35) - terrainDef);
+    const power = INFO[attacker.kind].power + (moraleBuff ? 1 : 0) + (tactic === 'assault' ? 1 : 0) + (tactic === 'ambush' && board[attacker.y][attacker.x].terrain === 'forest' ? 2 : 0);
+    const damage = Math.max(1, power + Math.floor((props.playerSkill - 50) / 35) - terrainDef);
     const next = units.map(u => u.id === attacker.id ? { ...u, attacked: true } : u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 18 } : u).filter(u => u.hp > 0);
     setUnits(next);
     setSelected(null);
@@ -139,7 +139,7 @@ export default function BattleScreen(props: Props) {
       const target = friends.sort((a, b) => distance(foe, a.x, a.y) - distance(foe, b.x, b.y))[0];
       if (!target) continue;
       if (distance(foe, target.x, target.y) <= INFO[foe.kind].range) {
-        const damage = Math.max(1, INFO[foe.kind].power + Math.floor((props.defenderSkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - (tactic === 'defence' ? 1 : 0));
+        const damage = Math.max(1, INFO[foe.kind].power + Math.floor((props.enemySkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - (tactic === 'defence' ? 1 : 0));
         next = next.map(u => u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 15 } : u);
       } else {
         const candidates = [[foe.x + 1, foe.y], [foe.x - 1, foe.y], [foe.x, foe.y + 1], [foe.x, foe.y - 1], [foe.x + 2, foe.y], [foe.x - 2, foe.y]];
@@ -170,12 +170,12 @@ export default function BattleScreen(props: Props) {
   return <div className="fixed inset-0 z-[80] overflow-y-auto bg-[#171b1b] p-2 text-[#f4ead4] sm:p-4">
     <div className="mx-auto max-w-7xl">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#8b7652] pb-3">
-        <div><p className="text-xs uppercase tracking-[.25em] text-[#c7a66a]">Chiến trường · Năm 1428 trở đi · Vòng {round}</p><h2 className="text-2xl font-bold">{props.provinceName}</h2><p className="text-xs text-[#c8c0ae]">{props.attackerName} đối đầu {props.defenderName}</p></div>
+        <div><p className="text-xs uppercase tracking-[.25em] text-[#c7a66a]">Chiến trường · Năm 1428 trở đi · Vòng {round}</p><h2 className="text-2xl font-bold">{props.provinceName}</h2><p className="text-xs text-[#c8c0ae]">{props.playerName} đối đầu {props.enemyName}</p></div>
         <div className="flex flex-wrap gap-2 text-xs"><span className="rounded bg-[#344c3b] px-3 py-2">🌦 {weather}</span><span className="rounded bg-[#554632] px-3 py-2">🧭 {tactic === 'assault' ? 'Tổng tiến công' : tactic === 'ambush' ? 'Phục kích' : 'Phòng ngự'}</span><button onClick={() => finish('retreat')} className="rounded border border-[#b28a65] px-3 py-2 hover:bg-[#553d30]">Rút quân</button></div>
       </header>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
         <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-2 sm:p-3">
-          <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs"><span>🟦 Quân ta: {playerHp} sinh lực · Chủ soái {props.attackerGeneral} ({props.attackerSkill})</span><span>🟥 Địch: {enemyHp} sinh lực · {props.defenderGeneral} ({props.defenderSkill})</span></div>
+          <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs"><span>🟦 Quân ta: {playerHp} sinh lực · Chủ soái {props.playerGeneral} ({props.playerSkill})</span><span>🟥 Địch: {enemyHp} sinh lực · {props.defenderGeneral} ({props.defenderSkill})</span></div>
           <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${W}, ${cellSize})` }}>
             {board.flatMap((row, y) => row.map((tile, x) => {
               const unit = units.find(u => u.x === x && u.y === y);
@@ -194,7 +194,7 @@ export default function BattleScreen(props: Props) {
           <p className="mt-2 text-[11px] text-[#c7b99c]">Chọn quân ta, sau đó chọn ô viền vàng để di chuyển hoặc chọn quân địch trong tầm để tấn công. 🧱 Tường thành không thể vượt qua; 🚪 cổng thành là điểm đột phá.</p>
         </section>
         <aside className="space-y-3">
-          <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Lệnh chủ soái</h3><p className="mt-1 text-xs text-[#c8c0ae]">{props.attackerGeneral} · {props.attackerSkill} điểm thao lược</p><div className="mt-2 grid gap-2"><button disabled={skillUsed} onClick={() => useSkill('inspire')} className="rounded bg-[#506b4c] p-2 text-left text-xs disabled:opacity-40">📣 Khích lệ quân sĩ <span className="block opacity-70">Tăng sĩ khí và sức đánh trong lượt</span></button><button disabled={skillUsed} onClick={() => useSkill('ambush')} className="rounded bg-[#596044] p-2 text-left text-xs disabled:opacity-40">🌲 Bày trận phục kích <span className="block opacity-70">Chọn thế trận phục kích</span></button><button disabled={skillUsed} onClick={() => useSkill('charge')} className="rounded bg-[#78513a] p-2 text-left text-xs disabled:opacity-40">⚔️ Tổng tiến công <span className="block opacity-70">Tăng sức đột kích</span></button><button disabled={skillUsed} onClick={() => useSkill('defence')} className="rounded bg-[#3f5963] p-2 text-left text-xs disabled:opacity-40">🛡️ Giữ trận tuyến <span className="block opacity-70">Giảm sát thương nhận trong lượt</span></button></div></section>
+          <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Lệnh chủ soái</h3><p className="mt-1 text-xs text-[#c8c0ae]">{props.playerGeneral} · {props.playerSkill} điểm thao lược</p><div className="mt-2 grid gap-2"><button disabled={skillUsed} onClick={() => useSkill('inspire')} className="rounded bg-[#506b4c] p-2 text-left text-xs disabled:opacity-40">📣 Khích lệ quân sĩ <span className="block opacity-70">Tăng sĩ khí và sức đánh trong lượt</span></button><button disabled={skillUsed} onClick={() => useSkill('ambush')} className="rounded bg-[#596044] p-2 text-left text-xs disabled:opacity-40">🌲 Bày trận phục kích <span className="block opacity-70">Chọn thế trận phục kích</span></button><button disabled={skillUsed} onClick={() => useSkill('charge')} className="rounded bg-[#78513a] p-2 text-left text-xs disabled:opacity-40">⚔️ Tổng tiến công <span className="block opacity-70">Tăng sức đột kích</span></button><button disabled={skillUsed} onClick={() => useSkill('defence')} className="rounded bg-[#3f5963] p-2 text-left text-xs disabled:opacity-40">🛡️ Giữ trận tuyến <span className="block opacity-70">Giảm sát thương nhận trong lượt</span></button></div></section>
           <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Tình hình chiến trường</h3><p className="mt-2 text-xs">{event}</p><p className="mt-2 text-[11px] text-[#c8c0ae]">{weatherHint}</p><p className="mt-2 text-[11px] text-[#c8c0ae]">{fortText}</p><div className="mt-3 grid grid-cols-2 gap-2 text-[11px]"><span>Bộ binh · 1 ô</span><span>Cung binh · bắn 2 ô</span><span>Kỵ binh · 2 ô</span><span>Tượng binh · phá trận</span><span>Thủy binh · đường nước</span><span>Địa hình · có lợi thế</span></div></section>
           <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Quân lệnh</h3><p className="mt-1 text-xs text-[#c8c0ae]">Kết thúc lượt để quân địch hành động. Tướng giỏi làm tăng hiệu quả chiến đấu; quân giữ vị trí cao hoặc trong thành khó bị đánh bật.</p><button onClick={endTurn} className="mt-3 w-full rounded bg-[#b18a4d] p-3 font-bold text-[#201b13] hover:bg-[#c9a568]">Kết thúc lượt {round}</button></section>
         </aside>
