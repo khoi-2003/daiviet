@@ -111,7 +111,20 @@ export function loadGame(slotId: string): GameState | undefined {
     }
     legacy.provinceArmies = legacy.provinceArmies ?? provinceArmies;
     for (const nationId of Object.keys(legacy.nations) as NationId[]) {
-      legacy.nations[nationId].court = legacy.nations[nationId].court ?? createCourtProfile(nationId);
+      const defaults = createCourtProfile(nationId);
+      const existing = legacy.nations[nationId].court;
+      if (!existing) {
+        legacy.nations[nationId].court = defaults;
+      } else {
+        existing.chiefMinister = existing.chiefMinister ?? defaults.chiefMinister;
+        const previousByRole = new Map(existing.ministers.map((minister) => [minister.role, minister]));
+        existing.ministers = defaults.ministers.map((minister) => {
+          const previous = previousByRole.get(minister.role);
+          return previous
+            ? { ...minister, ...previous, office: previous.office ?? minister.office, branch: previous.branch ?? minister.branch }
+            : minister;
+        });
+      }
     }
     legacy.mode = legacy.mode ?? 'historical';
     legacy.triggeredEvents = legacy.triggeredEvents ?? [];
