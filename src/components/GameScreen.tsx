@@ -278,7 +278,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
       provinceId: selectedProvinceId, fromProvinceId, attacker: state.playerNation, defender,
       attackerForce, defenderForce, fortLevel: (province?.fortLevel ?? 0) + fortress,
       attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân ta', attackerSkill: attackerGeneral?.skill ?? 55,
-      defenderGeneral: defenderGeneral?.name ?? 'Tướng trấn thủ', defenderSkill: defenderGeneral?.skill ?? 50,
+      defenderGeneral: defenderGeneral?.name ?? 'Tướng trấn thủ', defenderSkill: defenderGeneral?.skill ?? 50, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament,
     });
   };
 
