@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { LeSoUnitArt, TerrainArt, type BattleArtTerrain } from './BattleArtwork';
+import { battlefieldDimensions, createBattlefieldPlan, type BattlefieldFeature } from '../game/systems/battlefield';
 
 type Side = 'player' | 'enemy';
 type UnitKind = 'infantry' | 'archer' | 'cavalry' | 'elephant' | 'navy';
 type Terrain = BattleArtTerrain;
 type FieldStructure = 'trap' | 'palisade';
-interface Tile { terrain: Terrain; }
+interface Tile { terrain: Terrain; feature?: BattlefieldFeature; }
 interface Unit {
   id: string; side: Side; kind: UnitKind; x: number; y: number;
   hp: number; maxHp: number; soldiers: number; moved: boolean; attacked: boolean; morale: number; bogged?: boolean; wing: number; embarkedIn?: string; transportCapacity?: number;
 }
 interface BattleResult { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number; }
 interface Props {
-  provinceId: string; provinceName: string; provinceTerrain: 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta'; playerName: string; enemyName: string;
+  provinceId: string; provinceName: string; provinceTerrain: 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta'; currentMonth: number; currentYear: number; playerName: string; enemyName: string;
   playerForce: number; enemyForce: number; fortLevel: number; settlementSize: 'small' | 'medium' | 'large'; playerIsAttacker: boolean;
   playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; playerTemperament?: string; enemyTemperament?: string;
   playerCommandCapacity: number; enemyCommandCapacity: number;
@@ -37,22 +38,12 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(ma
 const distance = (a: { x: number; y: number }, x: number, y: number) => Math.abs(a.x - x) + Math.abs(a.y - y);
 const keyOf = (x: number, y: number) => x + ':' + y;
 
-function dimensions(fort: number, settlementSize: Props['settlementSize'], totalForce: number) {
-  // Force values are in thousands. Very large historical battles need more frontage and depth.
-  if (totalForce >= 500) return { width: 72, height: 44, size: 'Đại chiến lịch sử' };
-  if (totalForce >= 250) return { width: 64, height: 40, size: 'Chiến trường cực lớn' };
-  if (totalForce >= 120) return { width: 52, height: 34, size: 'Chiến trường đại quân' };
-  if (totalForce >= 60) return { width: 40, height: 28, size: 'Chiến trường lớn' };
-  if (totalForce >= 25) return { width: 30, height: 22, size: 'Chiến trường vừa' };
-  if (settlementSize === 'large' || fort >= 3) return { width: 22, height: 16, size: 'Đại thành' };
-  if (settlementSize === 'medium' || fort >= 1) return { width: 18, height: 14, size: 'Thành vừa' };
-  return { width: 16, height: 12, size: 'Đồn nhỏ / địa bàn mở' };
-}
+
 function seededNoise(x: number, y: number, seed: number) {
   const value = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
   return value - Math.floor(value);
 }
-function makeBoard(width: number, height: number, fort: number, terrainType: Props['provinceTerrain'], provinceId: string): Tile[][] {
+function makeBoard(width: number, height: number, fort: number, terrainType: Props['provinceTerrain'], provinceId: string, plan: ReturnType<typeof createBattlefieldPlan>): Tile[][] {
   const seed = [...provinceId].reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const midX = Math.floor(width / 2);
   const midY = Math.floor(height / 2);
@@ -84,7 +75,33 @@ function makeBoard(width: number, height: number, fort: number, terrainType: Pro
     if (fort > 0 && Math.abs(y - midY) <= 1 && x >= 2 && x <= width - 3 && terrain === 'plain') terrain = x === midX ? 'gate' : 'wall';
     return terrain;
   };
-  return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => ({ terrain: terrainAt(x, y) })));
+  const tiles: Tile[][] = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => ({ terrain: terrainAt(x, y) })));
+  for (const feature of plan.features) {
+    if (feature.kind === 'bridge' || feature.kind === 'ford') {
+      let nearest: { x: number; y: number; distance: number } | null = null;
+      for (let y = Math.max(2, feature.y - 2); y <= Math.min(height - 3, feature.y + 2); y++) {
+        for (let x = Math.max(1, feature.x - 5); x <= Math.min(width - 2, feature.x + 5); x++) {
+          if (tiles[y][x].terrain !== 'river') continue;
+          const d = Math.abs(x - feature.x) + Math.abs(y - feature.y);
+          if (!nearest || d < nearest.distance) nearest = { x, y, distance: d };
+        }
+      }
+      if (nearest) {
+        tiles[nearest.y][nearest.x] = { terrain: 'plain', feature };
+        for (const dx of [-1, 1]) if (tiles[nearest.y][nearest.x + dx]?.terrain === 'river') tiles[nearest.y][nearest.x + dx] = { terrain: 'plain' };
+      } else tiles[feature.y][feature.x] = { ...tiles[feature.y][feature.x], feature };
+    } else if (feature.kind === 'pass') {
+      tiles[feature.y][feature.x] = { terrain: 'plain', feature };
+    } else {
+      tiles[feature.y][feature.x] = { ...tiles[feature.y][feature.x], feature };
+    }
+  }
+  if (plan.flooded) {
+    for (let y = 2; y < height - 2; y++) for (let x = 1; x < width - 1; x++) {
+      if (tiles[y][x].terrain === 'plain' && tiles[y][x - 1]?.terrain === 'river' && (x + y) % 3 === 0) tiles[y][x].terrain = 'marsh';
+    }
+  }
+  return tiles;
 }
 function makeArmy(side: Side, force: number, isDefender: boolean, width: number, height: number, hasWater: boolean, moraleBonus: number): Unit[] {
   // One formation represents a wing/regiment-sized body, not individual soldiers.
@@ -105,9 +122,10 @@ function troopCount(units: Unit[], side: Side) {
 }
 
 export default function BattleScreen(props: Props) {
-  const { width, height, size } = dimensions(props.fortLevel, props.settlementSize, props.playerForce + props.enemyForce);
-  const hasWater = props.provinceTerrain === 'coast' || props.provinceTerrain === 'river_delta';
-  const [board] = useState(() => makeBoard(width, height, props.fortLevel, props.provinceTerrain, props.provinceId));
+  const { width, height, size } = battlefieldDimensions(props.playerForce + props.enemyForce, props.provinceTerrain, props.provinceId, props.fortLevel, props.settlementSize);
+  const plan = createBattlefieldPlan(props.provinceId, props.provinceTerrain, width, height, props.currentMonth, props.playerForce + props.enemyForce);
+  const hasWater = props.provinceTerrain === 'coast' || props.provinceTerrain === 'river_delta' || Boolean(plan.riverName);
+  const [board] = useState(() => makeBoard(width, height, props.fortLevel, props.provinceTerrain, props.provinceId, plan));
   const [units, setUnits] = useState<Unit[]>(() => [
     ...makeArmy('player', props.playerForce, !props.playerIsAttacker, width, height, hasWater, Math.min(15, (props.technologies?.military_rites ?? 0) * 5)),
     ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater, 0),
@@ -116,7 +134,7 @@ export default function BattleScreen(props: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [round, setRound] = useState(1);
   const [zoom, setZoom] = useState(1);
-  const [weather, setWeather] = useState(() => ['Trời quang', 'Mưa lớn', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 4)]);
+  const [weather, setWeather] = useState(() => plan.flooded ? 'Mưa lớn' : plan.muddy ? 'Mưa phùn' : ['Trời quang', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 3)]);
   const [event, setEvent] = useState('Quân sĩ dàn trận theo phép hiệu kỳ, chờ lệnh chủ soái.');
   const [tactic, setTactic] = useState<'assault' | 'defence' | 'ambush'> (props.playerIsAttacker ? 'assault' : 'defence');
   const [skillUsed, setSkillUsed] = useState(false);
@@ -129,7 +147,7 @@ export default function BattleScreen(props: Props) {
   const enemyAlive = units.filter(u => u.side === 'enemy');
   const playerCount = troopCount(units, 'player');
   const enemyCount = troopCount(units, 'enemy');
-  const weatherHint = weather === 'Mưa lớn' ? 'Mặt đất nhão, cung binh giảm tầm bắn; đầm lầy nguy hiểm hơn.' : weather === 'Sương mù' ? 'Tầm nhìn hạn chế, cung binh giảm tầm bắn.' : weather === 'Nắng gắt' ? 'Sĩ khí giảm nhẹ khi trận đánh kéo dài.' : 'Thời tiết thuận lợi cho hành quân.';
+  const weatherHint = weather === 'Mưa lớn' ? 'Mặt đất nhão, cung binh giảm tầm bắn; vùng trũng ngập và bến vượt bị hạn chế.' : weather === 'Mưa phùn' ? 'Đường đất lầy, hành quân ngoài đường cái và kỵ binh bị chậm.' : weather === 'Sương mù' ? 'Tầm nhìn hạn chế, cung binh giảm tầm bắn.' : weather === 'Nắng gắt' ? 'Sĩ khí giảm nhẹ khi trận đánh kéo dài.' : 'Thời tiết thuận lợi cho hành quân.';
   const finish = (outcome: BattleResult['outcome'], nextUnits = units) => {
     if (finished.current) return;
     finished.current = true;
@@ -151,7 +169,7 @@ export default function BattleScreen(props: Props) {
   const canMove = (u: Unit, x: number, y: number, list = units) => {
     if (u.embarkedIn || u.moved || occupied(x, y, u.id, list) || x < 0 || x >= width || y < 0 || y >= height) return false;
     const steps = distance(u, x, y);
-    const max = u.bogged ? 1 : INFO[u.kind].move;
+    const max = u.bogged || ((weather === 'Mưa phùn' || weather === 'Mưa lớn') && u.kind === 'cavalry') ? 1 : INFO[u.kind].move;
     if (steps < 1 || steps > max) return false;
     const dx = Math.sign(x - u.x), dy = Math.sign(y - u.y);
     if (dx !== 0 && dy !== 0) return false;
@@ -240,6 +258,7 @@ export default function BattleScreen(props: Props) {
       }
     }
     if (weather === 'Nắng gắt') next = next.map(u => ({ ...u, morale: Math.max(0, u.morale - 3) }));
+    if (weather === 'Mưa phùn' || weather === 'Mưa lớn') next = next.map(u => u.kind === 'cavalry' ? { ...u, morale: Math.max(0, u.morale - 2) } : u);
     const enemy = next.filter(u => u.side === 'enemy');
     for (const foe of enemy) {
       const friends = next.filter(u => u.side === 'player');
@@ -324,8 +343,9 @@ export default function BattleScreen(props: Props) {
                 const selectedHere = active?.x === x && active?.y === y;
                 const structure = structures[keyOf(x, y)];
                 const reachable = active?.side === 'player' && canMove(active, x, y);
-                return <button key={keyOf(x, y)} onClick={() => tileClick(x, y)} title={TERRAIN[tile.terrain].label + (structure ? ' · ' + (structure === 'trap' ? 'Bẫy' : 'Lũy tạm') : '')} className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-[4px] border border-black/20 ${bg[tile.terrain]} ${selectedHere ? 'ring-2 ring-yellow-300 z-10' : ''} ${reachable || selectedEnemy.some(u => u.x === x && u.y === y) ? 'outline outline-2 outline-yellow-200' : ''}`} style={{ width: Math.round(58 * zoom), height: Math.round(58 * zoom) }}>
+                return <button key={keyOf(x, y)} onClick={() => tileClick(x, y)} title={TERRAIN[tile.terrain].label + (tile.feature ? ' · ' + tile.feature.label : '') + (structure ? ' · ' + (structure === 'trap' ? 'Bẫy' : 'Lũy tạm') : '')} className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-[4px] border border-black/20 ${bg[tile.terrain]} ${selectedHere ? 'ring-2 ring-yellow-300 z-10' : ''} ${reachable || selectedEnemy.some(u => u.x === x && u.y === y) ? 'outline outline-2 outline-yellow-200' : ''}`} style={{ width: Math.round(58 * zoom), height: Math.round(58 * zoom) }}>
                   <TerrainArt terrain={tile.terrain}/>
+                  {tile.feature && <span className="absolute right-0 top-0 z-10 rounded bg-black/70 px-1 text-[10px] text-white">{tile.feature.kind === 'bridge' ? '🌉' : tile.feature.kind === 'ford' ? '⚑' : tile.feature.kind === 'pass' ? '⛰' : tile.feature.kind === 'camp' ? '🏕' : tile.feature.kind === 'ambush' ? '🌲' : tile.feature.kind === 'approach' ? (tile.feature.side === 'player' ? '⬆' : '⬇') : '🛡'}</span>}
                   {structure && <span className="absolute right-0 top-0 z-10 text-sm">{structure === 'trap' ? '✣' : '🪵'}</span>}
                   {unit && <><span className="relative z-10 h-[82%] w-[82%]"><LeSoUnitArt kind={unit.kind} side={unit.side}/></span><span className="absolute left-0 top-0 z-20 rounded bg-black/70 px-1 text-[8px] text-white">C{unit.wing}</span><span className={`absolute bottom-0 right-0 z-20 rounded px-1 text-[9px] font-bold ${unit.side === 'player' ? 'bg-blue-950 text-white' : 'bg-red-950 text-white'}`}>{unit.soldiers.toFixed(1)}k</span><span className="absolute left-0 bottom-0 z-20 rounded bg-black/70 px-1 text-[8px] text-white">HP {unit.hp}</span></>}
                   {unit?.bogged && <span className="absolute left-0 top-0 z-20 text-[10px]">🟤</span>}
@@ -333,7 +353,7 @@ export default function BattleScreen(props: Props) {
               }))}
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-[#c7b99c]">Mỗi đội hình đại diện cho hàng nghìn hoặc hàng chục nghìn quân. Địa hình được tạo theo loại địa bàn và mã tỉnh: sông ngòi, rừng, đồi, núi, đầm lầy và vùng ven biển. Bản đồ mở rộng theo tổng quân số hai bên.</p>
+          <div className="mt-2 rounded bg-[#1d2924] p-2 text-[11px] text-[#d7c7a9]"><strong>{plan.regionName}</strong> · {plan.campaignScale} · {plan.riverName ?? 'Không có sông lớn xác định'}<p className="mt-1">Hướng tiến quân: {plan.approaches.join(' · ')}</p><p>{plan.seasonalNote} Năm {props.currentYear}, tháng {props.currentMonth}.</p><p className="mt-1">Biểu tượng: 🌉 cầu · ⚑ bến vượt · ⛰ cửa ải · 🏕 doanh trại · 🌲 phục kích · 🛡 tuyến phòng thủ.</p></div>
           {construction && <p className="mt-2 rounded bg-[#6a5135] p-2 text-xs">Đang chọn vị trí {construction === 'trap' ? 'đặt bẫy chông' : 'đắp lũy tạm'}: chọn ô trống cạnh đội quân đang chọn.</p>}
         </section>
         <aside className="space-y-3">
