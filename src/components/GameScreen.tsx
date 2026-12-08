@@ -1108,6 +1108,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
       </div>
       {activeBattle && (
         <BattleScreen
+          currentMonth={state.currentMonth}
+          currentYear={state.currentYear}
           provinceId={activeBattle.provinceId}
           provinceName={PROVINCE_BY_ID[activeBattle.provinceId]?.name ?? activeBattle.provinceId}
           provinceTerrain={PROVINCE_BY_ID[activeBattle.provinceId]?.terrain ?? 'plains'}
