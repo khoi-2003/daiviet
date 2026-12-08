@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LeSoUnitArt, TerrainArt, type BattleArtTerrain } from './BattleArtwork';
 import { battlefieldDimensions, createBattlefieldPlan, type BattlefieldFeature } from '../game/systems/battlefield';
+import { HISTORICAL_BATTLE_SCENARIOS, getHistoricalScenario, historicalScenarioPlan } from '../game/systems/historicalBattleScenarios';
 
 type Side = 'player' | 'enemy';
 type UnitKind = 'infantry' | 'archer' | 'cavalry' | 'elephant' | 'navy';
@@ -122,14 +123,24 @@ function troopCount(units: Unit[], side: Side) {
 }
 
 export default function BattleScreen(props: Props) {
-  const { width, height, size } = battlefieldDimensions(props.playerForce + props.enemyForce, props.provinceTerrain, props.provinceId, props.fortLevel, props.settlementSize);
-  const plan = createBattlefieldPlan(props.provinceId, props.provinceTerrain, width, height, props.currentMonth, props.playerForce + props.enemyForce);
-  const hasWater = props.provinceTerrain === 'coast' || props.provinceTerrain === 'river_delta' || Boolean(plan.riverName);
-  const [board] = useState(() => makeBoard(width, height, props.fortLevel, props.provinceTerrain, props.provinceId, plan));
-  const [units, setUnits] = useState<Unit[]>(() => [
+  const initialScenario = HISTORICAL_BATTLE_SCENARIOS.find((item) => item.provinceId === props.provinceId && props.currentYear <= item.year);
+  const [scenarioId, setScenarioId] = useState(initialScenario?.id ?? 'custom');
+  const scenario = getHistoricalScenario(scenarioId);
+  const generated = battlefieldDimensions(props.playerForce + props.enemyForce, props.provinceTerrain, props.provinceId, props.fortLevel, props.settlementSize);
+  const width = scenario?.width ?? generated.width;
+  const height = scenario?.height ?? generated.height;
+  const size = scenario ? 'Kịch bản lịch sử' : generated.size;
+  const battleTerrain = scenario?.terrain ?? props.provinceTerrain;
+  const plan = scenario
+    ? historicalScenarioPlan(scenario, width, height)
+    : createBattlefieldPlan(props.provinceId, props.provinceTerrain, width, height, props.currentMonth, props.playerForce + props.enemyForce);
+  const hasWater = battleTerrain === 'coast' || battleTerrain === 'river_delta' || Boolean(plan.riverName);
+  const board = useMemo(() => makeBoard(width, height, props.fortLevel, battleTerrain, props.provinceId, plan), [width, height, props.fortLevel, battleTerrain, props.provinceId, scenarioId, props.currentMonth]);
+  const createArmies = () => [
     ...makeArmy('player', props.playerForce, !props.playerIsAttacker, width, height, hasWater, Math.min(15, (props.technologies?.military_rites ?? 0) * 5)),
     ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater, 0),
-  ]);
+  ];
+  const [units, setUnits] = useState<Unit[]>(createArmies);
   const [structures, setStructures] = useState<Record<string, FieldStructure>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [round, setRound] = useState(1);
@@ -142,6 +153,19 @@ export default function BattleScreen(props: Props) {
   const [construction, setConstruction] = useState<FieldStructure | null>(null);
   const finished = useRef(false);
   const initialUnits = useRef(units);
+  useEffect(() => {
+    if (!scenario) return;
+    const nextUnits = createArmies();
+    setUnits(nextUnits);
+    initialUnits.current = nextUnits;
+    setSelected(null);
+    setRound(1);
+    setStructures({});
+    setConstruction(null);
+    setWeather(scenario?.id === 'tot-dong-chuc-dong-1426' ? 'Mưa phùn' : plan.flooded ? 'Mưa lớn' : plan.muddy ? 'Mưa phùn' : 'Trời quang');
+    setEvent('Đã nạp bố trí chiến trường lịch sử. Hãy kiểm tra các hướng tiến quân và địa hình trước khi ra lệnh.');
+    finished.current = false;
+  }, [scenarioId]);
   const active = units.find(u => u.id === selected);
   const playerAlive = units.filter(u => u.side === 'player');
   const enemyAlive = units.filter(u => u.side === 'enemy');
@@ -321,7 +345,7 @@ export default function BattleScreen(props: Props) {
   return <div className="fixed inset-0 z-[80] overflow-y-auto bg-[#171b1b] p-2 text-[#f4ead4] sm:p-4">
     <div className="mx-auto max-w-[1600px]">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#8b7652] pb-3">
-        <div><p className="text-xs uppercase tracking-[.25em] text-[#c7a66a]">Chiến trường Lê sơ · Vòng {round} · {size}</p><h2 className="text-2xl font-bold">{props.provinceName}</h2><p className="text-xs text-[#c8c0ae]">{props.playerName} đối đầu {props.enemyName}</p></div>
+        <div className="min-w-0"><p className="text-xs uppercase tracking-[.25em] text-[#c7a66a]">Chiến trường Lê sơ · Vòng {round} · {size}</p><h2 className="text-2xl font-bold">{scenario?.name ?? props.provinceName}</h2><p className="text-xs text-[#c8c0ae]">{scenario ? scenario.dateLabel + ' · ' + scenario.location : props.playerName + ' đối đầu ' + props.enemyName}</p><label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#e4c58d]">Kịch bản chiến sử<select value={scenarioId} onChange={(event) => setScenarioId(event.target.value)} className="max-w-full rounded border border-[#8b7652] bg-[#28332e] px-2 py-1 text-[#f4ead4]"><option value="custom">Chiến trường theo chiến dịch hiện tại</option>{HISTORICAL_BATTLE_SCENARIOS.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.year}</option>)}</select></label></div>
         <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded bg-[#344c3b] px-3 py-2">🌦 {weather}</span><span className="rounded bg-[#554632] px-3 py-2">🧭 {tactic === 'assault' ? 'Tổng tiến công' : tactic === 'ambush' ? 'Phục kích' : 'Phòng ngự'}</span><button onClick={() => finish('retreat')} className="rounded border border-[#b28a65] px-3 py-2 hover:bg-[#553d30]">Rút quân</button></div>
       </header>
       <div className="mb-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
@@ -353,7 +377,7 @@ export default function BattleScreen(props: Props) {
               }))}
             </div>
           </div>
-          <div className="mt-2 rounded bg-[#1d2924] p-2 text-[11px] text-[#d7c7a9]"><strong>{plan.regionName}</strong> · {plan.campaignScale} · {plan.riverName ?? 'Không có sông lớn xác định'}<p className="mt-1">Hướng tiến quân: {plan.approaches.join(' · ')}</p><p>{plan.seasonalNote} Năm {props.currentYear}, tháng {props.currentMonth}.</p><p className="mt-1">Biểu tượng: 🌉 cầu · ⚑ bến vượt · ⛰ cửa ải · 🏕 doanh trại · 🌲 phục kích · 🛡 tuyến phòng thủ.</p></div>
+          <div className="mt-2 rounded bg-[#1d2924] p-2 text-[11px] text-[#d7c7a9]"><strong>{plan.regionName}</strong> · {plan.campaignScale} · {plan.riverName ?? 'Không có sông lớn xác định'}<p className="mt-1">Hướng tiến quân: {plan.approaches.join(' · ')}</p><p>{plan.seasonalNote} {scenario ? scenario.dateLabel : 'Năm ' + props.currentYear + ', tháng ' + props.currentMonth + '.'}</p>{scenario && <><p className="mt-1">{scenario.summary}</p><p className="mt-1">{scenario.historicalTactics}</p><p className="mt-1 italic text-[#d2b987]">Lưu ý: {scenario.accuracyNote}</p><p className="mt-1">Lực lượng hai bên lấy theo trận chiến hiện tại; đây là tái hiện địa hình và thế trận, chưa phải chế độ tái đấu quân số lịch sử.</p></>}<p className="mt-1">Biểu tượng: 🌉 cầu · ⚑ bến vượt · ⛰ cửa ải · 🏕 doanh trại · 🌲 phục kích · 🛡 tuyến phòng thủ · ⬆⬇ hướng quân.</p></div>
           {construction && <p className="mt-2 rounded bg-[#6a5135] p-2 text-xs">Đang chọn vị trí {construction === 'trap' ? 'đặt bẫy chông' : 'đắp lũy tạm'}: chọn ô trống cạnh đội quân đang chọn.</p>}
         </section>
         <aside className="space-y-3">
