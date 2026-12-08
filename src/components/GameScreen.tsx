@@ -160,7 +160,18 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     flash(success ? (approve ? 'Đã chuẩn y quyết sách trọng đại.' : 'Đã bác tấu trình.') : 'Không thể thực hiện quyết định này.');
   };
 
-  const handleAppointChancellor = (ministerId: string) => {\n    const nextState = JSON.parse(JSON.stringify(state)) as GameState;\n    const nextCourt = nextState.nations[nextState.playerNation].court;\n    const chosen = nextCourt?.ministers.find((minister) => minister.id === ministerId);\n    if (!nextCourt || !chosen) return;\n    nextCourt.chiefMinister = { ...chosen, office: 'Tể tướng / Tả tướng quốc' };\n    nextCourt.chancellorId = chosen.id;\n    nextState.courtModel = 'chief-minister';\n    onStateChange(nextState);\n    flash(`Đã chọn ${chosen.name} làm Tể tướng.`);\n  };\n\n  const handleRoyalExam = () => {
+  const handleAppointChancellor = (ministerId: string) => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const nextCourt = nextState.nations[nextState.playerNation].court;
+    const chosen = nextCourt?.ministers.find((minister) => minister.id === ministerId);
+    if (!nextCourt || !chosen) return;
+    nextCourt.chiefMinister = { ...chosen, office: 'Tể tướng / Tả tướng quốc' };
+    nextCourt.chancellorId = chosen.id;
+    nextState.courtModel = 'chief-minister';
+    onStateChange(nextState);
+    flash(`Đã chọn ${chosen.name} làm Tể tướng.`);
+  };\n
+  const handleRoyalExam = () => {
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const candidates = conductRoyalExam(nextState);
     if (candidates.length) onStateChange(nextState);
@@ -771,7 +782,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <span>Tài chính trị {governor.civilSkill}</span><span>Quân sự {governor.militarySkill}</span>
                     <span>Liêm chính {governor.integrity}</span><span>Trung thành {governor.loyalty}</span>
                   </div>
-                  {state.currentYear >= 1466 && governor.threeTy && <div className="mt-2 border-t border-[#d0bd96] pt-2 text-[10px]">\n                    <p className="font-semibold">Ba ty địa phương</p>\n                    <p>Thừa tuyên ty · {governor.threeTy.thuaTuyen.name} · năng lực {governor.threeTy.thuaTuyen.skill}</p>\n                    <p>Đô tổng binh sứ ty · {governor.threeTy.doTongBinh.name} · năng lực {governor.threeTy.doTongBinh.skill}</p>\n                    <p>Hiến sát ty · {governor.threeTy.hienSat.name} · năng lực {governor.threeTy.hienSat.skill}</p>\n                  </div>}\n                  {admin && <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+                  {state.currentYear >= 1466 && governor.threeTy && <div className="mt-2 border-t border-[#d0bd96] pt-2 text-[10px]">
+                    <p className="font-semibold">Ba ty địa phương</p>
+                    <p>Thừa tuyên ty · {governor.threeTy.thuaTuyen.name} · năng lực {governor.threeTy.thuaTuyen.skill}</p>
+                    <p>Đô tổng binh sứ ty · {governor.threeTy.doTongBinh.name} · năng lực {governor.threeTy.doTongBinh.skill}</p>
+                    <p>Hiến sát ty · {governor.threeTy.hienSat.name} · năng lực {governor.threeTy.hienSat.skill}</p>
+                  </div>}
+                  {admin && <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
                     <span>Trật tự {admin.order.toFixed(0)}</span><span>Phồn vinh {admin.prosperity.toFixed(0)}</span>
                     <span>Tham nhũng {admin.corruption.toFixed(0)}</span><span>Thuế {admin.taxRate}%</span>
                   </div>}
