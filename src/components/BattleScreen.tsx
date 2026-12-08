@@ -67,7 +67,7 @@ function makeArmy(side: Side, force: number, isDefender: boolean, width: number,
     const hp = clamp(Math.round(soldiers / 2), 2, 5);
     const row = isDefender ? 1 : height - 2;
     const x = kind === 'navy' ? Math.floor(width / 2) : 1 + (i % Math.max(1, width - 2));
-    const y = kind === 'navy' ? Math.floor(height / 2) + (isDefender ? -1 : 1) : row;
+    const y = kind === 'navy' ? Math.floor(height / 2) + (isDefender ? -1 : 1) : row + Math.floor(i / Math.max(1, width - 2)) * (isDefender ? 1 : -1);
     return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 + Math.min(15, (props.technologies?.military_rites ?? 0) * 5) };
   });
 }
@@ -260,7 +260,7 @@ export default function BattleScreen(props: Props) {
       </header>
       <div className="mb-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
         <div className="rounded border border-blue-800 bg-blue-950/60 p-2">🟦 Quân ta <strong className="block text-lg">{currentPlayerCount} nghìn</strong><span className="text-[#c8c0ae]">Chỉ huy tối đa {props.playerCommandCapacity} nghìn</span></div>
-        <div className="rounded border border-red-900 bg-red-950/60 p-2">🟥 Quân địch <strong className="block text-lg">{currentEnemyCount} nghìn</strong><span className="text-[#c8c0ae]">Tướng {props.enemyGeneral}</span></div>
+        <div className="rounded border border-red-900 bg-red-950/60 p-2">🟥 Quân địch <strong className="block text-lg">{currentEnemyCount} nghìn</strong><span className="text-[#c8c0ae]">Chỉ huy tối đa {props.enemyCommandCapacity} nghìn · Tướng {props.enemyGeneral}</span></div>
         <div className="rounded border border-[#79694f] bg-[#282e2b] p-2">Chủ soái <strong className="block">{props.playerGeneral}</strong><span className="text-[#c8c0ae]">Thao lược {props.playerSkill}/100</span></div>
         <div className="rounded border border-[#79694f] bg-[#282e2b] p-2">Địa bàn <strong className="block">{width} × {height} ô</strong><span className="text-[#c8c0ae]">Thành trì cấp {props.fortLevel}</span></div>
       </div>
