@@ -116,11 +116,11 @@ export const EVENTS: GameEvent[] = [
   },
 ];
 
-export function pickEventForYear(state: GameState, nation: NationId): GameEvent | undefined {
+export function pickEventForYear(state: GameState, nation: NationId, year = state.currentYear): GameEvent | undefined {
   const eligible = EVENTS.filter(
     (e) =>
-      state.currentYear >= e.yearStart &&
-      state.currentYear <= e.yearEnd &&
+      year >= e.yearStart &&
+      year <= e.yearEnd &&
       (!e.targetNations || e.targetNations.includes(nation))
   );
   if (eligible.length === 0) return undefined;
