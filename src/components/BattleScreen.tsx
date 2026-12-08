@@ -68,6 +68,7 @@ export default function BattleScreen(props: Props) {
   const [skillUsed, setSkillUsed] = useState(false);
   const [moraleBuff, setMoraleBuff] = useState(false);
   const finished = useRef(false);
+  const initialUnits = useRef(units);
   const active = units.find(u => u.id === selected);
   const playerAlive = units.filter(u => u.side === 'player');
   const enemyAlive = units.filter(u => u.side === 'enemy');
@@ -84,7 +85,7 @@ export default function BattleScreen(props: Props) {
     const lost = (side: Side) => {
       const original = side === 'player' ? Math.max(1, props.playerForce) : Math.max(1, props.enemyForce);
       const remaining = nextUnits.filter(u => u.side === side).reduce((n, u) => n + u.hp, 0);
-      return clamp(Math.round(original * (1 - remaining / Math.max(1, nextUnits.filter(u => u.side === side).reduce((n, u) => n + u.maxHp, 0)))), 0, original);
+      return clamp(Math.round(original * (1 - remaining / Math.max(1, initialUnits.current.filter(u => u.side === side).reduce((n, u) => n + u.maxHp, 0)))), 0, original);
     };
     props.onFinish({ outcome, attackerLosses: props.playerIsAttacker ? lost('player') : lost('enemy'), defenderLosses: props.playerIsAttacker ? lost('enemy') : lost('player') });
   };
