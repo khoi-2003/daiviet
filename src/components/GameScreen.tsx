@@ -473,18 +473,6 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     ))}
                 </ul>
               </div>
-              {!provinceInfo.isPlayerOwned && (() => {
-                const defender = state.provinceOwners[provinceInfo.province.id];
-                const adjacent = provinceInfo.province.neighbors.some((id) => state.provinceOwners[id] === state.playerNation);
-                const atWar = defender ? areAtWar(state, state.playerNation, defender) : false;
-                return adjacent && atWar ? (
-                  <section className="rounded border border-[#c88b6f] bg-[#f1d9c9] p-3">
-                    <p className="font-semibold text-[#873b2b] mb-1">Mục tiêu quân sự</p>
-                    <p className="text-xs text-[#6b543c] mb-2">Tỉnh giáp ranh của đối phương. Quân đội hiện có: {player.army} nghìn.</p>
-                    <button onClick={handleAttack} className="w-full rounded bg-[#a64c36] px-3 py-2 text-white font-semibold">Tấn công tỉnh này</button>
-                  </section>
-                ) : null;
-              })()}
               {provinceInfo.isPlayerOwned && (
                 <section className="rounded border border-[#9eaf83] bg-[#edf0df] p-3">
                   <p className="font-semibold mb-1">Quân đồn trú: {(state.provinceArmies[provinceInfo.province.id] ?? 0).toFixed(1)} nghìn</p>
