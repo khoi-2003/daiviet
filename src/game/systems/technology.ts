@@ -41,7 +41,7 @@ export function technologyLevel(state: GameState, id: string, nation: NationId =
 }
 
 export function commandCapacity(state: GameState, generalSkill: number, nation: NationId = state.playerNation): number {
-  const commandTech = technologyLevel(state, 'military_exam', nation) + technologyLevel(state, 'cavalry_signal', nation);
+  const commandTech = technologyLevel(state, 'merit_office', nation) * 0.5 + technologyLevel(state, 'military_exam', nation) + technologyLevel(state, 'cavalry_signal', nation) + technologyLevel(state, 'military_academy', nation) * 0.4;
   // Army counts are expressed in thousands. A skilled general can coordinate larger formations.
   return Math.max(10, Math.round(12 + generalSkill * 0.45 + commandTech * 8));
 }
