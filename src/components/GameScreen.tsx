@@ -6,7 +6,7 @@ import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
-import { appointExamCandidate, conductRoyalExam, performRulerActivity } from '@/game/systems/governance';
+import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision } from '@/game/systems/governance';
 import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
@@ -151,6 +151,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const success = enactCouncilPolicy(nextState, nextState.playerNation, policyId);
     if (success) onStateChange(nextState);
     flash(success ? 'Triều đình đã thi hành quyết sách.' : 'Không thể thi hành quyết sách này với tình hình hiện tại.');
+  };
+
+  const handleMajorDecision = (edictId: string, approve: boolean) => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const success = resolveMajorDecision(nextState, edictId, approve);
+    if (success) onStateChange(nextState);
+    flash(success ? (approve ? 'Đã chuẩn y quyết sách trọng đại.' : 'Đã bác tấu trình.') : 'Không thể thực hiện quyết định này.');
   };
 
   const handleAppointChancellor = (ministerId: string) => {\n    const nextState = JSON.parse(JSON.stringify(state)) as GameState;\n    const nextCourt = nextState.nations[nextState.playerNation].court;\n    const chosen = nextCourt?.ministers.find((minister) => minister.id === ministerId);\n    if (!nextCourt || !chosen) return;\n    nextCourt.chiefMinister = { ...chosen, office: 'Tể tướng / Tả tướng quốc' };\n    nextCourt.chancellorId = chosen.id;\n    nextState.courtModel = 'chief-minister';\n    onStateChange(nextState);\n    flash(`Đã chọn ${chosen.name} làm Tể tướng.`);\n  };\n\n  const handleRoyalExam = () => {
@@ -581,6 +588,24 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     </div>
                   )}
                   {state.rulerStatus === 'wounded' && <p className="mt-2 text-xs text-[#9b4938]">Nhà vua đang dưỡng thương sau biến cố.</p>}
+                </section>
+                <section className="rounded border-2 border-[#a77c43] bg-[#f1e5c8] p-3">
+                  <p className="font-semibold">Đại sự chờ hoàng đế chuẩn y</p>
+                  <p className="mt-1 text-[11px] text-[#8a7355]">NPC được tự quyết việc thường nhật. Chiến tranh, nghị hòa và cải cách lớn phải do người chơi phê chuẩn.</p>
+                  <div className="mt-2 space-y-2">
+                    {(court?.pendingEdicts ?? []).map((edict) => (
+                      <div key={edict.id} className="rounded border border-[#c4ab7a] bg-[#f7efd9] p-2">
+                        <p className="text-xs font-bold">{edict.title}</p>
+                        <p className="mt-1 text-[11px] text-[#6b543c]">{edict.description}</p>
+                        <p className="mt-1 text-[10px] text-[#8a7355]">Tấu trình: {edict.proposedBy} · Rủi ro {edict.risk}/100</p>
+                        <div className="mt-2 flex gap-2">
+                          <button onClick={() => handleMajorDecision(edict.id, true)} className="rounded bg-[#7d9b5e] px-2 py-1 text-[10px] text-white">Chuẩn y</button>
+                          <button onClick={() => handleMajorDecision(edict.id, false)} className="rounded border border-[#9b835e] px-2 py-1 text-[10px]">Bác bỏ</button>
+                        </div>
+                      </div>
+                    ))}
+                    {!(court?.pendingEdicts?.length) && <p className="text-xs text-[#8a7355]">Hiện không có đại sự chờ phê chuẩn.</p>}
+                  </div>
                 </section>
                 <section>
                   <p className="font-semibold mb-1">Tấu nghị và quyết sách</p>
