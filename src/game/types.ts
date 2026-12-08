@@ -53,6 +53,7 @@ export interface NationState {
   stability: number;
   warExhaustion: number;
   aiAggression: number;
+  court?: CourtProfile;
 }
 
 export interface Province {
