@@ -275,6 +275,38 @@ export function runPlayerAdministration(state: GameState): void {
 }
 
 
+
+export function interactWithGovernor(state: GameState, provinceId: string, action: 'audience' | 'reward' | 'investigate' | 'dismiss'): boolean {
+  const governor = state.localGovernors?.[provinceId];
+  const admin = state.provinceAdministration?.[provinceId];
+  if (!governor || !admin || state.provinceOwners[provinceId] !== state.playerNation) return false;
+  governor.social ??= createNpcSocialProfile(governor.civilSkill + governor.militarySkill, governor.office);
+  if (action === 'audience') {
+    governor.social.happiness = clamp(governor.social.happiness + 4);
+    governor.social.affinity = clamp(governor.social.affinity + 5);
+    state.history.push({ year: state.currentYear, text: `Nhà vua triệu kiến ${governor.name}, nghe báo cáo dân tình tại ${PROVINCE_BY_ID[provinceId]?.name}.` });
+  } else if (action === 'reward') {
+    const nation = state.nations[state.playerNation];
+    if (nation.resources.copperCash < 30) return false;
+    nation.resources.copperCash -= 30;
+    governor.loyalty = clamp(governor.loyalty + 8);
+    governor.social.affinity = clamp(governor.social.affinity + 8);
+    governor.social.happiness = clamp(governor.social.happiness + 6);
+  } else if (action === 'investigate') {
+    admin.corruption = clamp(admin.corruption - 12);
+    if (governor.integrity < 40) governor.loyalty = clamp(governor.loyalty - 8);
+    else governor.integrity = clamp(governor.integrity + 2);
+    state.history.push({ year: state.currentYear, text: `Triều đình cử quan thanh tra đến ${PROVINCE_BY_ID[provinceId]?.name}, kiểm tra sổ thuế và việc dùng công quỹ.` });
+  } else {
+    governor.office = 'Đã bị cách chức';
+    governor.loyalty = clamp(governor.loyalty - 20);
+    admin.corruption = clamp(admin.corruption - 4);
+    admin.order = clamp(admin.order - 3);
+    state.history.push({ year: state.currentYear, text: `Quan cai trị ${PROVINCE_BY_ID[provinceId]?.name} bị cách chức; triều đình phải bổ nhiệm người thay thế.` });
+  }
+  return true;
+}
+
 export function interactWithMinister(state: GameState, ministerId: string, action: 'audience' | 'reward' | 'reprimand' | 'dismiss'): boolean {
   const court = state.nations[state.playerNation].court;
   const minister = court?.ministers.find((item) => item.id === ministerId) ?? (court?.chiefMinister?.id === ministerId ? court.chiefMinister : undefined);
