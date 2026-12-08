@@ -52,6 +52,11 @@ export interface LocalGovernor {
   integrity: number;
   loyalty: number;
   ambition: number;
+  threeTy?: {
+    thuaTuyen: { name: string; skill: number };
+    doTongBinh: { name: string; skill: number };
+    hienSat: { name: string; skill: number };
+  };
 }
 
 export interface ExamCandidate {
@@ -86,6 +91,11 @@ export interface CourtProfile {
   chiefMinister?: CourtMinister;
   longTermGoal: 'prosperity' | 'expansion' | 'security' | 'influence' | 'stability';
   lastDecision?: string;
+  examCandidates?: ExamCandidate[];
+  pendingEdicts?: PendingEdict[];
+  rulerActivity?: RulerActivity;
+  chancellorId?: string;
+  governmentModel?: 'chancellor' | 'six-ministries';
 }
 
 export interface NationState {
