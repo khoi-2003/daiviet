@@ -87,7 +87,8 @@ function makeBoard(width: number, height: number, fort: number, terrainType: Pro
   return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => ({ terrain: terrainAt(x, y) })));
 }
 function makeArmy(side: Side, force: number, isDefender: boolean, width: number, height: number, hasWater: boolean, moraleBonus: number): Unit[] {
-  // One formation represents a wing/regiment-sized body, not individual soldiers.\n  const groupCount = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(32, Math.ceil(force / 10)));
+  // One formation represents a wing/regiment-sized body, not individual soldiers.
+  const groupCount = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(32, Math.ceil(force / 10)));
   const kinds: UnitKind[] = ['infantry', 'archer', 'infantry', 'cavalry', ...(force >= 12 ? ['elephant' as const] : []), ...(force >= 16 && hasWater ? ['navy' as const] : [])];
   return Array.from({ length: groupCount }, (_, i) => {
     const kind = kinds[i % kinds.length];
