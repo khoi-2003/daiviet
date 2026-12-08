@@ -12,7 +12,7 @@ interface BattleResult { outcome: 'victory' | 'defeat' | 'retreat'; attackerLoss
 interface Props {
   provinceName: string; playerName: string; enemyName: string;
   playerForce: number; enemyForce: number; fortLevel: number; playerIsAttacker: boolean;
-  playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number;
+  playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; enemyTemperament?: string;
   onFinish: (result: BattleResult) => void;
 }
 const W = 10, H = 8;
@@ -72,7 +72,7 @@ export default function BattleScreen(props: Props) {
   const enemyAlive = units.filter(u => u.side === 'enemy');
   const playerHp = playerAlive.reduce((n, u) => n + u.hp, 0);
   const enemyHp = enemyAlive.reduce((n, u) => n + u.hp, 0);
-  const weatherHint = weather === 'Mưa lớn' ? 'Cung binh giảm tầm bắn; đường lầy khó cơ động.' : weather === 'Sương mù' ? 'Tầm nhìn giảm, khó phát hiện quân mai phục.' : weather === 'Nắng gắt' ? 'Sĩ khí giảm nhẹ nếu kéo dài trận đánh.' : 'Không có bất lợi thời tiết đáng kể.';
+  const weatherHint = weather === 'Mưa lớn' ? 'Cung binh giảm tầm bắn; đường lầy khó cơ động.' : weather === 'Sương mù' ? 'Cung binh giảm tầm bắn, khó phát hiện quân mai phục.' : weather === 'Nắng gắt' ? 'Sĩ khí giảm nhẹ nếu kéo dài trận đánh.' : 'Không có bất lợi thời tiết đáng kể.';
   const finish = (outcome: BattleResult['outcome'], nextUnits = units) => {
     const lost = (side: Side) => {
       const original = side === 'player' ? Math.max(1, props.playerForce) : Math.max(1, props.enemyForce);
@@ -97,7 +97,7 @@ export default function BattleScreen(props: Props) {
     setSelected(null);
   };
   const attack = (attacker: Unit, target: Unit) => {
-    const range = INFO[attacker.kind].range - (weather === 'Mưa lớn' && attacker.kind === 'archer' ? 1 : 0);
+    const range = INFO[attacker.kind].range - ((weather === 'Mưa lớn' || weather === 'Sương mù') && attacker.kind === 'archer' ? 1 : 0);
     if (attacker.attacked || distance(attacker, target.x, target.y) > Math.max(1, range)) return;
     const terrainDef = TERRAIN[board[target.y][target.x].terrain].defence;
     const power = INFO[attacker.kind].power + (moraleBuff ? 1 : 0) + (tactic === 'assault' ? 1 : 0) + (tactic === 'ambush' && board[attacker.y][attacker.x].terrain === 'forest' ? 2 : 0);
@@ -136,7 +136,11 @@ export default function BattleScreen(props: Props) {
     for (const foe of enemy) {
       const friends = next.filter(u => u.side === 'player');
       if (!friends.length) break;
-      const target = friends.sort((a, b) => distance(foe, a.x, a.y) - distance(foe, b.x, b.y))[0];
+      const target = friends.sort((a, b) => {
+        if (props.enemyTemperament === 'hot_blooded' || props.enemyTemperament === 'ambitious') return a.hp - b.hp || distance(foe, a.x, a.y) - distance(foe, b.x, b.y);
+        if (props.enemyTemperament === 'scheming') return (a.kind === 'archer' ? -1 : 0) - (b.kind === 'archer' ? -1 : 0) || distance(foe, a.x, a.y) - distance(foe, b.x, b.y);
+        return distance(foe, a.x, a.y) - distance(foe, b.x, b.y);
+      })[0];
       if (!target) continue;
       if (distance(foe, target.x, target.y) <= INFO[foe.kind].range) {
         const damage = Math.max(1, INFO[foe.kind].power + Math.floor((props.enemySkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - (tactic === 'defence' ? 1 : 0));
@@ -154,14 +158,25 @@ export default function BattleScreen(props: Props) {
     setRound(r => r + 1);
     setSkillUsed(false);
     setMoraleBuff(false);
-    setWeather(old => {
-      if (Math.random() < 0.22) {
-        const w = ['Trời quang', 'Mưa lớn', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 4)];
-        setEvent('Thời tiết thay đổi: ' + w + '. ' + (w === 'Mưa lớn' ? 'Mặt đất trơn lầy.' : w === 'Sương mù' ? 'Tầm nhìn bị hạn chế.' : 'Quân sĩ điều chỉnh đội hình.'));
-        return w;
+    if (Math.random() < 0.22) {
+      const nextWeather = ['Trời quang', 'Mưa lớn', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 4)];
+      setWeather(nextWeather);
+      setEvent('Thời tiết đổi thành ' + nextWeather + '. ' + (nextWeather === 'Mưa lớn' ? 'Cung binh giảm tầm bắn, đường hành quân lầy lội.' : nextWeather === 'Sương mù' ? 'Tầm nhìn bị hạn chế, khó xác định mục tiêu.' : 'Quân sĩ phải điều chỉnh đội hình.'));
+    }
+    if (Math.random() < 0.25) {
+      const incident = Math.floor(Math.random() * 3);
+      if (incident === 0) {
+        setUnits(old => old.map(u => u.side === 'player' ? { ...u, morale: clamp(u.morale + 10, 0, 100) } : u));
+        setEvent('Sự kiện: Trống trận vang lên, sĩ khí quân ta được khích lệ.');
+      } else if (incident === 1) {
+        setUnits(old => old.map(u => u.side === 'player' && u.hp < u.maxHp ? { ...u, hp: Math.min(u.maxHp, u.hp + 1) } : u));
+        setEvent('Sự kiện: Đội quân dự bị tiếp ứng, một cánh quân được bổ sung lực lượng.');
+      } else {
+        const exposed = next.find(u => u.side === 'player');
+        if (exposed) setUnits(old => old.map(u => u.id === exposed.id ? { ...u, morale: Math.max(0, u.morale - 12) } : u));
+        setEvent('Sự kiện: Tin dữ lan trong doanh trại, một cánh quân dao động sĩ khí.');
       }
-      return old;
-    });
+    }
   };
   const cellSize = 'minmax(0, 1fr)';
   const selectedEnemy = active && active.side === 'player' ? enemyAlive.filter(u => distance(active, u.x, u.y) <= INFO[active.kind].range) : [];
