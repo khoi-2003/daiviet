@@ -69,7 +69,8 @@ export function createCourtProfile(id: NationId): CourtProfile {
     loyalty: 82,
     ambition: 62,
     integrity: 74,
-    office: id === 'daiviet' ? 'Tả tướng quốc / Tể tướng' : 'Tể tướng / Đại thần phụ chính',\n    historical: id === 'daiviet',
+    office: id === 'daiviet' ? 'Tả tướng quốc / Tể tướng' : 'Tể tướng / Đại thần phụ chính',
+    historical: id === 'daiviet',
     branch: 'civil',
   };
   profile.ministers = [
