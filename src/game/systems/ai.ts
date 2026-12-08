@@ -198,6 +198,7 @@ interface WarDecision {
 
 /** Each independent court weighs domestic needs, ministerial advice and strategic risk once per year. */
 export function runAiTurn(state: GameState, nation: NationId): void {
+  if (state.pendingBattle) return;
   if (nation === state.playerNation) return;
   const ns = state.nations[nation];
   const profile = profileFor(state, nation);
@@ -273,7 +274,12 @@ export function runAiTurn(state: GameState, nation: NationId): void {
     warTargets.sort((a, b) => (state.provinceArmies[b.fromProvince ?? ''] ?? 0) - (state.provinceArmies[a.fromProvince ?? ''] ?? 0));
     const chosen = warTargets[0];
     if (chosen.targetNation && chosen.targetProvince && chosen.fromProvince) {
-      resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+      if (chosen.targetNation === state.playerNation) {
+        state.pendingBattle = { attacker: nation, defender: chosen.targetNation, provinceId: chosen.targetProvince, fromProvinceId: chosen.fromProvince };
+        state.history.push({ year: state.currentYear, text: `Quân ${state.nations[nation].name} tiến công ${PROVINCE_BY_ID[chosen.targetProvince]?.name ?? chosen.targetProvince}; triều đình phải tổ chức phòng thủ.` });
+      } else {
+        resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+      }
     }
     return;
   }
