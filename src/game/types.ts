@@ -37,7 +37,7 @@ export interface NpcSocialProfile {
   lifestyle: NpcLifestyle;
   age: number;
   health: number;
-  reputation: number;
+  reputation: number;\n  affinity: number;
   familyInfluence: number;
   faction: string;
   happiness: number;
@@ -56,7 +56,7 @@ export interface CourtMinister {
   ambition: number;
   integrity: number;
   office?: string;
-  branch?: 'civil' | 'military';
+  branch?: 'civil' | 'military';\n  social?: NpcSocialProfile;\n  historical?: boolean;
 }
 
 export interface LocalGovernor {
