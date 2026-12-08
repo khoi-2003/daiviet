@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 1;
+export const GAME_STATE_VERSION = 2;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -13,7 +13,8 @@ function buildNationState(id: NationId): NationState {
     name: def.name,
     colorKey: def.colorKey,
     resources: {
-      gold: def.base.gold,
+      copperCash: def.base.copperCash,
+      silver: def.base.silver,
       rice: def.base.rice,
       manpower: def.base.manpower,
       prestige: def.base.prestige,
@@ -83,15 +84,15 @@ export function capitalOf(state: GameState, nation: NationId): string | undefine
 }
 
 export function sumResources(provinces: string[]): ResourceState {
-  let gold = 0;
+  let copperCash = 0;
   let rice = 0;
   let manpower = 0;
   for (const id of provinces) {
     const p = PROVINCES.find((pr) => pr.id === id);
     if (!p) continue;
-    gold += p.baseTax;
+    copperCash += p.baseTax * 10;
     rice += p.baseTax + p.baseManpower;
     manpower += p.baseManpower;
   }
-  return { gold, rice, manpower, prestige: 0 };
+  return { copperCash, silver: 0, rice, manpower, prestige: 0 };
 }
