@@ -112,6 +112,8 @@ export class StrategicMapScene extends Phaser.Scene {
     seaG.strokePath();
     world.add(seaG);
     this.drawModernSovereigntyMarkers(world);
+    const mapNote = this.add.text(28, MAP_HEIGHT - 26, 'SƠ ĐỒ CHIẾN LƯỢC · ĐỊA GIỚI LÊ SƠ ĐANG ĐƯỢC HIỆU CHỈNH THEO TƯ LIỆU', { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#5b4a31', backgroundColor: '#e6d8b5', padding: { x: 5, y: 3 } });
+    world.add(mapNote);
 
     this.drawCompassRose(world);
     this.terrainContainer = this.add.container(0, 0);
