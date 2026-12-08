@@ -58,7 +58,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         year: nextState.currentYear,
         text: `Bước sang năm ${nextState.currentYear}. Các nước trong khu vực đã hoàn tất lượt quyết sách.`,
       });
-      setActiveEvent(pickEventForYear(nextState, nextState.playerNation) ?? null);
+      setActiveEvent(pickEventForYear(nextState, nextState.playerNation, previousYear) ?? null);
     }
 
     onStateChange(nextState);
@@ -115,6 +115,17 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     if (!activeEvent || !canChooseEventChoice(state, state.playerNation, activeEvent, choiceId)) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     applyEventEffects(nextState, nextState.playerNation, activeEvent, choiceId);
+    onStateChange(nextState);
+    setActiveEvent(null);
+  };
+
+  const handleSkipEvent = () => {
+    if (!activeEvent) return;
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    nextState.history.push({
+      year: nextState.currentYear,
+      text: `Triều đình bỏ qua biến cố "${activeEvent.title}".`,
+    });
     onStateChange(nextState);
     setActiveEvent(null);
   };
@@ -523,7 +534,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 );
               })}
             </div>
-            <p className="mt-3 text-xs text-[#8a7355]">Lựa chọn sẽ ảnh hưởng trực tiếp đến tài nguyên và tình hình quốc gia.</p>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-xs text-[#8a7355]">Lựa chọn sẽ ảnh hưởng trực tiếp đến tài nguyên và tình hình quốc gia.</p>
+              <button onClick={handleSkipEvent} className="shrink-0 rounded border border-[#9b835e] px-3 py-2 text-xs hover:bg-[#e2d3b2]">Bỏ qua</button>
+            </div>
           </section>
         </div>
       )}
