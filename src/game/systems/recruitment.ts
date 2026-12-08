@@ -1,4 +1,5 @@
 import type { GameState, NationId } from '../types';
+import { capitalOf } from './state';
 
 export interface RecruitmentResult {
   success: boolean;
@@ -25,6 +26,8 @@ function recruit(
   kind: 'army' | 'navy',
 ): RecruitmentResult {
   const costs = kind === 'army' ? ARMY_RECRUITMENT : NAVY_RECRUITMENT;
+  const capital = capitalOf(state, nation);
+  if (!capital) return { success: false, message: 'Không còn tỉnh để bố trí quân mới.' };
   const resources = state.nations[nation].resources;
   if (resources.copperCash < costs.copperCash || resources.rice < costs.rice || resources.manpower < costs.manpower) {
     return { success: false, message: 'Không đủ tiền đồng, lương thực hoặc nhân lực để tuyển quân.' };
@@ -33,8 +36,10 @@ function recruit(
   resources.copperCash -= costs.copperCash;
   resources.rice -= costs.rice;
   resources.manpower -= costs.manpower;
-  if (kind === 'army') state.nations[nation].army += costs.units;
-  else state.nations[nation].navy += costs.units;
+  if (kind === 'army') {
+    state.nations[nation].army += costs.units;
+    state.provinceArmies[capital] = (state.provinceArmies[capital] ?? 0) + costs.units;
+  } else state.nations[nation].navy += costs.units;
 
   const label = kind === 'army' ? '5 nghìn quân bộ' : '2 chiến thuyền';
   state.history.push({
