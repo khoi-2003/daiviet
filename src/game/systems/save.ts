@@ -58,9 +58,10 @@ export function loadGame(slotId: string): GameState | undefined {
 
   // Migrate older saves to the current currency and province-building schema.
   if (slot.data.version === 1 || slot.data.version === 2 || slot.data.version === 3) {
-    const legacy = slot.data as GameState & {
-      nations: Record<string, GameState['nations'][keyof GameState['nations']] & {
-        resources: GameState['nations'][keyof GameState['nations']]['resources'] & { gold?: number };
+    const legacy = slot.data as unknown as Omit<GameState, 'nations' | 'provinceArmies' | 'provinceBuildings'> & {
+      nations: Record<string, {
+        army: number;
+        resources: { gold?: number; copperCash: number; silver: number };
       }>;
       provinceArmies?: Record<string, number>;
       provinceBuildings?: GameState['provinceBuildings'];
@@ -106,7 +107,7 @@ export function loadGame(slotId: string): GameState | undefined {
     }
     legacy.provinceArmies = legacy.provinceArmies ?? provinceArmies;
     legacy.version = GAME_STATE_VERSION;
-    return legacy;
+    return legacy as GameState;
   }
 
   return undefined;
