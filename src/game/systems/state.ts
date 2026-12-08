@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 2;
+export const GAME_STATE_VERSION = 3;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
