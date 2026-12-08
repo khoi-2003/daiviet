@@ -58,7 +58,10 @@ export function resolveBattle(
   provinceId: string
 ): boolean {
   const province = PROVINCE_BY_ID[provinceId];
-  if (!province || state.provinceOwners[provinceId] !== defender) return false;
+  if (!province || attacker === defender || state.provinceOwners[provinceId] !== defender) return false;
+  if (!areAtWar(state, attacker, defender)) return false;
+  const hasBorderAccess = province.neighbors.some((neighborId) => state.provinceOwners[neighborId] === attacker);
+  if (!hasBorderAccess) return false;
 
   const atk = state.nations[attacker];
   const def = state.nations[defender];
@@ -73,8 +76,10 @@ export function resolveBattle(
   const defencePower = def.army * 1.2 + (province.fortLevel + fortressLevel) * 15 + 20;
   const attackPower = atk.army * 1.1 + 15 + smithyLevels * 2;
 
-  atk.army = Math.max(5, Math.round(atk.army - def.army * 0.12));
-  def.army = Math.max(5, Math.round(def.army - atk.army * 0.1));
+  const originalAttackerArmy = atk.army;
+  const originalDefenderArmy = def.army;
+  atk.army = Math.max(5, Math.round(originalAttackerArmy - originalDefenderArmy * 0.12));
+  def.army = Math.max(5, Math.round(originalDefenderArmy - originalAttackerArmy * 0.1));
 
   if (attackPower > defencePower) {
     state.provinceOwners[provinceId] = attacker;
