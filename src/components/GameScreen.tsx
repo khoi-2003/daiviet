@@ -40,7 +40,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const relations = useMemo(() => listRelations(state, state.playerNation), [state]);
   const councilAdvice = useMemo(() => getCouncilAdvice(state, state.playerNation), [state]);
   const court = player.court;
-  const usesSixMinistries = state.courtModel === 'six-ministries' || (state.courtModel === 'auto' && state.mode === 'historical' && state.playerNation === 'daiviet' && state.currentYear >= 1460);
+  const usesSixMinistries = state.courtModel === 'six-ministries' || (state.courtModel === 'auto' && state.mode === 'historical' && state.playerNation === 'daiviet' && state.currentYear >= 1466);
   const courtMinisters = court?.ministers ?? [];
   const sixMinistryRoles = ['personnel', 'finance', 'rites', 'military', 'justice', 'works'];
   const sixMinistryOfficials = courtMinisters.filter((minister) => sixMinistryRoles.includes(minister.role));
