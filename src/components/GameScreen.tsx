@@ -40,7 +40,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const relations = useMemo(() => listRelations(state, state.playerNation), [state]);
   const councilAdvice = useMemo(() => getCouncilAdvice(state, state.playerNation), [state]);
   const court = player.court;
-  const usesSixMinistries = state.courtModel === 'six-ministries' || (state.courtModel === 'auto' && state.currentYear >= 1460);
+  const usesSixMinistries = state.courtModel === 'six-ministries' || (state.courtModel === 'auto' && state.mode === 'historical' && state.playerNation === 'daiviet' && state.currentYear >= 1460);
   const courtMinisters = court?.ministers ?? [];
   const sixMinistryRoles = ['personnel', 'finance', 'rites', 'military', 'justice', 'works'];
   const sixMinistryOfficials = courtMinisters.filter((minister) => sixMinistryRoles.includes(minister.role));
@@ -84,6 +84,19 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const result = buildProvinceBuilding(nextState, selectedProvinceId, type);
     if (result.success) onStateChange(nextState);
     flash(result.message);
+  };
+
+  const handleCourtModelChange = (model: 'chief-minister' | 'six-ministries') => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    nextState.courtModel = model;
+    nextState.history.push({
+      year: nextState.currentYear,
+      text: model === 'six-ministries'
+        ? 'Hoàng đế quyết định tổ chức triều chính theo mô hình Lục bộ.'
+        : 'Hoàng đế quyết định khôi phục quyền điều hành của Tể tướng.',
+    });
+    onStateChange(nextState);
+    flash(model === 'six-ministries' ? 'Đã cải tổ triều đình theo Lục bộ.' : 'Đã chuyển quyền điều hành về Tể tướng.');
   };
 
   const handleCouncilPolicy = (policyId: PolicyId) => {
@@ -345,6 +358,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <p className="text-[10px] tracking-[0.22em] text-[#f3d28a]">CHÍNH ĐIỆN THĂNG LONG</p>
                     <h2 className="mt-1 text-2xl font-bold">{court?.rulerTitle ?? 'Quốc chủ'} {court?.rulerName ?? player.name}</h2>
                     <p className="mt-1 text-xs text-[#f4dfb3]">{usesSixMinistries ? 'Thể chế Lục bộ · Vua trực tiếp điều hành triều chính' : 'Thể chế Tể tướng · Đại thần đứng đầu bá quan, quyền dưới vua'}</p>
+                  </div>
+                </section>
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="font-semibold text-sm">Thể chế triều đình</p>
+                  <p className="mt-1 text-[11px] text-[#8a7355]">{state.mode === 'historical' ? 'Trong chế độ lịch sử, cải cách triều chính xuất hiện theo niên đại và quyết định của bạn.' : 'Trong chế độ tự do, bạn tự quyết định khi nào thay đổi cơ cấu quyền lực.'}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button onClick={() => handleCourtModelChange('chief-minister')} className={!usesSixMinistries ? 'rounded bg-[#7d9b5e] px-2 py-2 text-xs font-semibold text-white' : 'rounded border border-[#b09869] bg-[#f7efd9] px-2 py-2 text-xs'}>Tể tướng</button>
+                    <button onClick={() => handleCourtModelChange('six-ministries')} className={usesSixMinistries ? 'rounded bg-[#7d9b5e] px-2 py-2 text-xs font-semibold text-white' : 'rounded border border-[#b09869] bg-[#f7efd9] px-2 py-2 text-xs'}>Lục bộ</button>
                   </div>
                 </section>
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
