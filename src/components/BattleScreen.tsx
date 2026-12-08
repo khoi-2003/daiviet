@@ -123,7 +123,7 @@ function troopCount(units: Unit[], side: Side) {
 }
 
 export default function BattleScreen(props: Props) {
-  const initialScenario = HISTORICAL_BATTLE_SCENARIOS.find((item) => item.provinceId === props.provinceId);
+  const initialScenario = HISTORICAL_BATTLE_SCENARIOS.find((item) => item.provinceId === props.provinceId && props.currentYear <= item.year);
   const [scenarioId, setScenarioId] = useState(initialScenario?.id ?? 'custom');
   const scenario = getHistoricalScenario(scenarioId);
   const generated = battlefieldDimensions(props.playerForce + props.enemyForce, props.provinceTerrain, props.provinceId, props.fortLevel, props.settlementSize);
@@ -162,6 +162,7 @@ export default function BattleScreen(props: Props) {
     setRound(1);
     setStructures({});
     setConstruction(null);
+    setWeather(scenario?.id === 'tot-dong-chuc-dong-1426' ? 'Mưa phùn' : plan.flooded ? 'Mưa lớn' : plan.muddy ? 'Mưa phùn' : 'Trời quang');
     setEvent('Đã nạp bố trí chiến trường lịch sử. Hãy kiểm tra các hướng tiến quân và địa hình trước khi ra lệnh.');
     finished.current = false;
   }, [scenarioId]);
