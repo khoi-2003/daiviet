@@ -91,12 +91,20 @@ export default function BattleScreen(props: Props) {
   const occupied = (x: number, y: number, except?: string) => units.some(u => u.id !== except && u.x === x && u.y === y);
   const canMove = (u: Unit, x: number, y: number) => {
     if (u.moved || occupied(x, y, u.id) || x < 0 || x >= W || y < 0 || y >= H) return false;
-    const tile = board[y][x].terrain;
-    if (tile === 'wall' || tile === 'mountain') return false;
-    if (u.kind === 'navy' ? tile !== 'river' : tile === 'river') return false;
+    const steps = distance(u, x, y);
     const max = INFO[u.kind].move;
-    const cost = TERRAIN[tile].cost;
-    return distance(u, x, y) <= max && cost <= max;
+    if (steps < 1 || steps > max) return false;
+    const dx = Math.sign(x - u.x);
+    const dy = Math.sign(y - u.y);
+    if (dx !== 0 && dy !== 0) return false;
+    let movementCost = 0;
+    for (let step = 1; step <= steps; step++) {
+      const tile = board[u.y + dy * step][u.x + dx * step].terrain;
+      if (tile === 'wall' || tile === 'mountain') return false;
+      if (u.kind === 'navy' ? tile !== 'river' : tile === 'river') return false;
+      movementCost += TERRAIN[tile].cost;
+    }
+    return movementCost <= max;
   };
   const moveSelected = (x: number, y: number) => {
     if (!active || !canMove(active, x, y)) return;
