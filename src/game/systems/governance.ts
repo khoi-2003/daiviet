@@ -1,4 +1,4 @@
-import { PROVINCE_BY_ID } from '../data/nations';\nimport { areAtWar, provincesOf } from './state';\nimport { computeStrength, declareWar, makePeace } from './military';\nimport { listRelations } from './diplomacy';
+import { PROVINCE_BY_ID } from '../data/nations';\nimport { provincesOf } from './state';\nimport { computeStrength, declareWar, makePeace } from './military';\nimport { listRelations } from './diplomacy';
 import { getCouncilAdvice, enactCouncilPolicy } from './ai';
 import type { GameState, NationId, MinisterRole, ExamCandidate } from '../types';
 
@@ -64,11 +64,11 @@ export function resolveMajorDecision(state: GameState, edictId: string, approve:
   let applied = false;
   if (edict.category === 'peace') {
     const target = listRelations(state, state.playerNation).find((relation) => relation.relation === 'war');
-    if (target) applied = makePeace(state, state.playerNation, target.other);
+    if (target) { makePeace(state, state.playerNation, target.other); applied = true; }
   } else if (edict.category === 'war') {
     const targetId = edict.description.match(/trước ([^.]+)/)?.[1];
     const target = listRelations(state, state.playerNation).find((relation) => relation.other === targetId && relation.relation !== 'war');
-    if (target) applied = declareWar(state, state.playerNation, target.other);
+    if (target) { declareWar(state, state.playerNation, target.other); applied = true; }
   } else if (edict.category === 'reform') {
     for (const provinceId of provincesOf(state, state.playerNation)) {
       const admin = state.provinceAdministration?.[provinceId];
