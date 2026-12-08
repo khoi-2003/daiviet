@@ -13,7 +13,7 @@ interface Unit {
 interface BattleResult { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number; }
 interface Props {
   provinceName: string; provinceTerrain: 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta'; playerName: string; enemyName: string;
-  playerForce: number; enemyForce: number; fortLevel: number; playerIsAttacker: boolean;
+  playerForce: number; enemyForce: number; fortLevel: number; settlementSize: 'small' | 'medium' | 'large'; playerIsAttacker: boolean;
   playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; playerTemperament?: string; enemyTemperament?: string;
   playerCommandCapacity: number; enemyCommandCapacity: number;
   technologies?: Record<string, number>;
@@ -37,9 +37,9 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(ma
 const distance = (a: { x: number; y: number }, x: number, y: number) => Math.abs(a.x - x) + Math.abs(a.y - y);
 const keyOf = (x: number, y: number) => x + ':' + y;
 
-function dimensions(fort: number) {
-  if (fort >= 3) return { width: 14, height: 10, size: 'Đại thành' };
-  if (fort >= 1) return { width: 10, height: 8, size: 'Thành vừa' };
+function dimensions(fort: number, settlementSize: Props['settlementSize']) {
+  if (settlementSize === 'large' || fort >= 3) return { width: 14, height: 10, size: 'Đại thành' };
+  if (settlementSize === 'medium' || fort >= 1) return { width: 10, height: 8, size: 'Thành vừa' };
   return { width: 8, height: 6, size: 'Đồn nhỏ / địa bàn mở' };
 }
 function makeBoard(width: number, height: number, fort: number, terrainType: Props['provinceTerrain']): Tile[][] {
@@ -76,7 +76,7 @@ function troopCount(units: Unit[], side: Side) {
 }
 
 export default function BattleScreen(props: Props) {
-  const { width, height, size } = dimensions(props.fortLevel);
+  const { width, height, size } = dimensions(props.fortLevel, props.settlementSize);
   const hasWater = props.provinceTerrain === 'coast' || props.provinceTerrain === 'river_delta';
   const [board] = useState(() => makeBoard(width, height, props.fortLevel, props.provinceTerrain));
   const [units, setUnits] = useState<Unit[]>(() => [
