@@ -27,14 +27,14 @@ export class StrategicMapScene extends Phaser.Scene {
   private cfg!: MapSceneConfig;
   private worldContainer!: Phaser.GameObjects.Container;
   private provinceRenders: ProvinceRender[] = [];
-  private provinceShapes: Record<string, Phaser.GameObjects.Polygon> = {};
+  private provinceShapes: Record<string, Phaser.GameObjects.Zone> = {};
   private selectedId: string | null = null;
   private hoveredId: string | null = null;
   private labelPool: Phaser.GameObjects.Text[] = [];
   private paperTextureKey = 'parchment';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
-  private dragState = { active: false, dragged: false, x: 0, y: 0 };
+  private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private layers = { labels: true, borders: true, terrain: true };
 
   constructor(cfg: MapSceneConfig) {
@@ -323,15 +323,15 @@ export class StrategicMapScene extends Phaser.Scene {
     // A normal click therefore remains a province selection, not a map drag.
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!pointer.leftButtonDown() && !pointer.middleButtonDown()) return;
-      this.dragState = { active: true, dragged: false, x: pointer.x, y: pointer.y };
+      this.dragState = { active: true, dragged: false, startX: pointer.x, startY: pointer.y, x: pointer.x, y: pointer.y };
     });
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (!this.dragState.active || !pointer.isDown) return;
 
       const totalDistance = Phaser.Math.Distance.Between(
-        this.dragState.x,
-        this.dragState.y,
+        this.dragState.startX,
+        this.dragState.startY,
         pointer.x,
         pointer.y
       );
