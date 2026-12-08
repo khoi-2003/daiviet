@@ -32,10 +32,17 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   const nationState = state.nations[nation];
   const stabilityFactor = 0.6 + nationState.stability / 200;
 
-  const copperIncome = Math.max(0, (base.copperCash + terrainBonus * 10) * stabilityFactor);
+  const buildings = provinces.flatMap((id) => state.provinceBuildings?.[id] ?? []);
+  const levels = (type: string) => buildings
+    .filter((building) => building.type === type)
+    .reduce((sum, building) => sum + building.level, 0);
+
+  const marketLevels = levels('market');
+  const granaryLevels = levels('granary');
+  const copperIncome = Math.max(0, (base.copperCash + terrainBonus * 10 + marketLevels * 25) * stabilityFactor);
   const copperUpkeep = (nationState.army * ARMY_UPKEEP_PER_UNIT + nationState.navy * NAVY_UPKEEP_PER_UNIT) * 10;
-  const riceIncome = base.rice * stabilityFactor;
-  const riceConsumption = nationState.army * 0.4;
+  const riceIncome = (base.rice + levels('farm') * 20) * stabilityFactor;
+  const riceConsumption = nationState.army * 0.4 * Math.max(0.7, 1 - granaryLevels * 0.05);
   const manpowerGrowth = Math.max(1, base.manpower * MANPOWER_RECOVERY_RATE * stabilityFactor);
 
   return {
