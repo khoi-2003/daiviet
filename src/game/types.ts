@@ -81,6 +81,13 @@ export interface LogEntry {
   text: string;
 }
 
+export type BuildingType = 'farm' | 'granary' | 'market' | 'smithy' | 'fortress';
+
+export interface ProvinceBuilding {
+  type: BuildingType;
+  level: number;
+}
+
 export interface GameState {
   version: number;
   savedAt: number;
@@ -89,6 +96,7 @@ export interface GameState {
   playerNation: NationId;
   nations: Record<NationId, NationState>;
   provinceOwners: Record<string, NationId>;
+  provinceBuildings: Record<string, ProvinceBuilding[]>;
   diplomacy: Record<string, DiplomaticState>;
   history: LogEntry[];
 }

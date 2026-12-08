@@ -8,8 +8,9 @@ import { computeEconomy } from '@/game/systems/economy';
 import { listRelations } from '@/game/systems/diplomacy';
 import { saveGame } from '@/game/systems/save';
 import { advanceMonth } from '@/game/systems/turnLoop';
+import { BUILDING_DEFINITIONS, buildProvinceBuilding } from '@/game/systems/buildings';
 import { getProvinceInfo, hexColor, NATION_LABEL, RELATION_LABEL, TERRAIN_LABEL } from '@/game/selectors';
-import type { GameState } from '@/game/types';
+import type { BuildingType, GameState } from '@/game/types';
 
 interface Props {
   state: GameState;
@@ -31,6 +32,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const economy = useMemo(() => computeEconomy(state, state.playerNation), [state]);
   const relations = useMemo(() => listRelations(state, state.playerNation), [state]);
   const provinceInfo = selectedProvinceId ? getProvinceInfo(state, selectedProvinceId) : undefined;
+  const selectedProvinceBuildings = selectedProvinceId ? (state.provinceBuildings?.[selectedProvinceId] ?? []) : [];
 
   const ownedProvinces = PROVINCES.filter((p) => state.provinceOwners[p.id] === state.playerNation);
 
@@ -59,6 +61,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         ? `Năm mới ${nextState.currentYear}. Triều đình đã cập nhật tình hình quốc gia.`
         : `Đã chuyển sang tháng ${nextState.currentMonth}/${nextState.currentYear}.`
     );
+  };
+
+  const handleBuild = (type: BuildingType) => {
+    if (!selectedProvinceId) return;
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const result = buildProvinceBuilding(nextState, selectedProvinceId, type);
+    if (result.success) onStateChange(nextState);
+    flash(result.message);
   };
 
   const handleSave = () => {
@@ -350,7 +360,34 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 </ul>
               </div>
               {provinceInfo.isPlayerOwned && (
-                <p className="text-xs text-[#6a8550]">Tỉnh này thuộc quyền cai trị của bạn.</p>
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="font-semibold">Công trình tỉnh</p>
+                    <span className="text-xs text-[#8a7355]">Tối đa cấp 3</span>
+                  </div>
+                  <div className="space-y-2">
+                    {(Object.entries(BUILDING_DEFINITIONS) as [BuildingType, (typeof BUILDING_DEFINITIONS)[BuildingType]][]).map(([type, definition]) => {
+                      const level = selectedProvinceBuildings.find((building) => building.type === type)?.level ?? 0;
+                      const cost = definition.baseCost * (level + 1);
+                      return (
+                        <div key={type} className="flex items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium">{definition.icon} {definition.name} · cấp {level}/3</p>
+                            <p className="text-[11px] text-[#8a7355]">{definition.description}</p>
+                          </div>
+                          <button
+                            disabled={level >= 3 || player.resources.copperCash < cost}
+                            onClick={() => handleBuild(type)}
+                            className="shrink-0 rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white hover:bg-[#6a8550] disabled:cursor-not-allowed disabled:bg-[#b7aa8d]"
+                          >
+                            {level >= 3 ? 'Tối đa' : `Xây · ${cost}`}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-[11px] text-[#8a7355]">Chi phí tăng theo cấp công trình. Tiền xây dựng được trừ ngay khi xác nhận.</p>
+                </section>
               )}
             </div>
           ) : (

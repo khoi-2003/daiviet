@@ -15,7 +15,12 @@ export function computeStrength(state: GameState, nation: NationId): MilitaryStr
   let fortPower = 0;
   for (const id of provinces) {
     const p = PROVINCE_BY_ID[id];
-    if (p) fortPower += p.fortLevel * 2;
+    if (p) {
+      const buildings = state.provinceBuildings?.[id] ?? [];
+      const fortress = buildings.filter((building) => building.type === 'fortress').reduce((sum, building) => sum + building.level, 0);
+      const smithy = buildings.filter((building) => building.type === 'smithy').reduce((sum, building) => sum + building.level, 0);
+      fortPower += p.fortLevel * 2 + fortress * 8 + smithy * 3;
+    }
   }
   return {
     army: ns.army,
@@ -58,8 +63,15 @@ export function resolveBattle(
   const atk = state.nations[attacker];
   const def = state.nations[defender];
 
-  const defencePower = def.army * 1.2 + province.fortLevel * 15 + 20;
-  const attackPower = atk.army * 1.1 + 15;
+  const fortressLevel = (state.provinceBuildings?.[provinceId] ?? [])
+    .filter((building) => building.type === 'fortress')
+    .reduce((sum, building) => sum + building.level, 0);
+  const smithyLevels = provincesOf(state, attacker).reduce((sum, id) =>
+    sum + (state.provinceBuildings?.[id] ?? [])
+      .filter((building) => building.type === 'smithy')
+      .reduce((levelSum, building) => levelSum + building.level, 0), 0);
+  const defencePower = def.army * 1.2 + (province.fortLevel + fortressLevel) * 15 + 20;
+  const attackPower = atk.army * 1.1 + 15 + smithyLevels * 2;
 
   atk.army = Math.max(5, Math.round(atk.army - def.army * 0.12));
   def.army = Math.max(5, Math.round(def.army - atk.army * 0.1));
