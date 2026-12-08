@@ -30,6 +30,23 @@ export interface RulerTraits {
 }
 
 export type MinisterRole = 'military' | 'finance' | 'interior' | 'diplomacy' | 'personnel' | 'rites' | 'justice' | 'works';
+export type NpcTemperament = 'upright' | 'ambitious' | 'cautious' | 'hot_blooded' | 'benevolent' | 'scheming' | 'diligent';
+export type NpcLifestyle = 'frugal' | 'scholarly' | 'martial' | 'luxurious' | 'religious' | 'social';
+export interface NpcSocialProfile {
+  temperament: NpcTemperament;
+  lifestyle: NpcLifestyle;
+  age: number;
+  health: number;
+  reputation: number;
+  familyInfluence: number;
+  faction: string;
+  happiness: number;
+  ambition: number;
+  fear: number;
+  experience: number;
+  canResign: boolean;
+}
+
 export interface CourtMinister {
   id: string;
   name: string;
@@ -52,7 +69,7 @@ export interface LocalGovernor {
   integrity: number;
   loyalty: number;
   ambition: number;
-  threeTy?: {
+  social?: NpcSocialProfile;\n  threeTy?: {
     thuaTuyen: { name: string; skill: number };
     doTongBinh: { name: string; skill: number };
     hienSat: { name: string; skill: number };
@@ -83,7 +100,7 @@ export interface RulerActivity {
   monthsRemaining: number;
 }
 
-export interface CourtProfile {
+export interface SocialCrisisChoice { id: string; label: string; effects: { stability?: number; copperCash?: number; rice?: number; order?: number; prosperity?: number; corruption?: number; loyalty?: number }; }\nexport interface SocialCrisis { id: string; kind: 'drought' | 'flood' | 'locusts' | 'banditry' | 'revolt' | 'corruption' | 'plague' | 'fire'; title: string; description: string; provinceId: string; severity: number; choices: SocialCrisisChoice[]; }\n\nexport interface CourtProfile {
   rulerName: string;
   rulerTitle: string;
   traits: RulerTraits;
@@ -200,7 +217,7 @@ export interface GameState {
   localGovernors?: Record<string, LocalGovernor>;
   provinceAdministration?: Record<string, { taxRate: number; order: number; prosperity: number; corruption: number }>;
   administrativeReform?: 'five-circuits' | 'twelve-circuits' | 'thirteen-circuits';
-  mapDetailLevel?: 'world' | 'regional' | 'local';
+  mapDetailLevel?: 'world' | 'regional' | 'local';\n  pendingCrisis?: SocialCrisis;\n  socialEventCooldown?: number;
   diplomacy: Record<string, DiplomaticState>;
   history: LogEntry[];
 }
