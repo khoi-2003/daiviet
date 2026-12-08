@@ -170,7 +170,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     nextState.courtModel = 'chief-minister';
     onStateChange(nextState);
     flash(`Đã chọn ${chosen.name} làm Tể tướng.`);
-  };\n
+  };
+
   const handleRoyalExam = () => {
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const candidates = conductRoyalExam(nextState);
