@@ -41,12 +41,12 @@ export const EVENTS: GameEvent[] = [
     targetNations: ['daiviet'],
     choices: [
       { id: 'ung-ho-nghi-dan', label: 'Chấp nhận chính quyền mới để tránh nội chiến', effects: { stability: -12, prestige: -6, army: -4 }, rulerChange: { name: 'Lê Nghi Dân', title: 'Hoàng đế', traits: { military: 72, politics: 48, wisdom: 45, ambition: 92, benevolence: 30, suspicion: 82, decisiveness: 90 } } },
-      { id: 'bao-ve-trieu-dinh', label: 'Ủng hộ phe trung hưng, khôi phục dòng chính', effects: { stability: -6, army: -8, prestige: 10 }, rulerChange: { name: 'Lê Nghi Dân', title: 'Hoàng đế', traits: { military: 72, politics: 48, wisdom: 45, ambition: 92, benevolence: 30, suspicion: 82, decisiveness: 90 } } },
-      { id: 'thuong-luong-hoang-toc', label: 'Buộc hoàng tộc thương lượng để lập chính phủ hòa giải', effects: { stability: 2, copperCash: -120, prestige: -3 }, rulerChange: { name: 'Lê Nghi Dân', title: 'Hoàng đế', traits: { military: 72, politics: 48, wisdom: 45, ambition: 92, benevolence: 30, suspicion: 82, decisiveness: 90 } } },
+      { id: 'bao-ve-trieu-dinh', label: 'Ủng hộ phe trung hưng, khôi phục dòng chính', effects: { stability: -6, army: -8, prestige: 10 }, rulerChange: { name: 'Lê Nhân Tông', title: 'Hoàng đế', traits: { military: 35, politics: 58, wisdom: 62, ambition: 42, benevolence: 78, decisiveness: 38 } } },
+      { id: 'thuong-luong-hoang-toc', label: 'Buộc hoàng tộc thương lượng để lập chính phủ hòa giải', effects: { stability: 2, copperCash: -120, prestige: -3 }, rulerChange: { name: 'Lê Thánh Tông', title: 'Hoàng đế', traits: { military: 76, politics: 94, economy: 88, wisdom: 96, ambition: 82, benevolence: 70, suspicion: 42, decisiveness: 90 } } },
     ],
   },
   {
-    id: 'le-thanh-tong-1460', yearStart: 1460, yearEnd: 1460, scheduledYear: 1460, historical: true,
+    id: 'le-thanh-tong-1460', yearStart: 1460, yearEnd: 1460, scheduledYear: 1460, historical: true, requiresRuler: 'Lê Nghi Dân',
     title: 'Lê Thánh Tông lên ngôi',
     description: 'Sau biến loạn, Lê Tư Thành được tôn lập, mở ra giai đoạn trị vì mới. Nhà vua cần củng cố hoàng quyền, ổn định triều thần và khôi phục kỷ cương.',
     targetNations: ['daiviet'],
@@ -56,7 +56,7 @@ export const EVENTS: GameEvent[] = [
     ],
   },
   {
-    id: 'cai-cach-luc-bo-1466', yearStart: 1466, yearEnd: 1466, scheduledYear: 1466, historical: true,
+    id: 'cai-cach-luc-bo-1466', yearStart: 1466, yearEnd: 1466, scheduledYear: 1466, historical: true, requiresRuler: 'Lê Thánh Tông',
     title: 'Cải cách hành chính – hoàn thiện Lục bộ',
     description: 'Triều đình tiến hành cải cách bộ máy trung ương. Sáu bộ Lại, Hộ, Lễ, Binh, Hình, Công được kiện toàn, giúp nhà vua trực tiếp kiểm soát việc bổ nhiệm, tài chính, nghi lễ, quân sự, tư pháp và xây dựng.',
     targetNations: ['daiviet'],
@@ -116,6 +116,7 @@ export function pickEventForYear(state: GameState, nation: NationId, year = stat
     year >= event.yearStart
     && year <= event.yearEnd
     && (!event.targetNations || event.targetNations.includes(nation))
+    && (!event.requiresRuler || state.nations[nation].court?.rulerName === event.requiresRuler)
     && !state.triggeredEvents.includes(event.id)
     && (state.mode === 'historical' ? event.historical === true && event.scheduledYear === year : event.historical === false)
   );
