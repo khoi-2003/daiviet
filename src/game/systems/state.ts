@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { CourtProfile, DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 6;
+export const GAME_STATE_VERSION = 7;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -106,7 +106,7 @@ function buildNationState(id: NationId): NationState {
   };
 }
 
-export function createNewGame(playerNation: NationId, mode: 'historical' | 'sandbox' = 'historical'): GameState {
+export function createNewGame(playerNation: NationId, mode: 'historical' | 'sandbox' = 'historical', campaignEra: 1428 | 1460 = 1428, difficulty: 'easy' | 'normal' | 'hard' = 'normal'): GameState {
   const nations = {} as Record<NationId, NationState>;
   for (const id of OTHER_NATIONS) nations[id] = buildNationState(id);
 
@@ -137,6 +137,14 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     });
   }
 
+  if (playerNation === 'daiviet' && campaignEra === 1460) {
+    const court = nations.daiviet.court!;
+    court.rulerName = 'Lê Thánh Tông';
+    court.rulerTitle = 'Hoàng đế';
+    court.traits = { military: 76, politics: 94, economy: 88, wisdom: 96, ambition: 82, benevolence: 70, suspicion: 42, decisiveness: 90 };
+    court.longTermGoal = 'stability';
+  }
+
   const diplomacy: Record<string, DiplomaticState> = {};
   for (let i = 0; i < OTHER_NATIONS.length; i++) {
     for (let j = i + 1; j < OTHER_NATIONS.length; j++) {
@@ -144,7 +152,7 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
       const b = OTHER_NATIONS[j];
       diplomacy[`${a}|${b}`] = {
         relation: a === 'daiviet' && b === 'minh' ? 'truce' : 'peace',
-        truceUntilYear: a === 'daiviet' && b === 'minh' ? START_YEAR + 5 : undefined,
+        truceUntilYear: a === 'daiviet' && b === 'minh' ? campaignEra + 5 : undefined,
       };
     }
   }
@@ -153,9 +161,12 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     version: GAME_STATE_VERSION,
     savedAt: Date.now(),
     mode,
+    campaignEra,
+    difficulty,
+    rulerStatus: 'healthy',
     triggeredEvents: [],
     courtModel: 'auto',
-    currentYear: START_YEAR,
+    currentYear: campaignEra,
     currentMonth: 1,
     playerNation,
     nations,
@@ -165,8 +176,10 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     diplomacy,
     history: [
       {
-        year: START_YEAR,
-        text: `Lê Lợi lên ngôi, khai quốc Đại Việt. Người chơi cai trị ${NATIONS.find((n) => n.id === playerNation)!.name}.`,
+        year: campaignEra,
+        text: campaignEra === 1428
+          ? `Lê Lợi lên ngôi, khai quốc Đại Việt. Người chơi cai trị ${NATIONS.find((n) => n.id === playerNation)!.name}.`
+          : `Chiến dịch bắt đầu năm 1460 dưới triều Lê Thánh Tông. Người chơi cai trị ${NATIONS.find((n) => n.id === playerNation)!.name}.`,
       },
     ],
   };

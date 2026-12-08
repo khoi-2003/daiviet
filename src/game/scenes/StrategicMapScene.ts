@@ -111,6 +111,9 @@ export class StrategicMapScene extends Phaser.Scene {
     seaG.lineStyle(2, PALETTE.inkFaded, 0.8);
     seaG.strokePath();
     world.add(seaG);
+    this.drawModernSovereigntyMarkers(world);
+    const mapNote = this.add.text(28, MAP_HEIGHT - 26, 'SƠ ĐỒ CHIẾN LƯỢC · ĐỊA GIỚI LÊ SƠ ĐANG ĐƯỢC HIỆU CHỈNH THEO TƯ LIỆU', { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#5b4a31', backgroundColor: '#e6d8b5', padding: { x: 5, y: 3 } });
+    world.add(mapNote);
 
     this.drawCompassRose(world);
     this.terrainContainer = this.add.container(0, 0);
@@ -191,6 +194,29 @@ export class StrategicMapScene extends Phaser.Scene {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.rightButtonDown()) this.cfg.callbacks.onProvinceHover(null);
     });
+  }
+
+  /** Modern reference markers requested for the maritime map; they are not claims about 15th-century administrative borders. */
+  private drawModernSovereigntyMarkers(world: Phaser.GameObjects.Container): void {
+    const g = this.add.graphics();
+    const islands = [{ x: 1245, y: 500 }, { x: 1305, y: 745 }];
+    for (const island of islands) {
+      g.fillStyle(0xcbbd91, 1);
+      g.lineStyle(1.5, 0x5d503b, 0.9);
+      g.fillEllipse(island.x, island.y, 24, 10);
+      g.strokeEllipse(island.x, island.y, 24, 10);
+      g.fillEllipse(island.x - 12, island.y - 6, 8, 4);
+      g.fillEllipse(island.x + 13, island.y + 5, 7, 3);
+    }
+    const hs = this.add.text(1245, 470, 'HOÀNG SA\n(VIET NAM)', {
+      fontFamily: 'Georgia, serif', fontSize: '12px', color: '#3b2d1c',
+      align: 'center', fontStyle: 'bold', stroke: '#e6d8b5', strokeThickness: 3,
+    }).setOrigin(0.5);
+    const ts = this.add.text(1305, 715, 'TRƯỜNG SA\n(VIET NAM)', {
+      fontFamily: 'Georgia, serif', fontSize: '12px', color: '#3b2d1c',
+      align: 'center', fontStyle: 'bold', stroke: '#e6d8b5', strokeThickness: 3,
+    }).setOrigin(0.5);
+    world.add([g, hs, ts]);
   }
 
   private drawTerrainDecorations(world: Phaser.GameObjects.Container): void {

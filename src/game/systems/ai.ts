@@ -60,7 +60,10 @@ function scorePolicy(
 function getPolicyOptions(state: GameState, nation: NationId, randomize = true): PolicyOption[] {
   const ns = state.nations[nation];
   const profile = profileFor(state, nation);
-  const traits = profile.traits;
+  const rulerAuthority = (profile.traits.politics + profile.traits.wisdom + profile.traits.decisiveness) / 3;
+  const traits = rulerAuthority < 45 && profile.chiefMinister
+    ? { ...profile.traits, politics: profile.chiefMinister.skill, wisdom: profile.chiefMinister.skill, decisiveness: profile.chiefMinister.skill }
+    : profile.traits;
   const economy = computeEconomy(state, nation);
   const owned = provincesOf(state, nation);
   const borderThreat = owned.some((id) => {
@@ -201,6 +204,12 @@ export function runAiTurn(state: GameState, nation: NationId): void {
   const owned = provincesOf(state, nation);
   if (owned.length === 0) return;
 
+  // A ruler with very low political judgment, wisdom and decisiveness cannot govern personally.
+  // The chief minister/regent's ability temporarily substitutes for the ruler's judgment.
+  const rulerAuthority = (profile.traits.politics + profile.traits.wisdom + profile.traits.decisiveness) / 3;
+  if (rulerAuthority < 45 && profile.chiefMinister) {
+    state.history.push({ year: state.currentYear, text: `${profile.rulerName} thiếu năng lực tự quyết; Tể tướng ${profile.chiefMinister.name} thay mặt triều đình điều hành và định đoạt quốc sự.` });
+  }
   // The court makes one domestic decision before considering external threats.
   enactBestPolicy(state, nation);
 
@@ -271,7 +280,8 @@ export function runAiTurn(state: GameState, nation: NationId): void {
 
   // A declaration requires military confidence, ambition and a clear advantage.
   const canConsiderWar = profile.traits.ambition > 58 && profile.traits.military > 55 && profile.traits.suspicion < 88 && ns.stability > 48 && ns.warExhaustion < 25;
-  if (canConsiderWar && Math.random() < (profile.traits.ambition / 100) * (profile.traits.decisiveness / 100) * (1 - profile.traits.suspicion / 160) * 0.55) {
+  const difficultyMultiplier = state.difficulty === 'hard' ? 1.22 : state.difficulty === 'easy' ? 0.78 : 1;
+  if (canConsiderWar && Math.random() < (profile.traits.ambition / 100) * (profile.traits.decisiveness / 100) * (1 - profile.traits.suspicion / 160) * 0.55 * difficultyMultiplier) {
     const target = [...borderingNations]
       .filter((other) => !areAtWar(state, nation, other))
       .map((other) => ({ other, power: computeStrength(state, other).power }))

@@ -5,7 +5,7 @@ import LoadGameScreen from '@/components/LoadGameScreen';
 import GameScreen from '@/components/GameScreen';
 import { createNewGame } from '@/game/systems/state';
 import { listSaves, loadGame } from '@/game/systems/save';
-import type { GameMode, GameState, NationId } from '@/game/types';
+import type { CampaignEra, GameDifficulty, GameMode, GameState, NationId } from '@/game/types';
 
 type Screen = 'menu' | 'select' | 'load' | 'game';
 
@@ -18,8 +18,8 @@ export default function App() {
     setHasSaves(listSaves().length > 0);
   }, [screen]);
 
-  const startNewGame = useCallback((nation: NationId, mode: GameMode) => {
-    setGameState(createNewGame(nation, mode));
+  const startNewGame = useCallback((nation: NationId, mode: GameMode, era: CampaignEra, difficulty: GameDifficulty) => {
+    setGameState(createNewGame(nation, mode, era, difficulty));
     setScreen('game');
   }, []);
 

@@ -4,6 +4,8 @@ import {
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
+import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
+import { getRulerPortrait } from '@/game/rulerPortraits';
 import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
@@ -33,6 +35,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const [activeEvent, setActiveEvent] = useState<GameEvent | null>(null);
   const [movementAmount, setMovementAmount] = useState('5');
+  const [journeyDestination, setJourneyDestination] = useState('');
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
 
   const player = state.nations[state.playerNation];
@@ -40,6 +43,9 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const relations = useMemo(() => listRelations(state, state.playerNation), [state]);
   const councilAdvice = useMemo(() => getCouncilAdvice(state, state.playerNation), [state]);
   const court = player.court;
+  const rulerAuthority = court ? (court.traits.politics + court.traits.wisdom + court.traits.decisiveness) / 3 : 50;
+  const rulerCanDecide = rulerAuthority >= 45;
+  const rulerPortrait = getRulerPortrait(state, state.playerNation);
   const usesSixMinistries = state.courtModel === 'six-ministries' || (state.courtModel === 'auto' && state.mode === 'historical' && state.playerNation === 'daiviet' && state.currentYear >= 1466);
   const courtMinisters = court?.ministers ?? [];
   const sixMinistryRoles = ['personnel', 'finance', 'rites', 'military', 'justice', 'works'];
@@ -61,6 +67,31 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const previousYear = nextState.currentYear;
 
     advanceMonth(nextState);
+
+    if (nextState.rulerJourney && nextState.rulerStatus !== 'assassinated') {
+      nextState.rulerJourney.monthsRemaining -= 1;
+      const ruler = nextState.nations[nextState.playerNation];
+      const danger = nextState.rulerJourney.purpose === 'campaign' ? 0.055 : 0.035;
+      if (Math.random() < danger) {
+        if (Math.random() < 0.35) {
+          nextState.rulerStatus = 'assassinated';
+          ruler.stability = Math.max(0, ruler.stability - 28);
+          nextState.history.push({ year: nextState.currentYear, text: `Biến cố nghiêm trọng: ${ruler.court?.rulerName ?? 'Quốc chủ'} bị ám sát trong chuyến ${nextState.rulerJourney.purpose === 'campaign' ? 'xuất chinh' : 'vi hành'}. Triều đình rơi vào khủng hoảng kế vị.` });
+        } else {
+          nextState.rulerStatus = 'wounded';
+          nextState.history.push({ year: nextState.currentYear, text: `Đoàn tùy giá bị tập kích tại ${PROVINCE_BY_ID[nextState.rulerJourney.destinationProvinceId]?.name ?? 'địa phương'}. Nhà vua bị thương nhưng thoát nạn.` });
+        }
+        nextState.rulerJourney = undefined;
+      } else if (nextState.rulerJourney.monthsRemaining <= 0) {
+        const destination = PROVINCE_BY_ID[nextState.rulerJourney.destinationProvinceId];
+        const purpose = nextState.rulerJourney.purpose;
+        ruler.resources.prestige += purpose === 'campaign' ? 4 : 2;
+        if (purpose === 'inspection') ruler.stability = Math.min(100, ruler.stability + 2);
+        nextState.history.push({ year: nextState.currentYear, text: `${ruler.court?.rulerName ?? 'Quốc chủ'} hoàn tất chuyến ${purpose === 'campaign' ? 'thị sát tiền tuyến' : purpose === 'pilgrimage' ? 'tuần du' : 'vi hành'} tại ${destination?.name ?? 'địa phương'}.` });
+        nextState.rulerJourney = undefined;
+        nextState.rulerStatus = 'healthy';
+      }
+    }
 
     if (nextState.currentYear !== previousYear) {
       nextState.history.push({
@@ -86,7 +117,22 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     flash(result.message);
   };
 
+  const handleRulerJourney = (purpose: 'inspection' | 'pilgrimage' | 'campaign') => {
+    if (!journeyDestination || state.rulerStatus === 'assassinated' || state.rulerJourney) return;
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const destination = PROVINCE_BY_ID[journeyDestination];
+    if (!destination) return;
+    nextState.rulerJourney = { destinationProvinceId: journeyDestination, purpose, monthsRemaining: purpose === 'campaign' ? 2 : 1 };
+    nextState.history.push({ year: nextState.currentYear, text: `${nextState.nations[nextState.playerNation].court?.rulerName ?? 'Quốc chủ'} rời kinh thành, lên đường ${purpose === 'campaign' ? 'xuất chinh và thị sát quân đội' : purpose === 'pilgrimage' ? 'tuần du' : 'vi hành'} đến ${destination.name}.` });
+    onStateChange(nextState);
+    flash('Đoàn tùy giá đã khởi hành. Chuyến đi có rủi ro phục kích và biến cố.');
+  };
+
   const handleCourtModelChange = (model: 'chief-minister' | 'six-ministries') => {
+    if (!rulerCanDecide) {
+      flash(`Nhà vua thiếu tư chất tự quyết. Tể tướng ${court?.chiefMinister?.name ?? 'đại thần phụ chính'} đang nắm quyền điều hành.`);
+      return;
+    }
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     nextState.courtModel = model;
     nextState.history.push({
@@ -223,6 +269,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         </div>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <span className="text-xs text-[#e5c982]">{state.mode === 'historical' ? '📜 Lịch sử' : '🌏 Tự do'}</span>
+          <span className="text-xs text-[#e5c982]">Khởi đầu {state.campaignEra} · {state.difficulty === 'easy' ? 'Dễ' : state.difficulty === 'hard' ? 'Khó' : 'Thường'}</span>
           <span>
             Tháng {state.currentMonth}/{state.currentYear}
           </span>
@@ -354,10 +401,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 <section className="relative min-h-[190px] overflow-hidden rounded-lg border-2 border-[#9b713a] shadow-lg">
                   <img src="/assets/court-hall.svg" alt="Chính điện Đại Việt, ngai vàng và bá quan văn võ" className="absolute inset-0 h-full w-full object-cover" />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#1b100c]/95 via-[#1b100c]/35 to-transparent" />
-                  <div className="relative flex min-h-[190px] flex-col justify-end p-4 text-[#fff0c5]">
+                  <div className="relative flex min-h-[190px] items-end justify-between p-4 text-[#fff0c5]">
+                    <div className="max-w-[65%]">
                     <p className="text-[10px] tracking-[0.22em] text-[#f3d28a]">CHÍNH ĐIỆN THĂNG LONG</p>
                     <h2 className="mt-1 text-2xl font-bold">{court?.rulerTitle ?? 'Quốc chủ'} {court?.rulerName ?? player.name}</h2>
                     <p className="mt-1 text-xs text-[#f4dfb3]">{usesSixMinistries ? 'Thể chế Lục bộ · Vua trực tiếp điều hành triều chính' : 'Thể chế Tể tướng · Đại thần đứng đầu bá quan, quyền dưới vua'}</p>
+                    </div>
+                    <img src={rulerPortrait} alt={`Chân dung ${court?.rulerName ?? player.name}`} className="h-36 w-28 shrink-0 rounded-t-full border-2 border-[#d6b36d] bg-[#c9a777] object-cover object-top shadow-xl" />
                   </div>
                 </section>
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
@@ -373,6 +423,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <p className="text-xs text-[#8a7355]">Tư chất và mục tiêu của hoàng đế</p>
                     <span className="rounded bg-[#7d9b5e] px-2 py-0.5 text-[10px] text-white">{state.mode === 'historical' ? 'Lịch sử' : 'Tự do'}</span>
                   </div>
+                  {!rulerCanDecide && <p className="mt-2 rounded bg-[#f1d9c9] p-2 text-xs text-[#8b3f2d]">Vua không đủ năng lực tự quyết (điểm {rulerAuthority.toFixed(0)}/100). Tể tướng và hội đồng đại thần thay mặt triều đình định đoạt quốc sự.</p>}
                   <p className="mt-1 text-sm font-semibold">Mục tiêu: {{
                     prosperity: 'Phồn vinh kinh tế', expansion: 'Mở rộng bờ cõi', security: 'An ninh quốc gia',
                     influence: 'Mở rộng ảnh hưởng', stability: 'Ổn định trong nước',
@@ -455,6 +506,26 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     </div>
                   </section>
                 )}
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="font-semibold text-sm">Nhà vua rời kinh thành</p>
+                  <p className="mt-1 text-[11px] text-[#8a7355]">Vi hành, tuần du hoặc thân chinh. Đoàn tùy giá có thể gặp phục kích, ám sát hay biến cố địa phương.</p>
+                  <select value={journeyDestination} onChange={(event) => setJourneyDestination(event.target.value)} className="mt-2 w-full rounded border border-[#b09869] bg-[#f7efd9] p-2 text-xs">
+                    <option value="">Chọn tỉnh/thành đến...</option>
+                    {PROVINCES.filter((province) => state.provinceOwners[province.id] === state.playerNation).map((province) => <option key={province.id} value={province.id}>{province.name}</option>)}
+                  </select>
+                  {state.rulerJourney ? (
+                    <p className="mt-2 text-xs text-[#8a4b32]">Đang đi đến {PROVINCE_BY_ID[state.rulerJourney.destinationProvinceId]?.name} · còn {state.rulerJourney.monthsRemaining} tháng</p>
+                  ) : state.rulerStatus === 'assassinated' ? (
+                    <p className="mt-2 text-xs font-semibold text-red-800">Nhà vua đã bị ám sát. Triều đình cần giải quyết khủng hoảng kế vị.</p>
+                  ) : (
+                    <div className="mt-2 grid grid-cols-3 gap-1">
+                      <button disabled={!journeyDestination} onClick={() => handleRulerJourney('inspection')} className="rounded bg-[#7d9b5e] px-1 py-2 text-[10px] text-white disabled:opacity-40">Vi hành</button>
+                      <button disabled={!journeyDestination} onClick={() => handleRulerJourney('pilgrimage')} className="rounded bg-[#8b6b42] px-1 py-2 text-[10px] text-white disabled:opacity-40">Tuần du</button>
+                      <button disabled={!journeyDestination} onClick={() => handleRulerJourney('campaign')} className="rounded bg-[#9b4938] px-1 py-2 text-[10px] text-white disabled:opacity-40">Xuất chinh</button>
+                    </div>
+                  )}
+                  {state.rulerStatus === 'wounded' && <p className="mt-2 text-xs text-[#9b4938]">Nhà vua đang dưỡng thương sau biến cố.</p>}
+                </section>
                 <section>
                   <p className="font-semibold mb-1">Tấu nghị và quyết sách</p>
                   <p className="mb-2 text-xs text-[#8a7355]">Các đại thần tự đánh giá tình hình và đưa ra đề xuất. Bạn có thể chấp thuận hoặc tự điều hành bằng các mục khác.</p>
@@ -609,6 +680,20 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   </div>
                 ))}
               </dl>
+              <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                <p className="font-semibold mb-2">Thành, trấn và thôn</p>
+                <div className="space-y-2">
+                  {(SETTLEMENTS_BY_PROVINCE[provinceInfo.province.id] ?? []).map((settlement) => (
+                    <div key={settlement.id} className="rounded bg-[#f7efd9] px-2 py-2">
+                      <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{settlement.name}</span><span className="text-[10px] text-[#8a7355]">{settlement.scale === 'large' ? 'Lớn' : settlement.scale === 'medium' ? 'Vừa' : 'Nhỏ'}</span></div>
+                      <p className="text-[10px] text-[#6b543c]">{settlement.kind === 'citadel' ? 'Thành chính' : settlement.kind === 'fortified-town' ? 'Trấn thủ' : settlement.kind === 'market-town' ? 'Thị trấn / chợ' : 'Thôn' } · {settlement.note}</p>
+                      {settlement.evidence === 'gameplay-placeholder' && <p className="text-[9px] italic text-[#9b7955]">Địa điểm mô phỏng, không khẳng định là tên làng lịch sử.</p>}
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs font-semibold">Tài nguyên và sản vật tiềm năng</p>
+                {(RESOURCES_BY_PROVINCE[provinceInfo.province.id] ?? []).map((resource) => <p key={resource.name} className="mt-1 text-[10px] text-[#6b543c]">• {resource.name} ({resource.abundance === 'high' ? 'cao' : resource.abundance === 'medium' ? 'vừa' : 'thấp'}) — {resource.note}</p>)}
+              </section>
               <div>
                 <p className="font-semibold mb-1">Giáp láng</p>
                 <ul className="space-y-1">
