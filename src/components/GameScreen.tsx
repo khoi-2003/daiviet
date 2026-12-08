@@ -1053,6 +1053,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
       {activeBattle && (
         <BattleScreen
           provinceName={PROVINCE_BY_ID[activeBattle.provinceId]?.name ?? activeBattle.provinceId}
+          provinceTerrain={PROVINCE_BY_ID[activeBattle.provinceId]?.terrain ?? 'plains'}
           playerName={state.nations[state.playerNation].name}
           enemyName={state.nations[state.playerNation === activeBattle.attacker ? activeBattle.defender : activeBattle.attacker].name}
           playerForce={state.playerNation === activeBattle.attacker ? activeBattle.attackerForce : activeBattle.defenderForce}
