@@ -266,7 +266,7 @@ export default function BattleScreen(props: Props) {
   const tileClick = (x: number, y: number) => {
     if (construction) { placeStructure(x, y); return; }
     const unit = units.find(u => !u.embarkedIn && u.x === x && u.y === y);
-    if (active?.embarkedIn) { disembarkSelected(x, y); return; }
+    if (active?.embarkedIn && unit?.kind !== 'navy') { disembarkSelected(x, y); return; }
     if (unit?.side === 'player') { setSelected(unit.id === selected ? null : unit.id); return; }
     if (unit?.side === 'enemy' && active?.side === 'player') { attack(active, unit); return; }
     if (active && canMove(active, x, y)) moveSelected(x, y);
@@ -295,14 +295,14 @@ export default function BattleScreen(props: Props) {
           <div className="max-h-[68vh] overflow-auto rounded-lg border border-[#79694f] bg-[#1d2924] p-2">
             <div className="grid gap-[3px] mx-auto" style={{ gridTemplateColumns: `repeat(${width}, ${Math.round(58 * zoom)}px)`, width: 'max-content' }}>
               {board.flatMap((row, y) => row.map((tile, x) => {
-                const unit = units.find(u => u.x === x && u.y === y);
+                const unit = units.find(u => !u.embarkedIn && u.x === x && u.y === y);
                 const selectedHere = active?.x === x && active?.y === y;
                 const structure = structures[keyOf(x, y)];
                 const reachable = active?.side === 'player' && canMove(active, x, y);
                 return <button key={keyOf(x, y)} onClick={() => tileClick(x, y)} title={TERRAIN[tile.terrain].label + (structure ? ' · ' + (structure === 'trap' ? 'Bẫy' : 'Lũy tạm') : '')} className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-[4px] border border-black/20 ${bg[tile.terrain]} ${selectedHere ? 'ring-2 ring-yellow-300 z-10' : ''} ${reachable || selectedEnemy.some(u => u.x === x && u.y === y) ? 'outline outline-2 outline-yellow-200' : ''}`} style={{ width: Math.round(58 * zoom), height: Math.round(58 * zoom) }}>
                   <TerrainArt terrain={tile.terrain}/>
                   {structure && <span className="absolute right-0 top-0 z-10 text-sm">{structure === 'trap' ? '✣' : '🪵'}</span>}
-                  {unit && <><span className="relative z-10 h-[82%] w-[82%]"><LeSoUnitArt kind={unit.kind} side={unit.side}/></span><span className={`absolute bottom-0 right-0 z-20 rounded px-1 text-[9px] font-bold ${unit.side === 'player' ? 'bg-blue-950 text-white' : 'bg-red-950 text-white'}`}>{unit.soldiers.toFixed(1)}k</span><span className="absolute left-0 bottom-0 z-20 rounded bg-black/70 px-1 text-[8px] text-white">HP {unit.hp}</span></>}
+                  {unit && <><span className="relative z-10 h-[82%] w-[82%]"><LeSoUnitArt kind={unit.kind} side={unit.side}/></span><span className="absolute left-0 top-0 z-20 rounded bg-black/70 px-1 text-[8px] text-white">C{unit.wing}</span><span className={`absolute bottom-0 right-0 z-20 rounded px-1 text-[9px] font-bold ${unit.side === 'player' ? 'bg-blue-950 text-white' : 'bg-red-950 text-white'}`}>{unit.soldiers.toFixed(1)}k</span><span className="absolute left-0 bottom-0 z-20 rounded bg-black/70 px-1 text-[8px] text-white">HP {unit.hp}</span></>}
                   {unit?.bogged && <span className="absolute left-0 top-0 z-20 text-[10px]">🟤</span>}
                 </button>;
               }))}
@@ -323,7 +323,7 @@ export default function BattleScreen(props: Props) {
               {construction && <button onClick={() => setConstruction(null)} className="rounded border border-[#b28a65] p-2 text-xs">Hủy bố trí</button>}
             </div>
           </section>
-          <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Đội quân đang chọn</h3>{active ? <><p className="mt-1 text-sm font-semibold">{INFO[active.kind].label}</p><p className="text-xs text-[#c8c0ae]">{active.soldiers.toFixed(1)} nghìn quân · Sinh lực {active.hp}/{active.maxHp} · Sĩ khí {active.morale}</p><p className="text-xs text-[#c8c0ae]">Cánh quân số {active.wing}{active.embarkedIn ? ' · Đang ở trên thuyền' : ''}</p>{active.kind !== 'navy' && !active.embarkedIn && <button disabled={active.moved || !nearbyTransport(active)} onClick={embarkSelected} className="mt-2 w-full rounded bg-[#356b83] p-2 text-xs disabled:opacity-40">🚣 Lên thuyền vận tải</button>}{active.embarkedIn && <p className="mt-1 text-xs text-sky-300">Chọn ô đất liền cạnh thuyền để cập bờ và đổ bộ.</p>}<p className="text-xs text-[#c8c0ae]">Cơ động {active.bogged ? 1 : INFO[active.kind].move} ô · Tầm đánh {INFO[active.kind].range} ô</p>{active.bogged && <p className="mt-1 text-xs text-amber-300">Đang sa lầy, giảm cơ động!</p>}</> : <p className="mt-1 text-xs text-[#c8c0ae]">Chọn một đội quân trên bản đồ để ra lệnh.</p>}</section>
+          <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Đội quân đang chọn</h3>{active ? <><p className="mt-1 text-sm font-semibold">{INFO[active.kind].label}</p><p className="text-xs text-[#c8c0ae]">{active.soldiers.toFixed(1)} nghìn quân · Sinh lực {active.hp}/{active.maxHp} · Sĩ khí {active.morale}</p><p className="text-xs text-[#c8c0ae]">Cánh quân số {active.wing}{active.embarkedIn ? ' · Đang ở trên thuyền' : ''}</p>{active.kind !== 'navy' && !active.embarkedIn && <button disabled={active.moved || !nearbyTransport(active)} onClick={embarkSelected} className="mt-2 w-full rounded bg-[#356b83] p-2 text-xs disabled:opacity-40">🚣 Lên thuyền vận tải</button>}{active.embarkedIn && <p className="mt-1 text-xs text-sky-300">Chọn ô đất liền cạnh thuyền để cập bờ và đổ bộ.</p>}{active.kind === 'navy' && units.filter(cargo => cargo.embarkedIn === active.id).map(cargo => <button key={cargo.id} onClick={() => setSelected(cargo.id)} className="mt-1 w-full rounded bg-[#356b83] p-2 text-left text-xs">Chọn quân đổ bộ · Cánh {cargo.wing} · {cargo.soldiers.toFixed(1)}k</button>)}<p className="text-xs text-[#c8c0ae]">Cơ động {active.bogged ? 1 : INFO[active.kind].move} ô · Tầm đánh {INFO[active.kind].range} ô</p>{active.bogged && <p className="mt-1 text-xs text-amber-300">Đang sa lầy, giảm cơ động!</p>}</> : <p className="mt-1 text-xs text-[#c8c0ae]">Chọn một đội quân trên bản đồ để ra lệnh.</p>}</section>
           <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Tình hình chiến trường</h3><p className="mt-2 text-xs">{event}</p><p className="mt-2 text-[11px] text-[#c8c0ae]">{weatherHint}</p><div className="mt-2 grid grid-cols-2 gap-2 text-[11px]"><span>Bộ binh · 1 ô</span><span>Cung binh · bắn 2 ô</span><span>Kỵ binh · 2 ô</span><span>Tượng binh · phá trận</span><span>Thủy binh · đường nước</span><span>Đầm lầy · sa lầy</span></div><button onClick={endTurn} className="mt-3 w-full rounded bg-[#b18a4d] p-3 font-bold text-[#201b13] hover:bg-[#c9a568]">Kết thúc lượt {round}</button></section>
         </aside>
       </div>
