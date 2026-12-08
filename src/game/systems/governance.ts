@@ -27,7 +27,9 @@ export function runSocialSimulation(state: GameState): void {
   const nation = state.nations[state.playerNation];
   const court = nation.court;
   if (!court) return;
-  const chancellor = court.chiefMinister;\n  if (chancellor) chancellor.social ??= createNpcSocialProfile(chancellor.skill + chancellor.ambition, 'chancellor');\n  court.ministers.forEach((minister, index) => {
+  const chancellor = court.chiefMinister;
+  if (chancellor) chancellor.social ??= createNpcSocialProfile(chancellor.skill + chancellor.ambition, 'chancellor');
+  court.ministers.forEach((minister, index) => {
     minister.social ??= createNpcSocialProfile(index + state.currentYear, minister.role);
     const social = minister.social;
     if (minister.loyalty < 30 && social.temperament === 'upright' && Math.random() < 0.12) {
@@ -58,7 +60,12 @@ export function runSocialSimulation(state: GameState): void {
     social.happiness = clamp(social.happiness + (governor.loyalty - 55) * 0.002);
   }
 
-  const conspirators = court.ministers.filter((minister) => minister.ambition > 78 && minister.loyalty < 28 && minister.social?.temperament === 'scheming');\n  if (conspirators.length >= 2 && Math.random() < 0.035) {\n    nation.stability = clamp(nation.stability - 3);\n    state.history.push({ year: state.currentYear, text: 'Phát hiện một nhóm quan lại kết bè, âm mưu lũng đoạn triều chính. Hoàng đế cần điều tra hoặc thu phục họ.' });\n  }\n  state.socialEventCooldown = Math.max(0, (state.socialEventCooldown ?? 0) - 1);
+  const conspirators = court.ministers.filter((minister) => minister.ambition > 78 && minister.loyalty < 28 && minister.social?.temperament === 'scheming');
+  if (conspirators.length >= 2 && Math.random() < 0.035) {
+    nation.stability = clamp(nation.stability - 3);
+    state.history.push({ year: state.currentYear, text: 'Phát hiện một nhóm quan lại kết bè, âm mưu lũng đoạn triều chính. Hoàng đế cần điều tra hoặc thu phục họ.' });
+  }
+  state.socialEventCooldown = Math.max(0, (state.socialEventCooldown ?? 0) - 1);
   if (state.pendingCrisis || state.socialEventCooldown > 0 || Math.random() > 0.035) return;
   const owned = Object.keys(state.provinceOwners).filter((id) => state.provinceOwners[id] === state.playerNation);
   if (!owned.length) return;
