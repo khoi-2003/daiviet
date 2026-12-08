@@ -66,15 +66,15 @@ function makeBoard(width: number, height: number, fort: number, terrainType: Pro
     if (terrainType === 'mountains' && (Math.abs(x - (width * 0.28 + Math.sin(y / 4 + seed) * 3)) < 1.2 || Math.abs(x - (width * 0.72 + Math.sin(y / 5 + seed) * 3)) < 1.2)) terrain = 'mountain';
     if (terrainType === 'coast' && (seed % 2 === 0 ? x < Math.max(2, width * 0.12) : x > width - Math.max(3, width * 0.12))) terrain = 'lake';
     if (terrainType === 'river_delta') {
-      const mainChannel = Math.abs(x - (midX + Math.sin(y / 4 + seed) * Math.max(2, width * 0.08))) < 1.35;
+      const mainChannel = Math.abs(x - (midX + Math.sin((y - midY) / 4 + seed * 0.01) * Math.max(2, width * 0.08))) < 1.35;
       const branchOne = Math.abs(y - (height * 0.34 + Math.sin(x / 5 + seed) * 2)) < 0.9 && x > width * 0.35;
       const branchTwo = Math.abs(y - (height * 0.7 + Math.sin(x / 6 + seed) * 2)) < 0.9 && x < width * 0.7;
       if (mainChannel || branchOne || branchTwo) terrain = 'river';
       else if (noise > 0.58 && (x + y) % 4 === 0) terrain = 'marsh';
     } else if (riverRegion || terrainType === 'coast') {
-      const channelX = midX + Math.sin(y / 5 + seed) * Math.max(2, width * 0.09);
+      const channelX = midX + Math.sin((y - midY) / 5 + seed * 0.01) * Math.max(2, width * 0.09);
       if (Math.abs(x - channelX) < (width >= 50 ? 1.5 : 1)) terrain = 'river';
-      if (terrainType === 'coast' && y > height * 0.68 && Math.abs(x - (midX + Math.sin(y / 4 + seed) * 4)) < 1) terrain = 'river';
+      if (terrainType === 'coast' && y > height * 0.68 && Math.abs(x - (midX + Math.sin((y - midY) / 4 + seed * 0.01) * 4)) < 1) terrain = 'river';
     }
     if (terrainType === 'plains' && noise > 0.94 && (x + y) % 3 === 0) terrain = 'marsh';
     // Deployment zones remain passable; terrain obstacles begin behind the front rows.
