@@ -68,7 +68,7 @@ function makeArmy(side: Side, force: number, isDefender: boolean, width: number,
     const row = isDefender ? 1 : height - 2;
     const x = kind === 'navy' ? Math.floor(width / 2) : 1 + (i % Math.max(1, width - 2));
     const y = kind === 'navy' ? Math.floor(height / 2) + (isDefender ? -1 : 1) : row;
-    return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 };
+    return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 + Math.min(15, (props.technologies?.military_rites ?? 0) * 5) };
   });
 }
 function troopCount(units: Unit[], side: Side) {
@@ -150,8 +150,9 @@ export default function BattleScreen(props: Props) {
     const heightBonus = board[attacker.y][attacker.x].terrain === 'hill' ? 1 : 0;
     const moraleBonus = attacker.morale >= 80 ? 1 : attacker.morale < 30 ? -1 : 0;
     const power = INFO[attacker.kind].power + moraleBonus + heightBonus + (moraleBuff ? 1 : 0) + (tactic === 'assault' ? 1 : 0) + (tactic === 'ambush' && board[attacker.y][attacker.x].terrain === 'forest' ? 2 : 0);
-    const techBonus = (props.technologies?.formation_drill ?? 0) > 0 && attacker.kind === 'infantry' ? props.technologies?.formation_drill ?? 0 : 0;
-    const damage = Math.max(1, power + Math.floor((props.playerSkill - 50) / 35) + techBonus - terrainDef);
+    const techBonus = attacker.kind === 'infantry' ? (props.technologies?.formation_drill ?? 0) : (props.technologies?.military_academy ?? 0);
+    const siegeBonus = board[target.y][target.x].terrain === 'gate' ? (props.technologies?.siege_engineering ?? 0) : 0;
+    const damage = Math.max(1, power + Math.floor((props.playerSkill - 50) / 35) + techBonus + siegeBonus - terrainDef);
     const next = units.map(u => u.id === attacker.id ? { ...u, attacked: true } : u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 18 } : u).filter(u => u.hp > 0);
     setUnits(next); setSelected(null);
     setEvent(attacker.kind === 'cavalry' ? 'Kỵ đội xung phong, đánh thốc vào sườn địch!' : attacker.kind === 'elephant' ? 'Tượng binh rống vang, phá rối đội hình đối phương!' : 'Quân ta đã tiến công.');
@@ -181,7 +182,8 @@ export default function BattleScreen(props: Props) {
   const endTurn = () => {
     let next = units.map(u => ({ ...u, moved: false, attacked: false }));
     let commanderWarning = '';
-    const disobeyChance = props.playerTemperament === 'hot_blooded' ? 0.2 : props.playerTemperament === 'ambitious' ? 0.1 : 0;
+    const discipline = props.technologies?.military_discipline ?? 0;
+    const disobeyChance = Math.max(0, (props.playerTemperament === 'hot_blooded' ? 0.2 : props.playerTemperament === 'ambitious' ? 0.1 : 0) - discipline * 0.06);
     if (disobeyChance > 0 && Math.random() < disobeyChance) {
       const cavalry = next.find(u => u.side === 'player' && u.kind === 'cavalry');
       const target = next.filter(u => u.side === 'enemy').sort((a, b) => distance(cavalry ?? a, a.x, a.y) - distance(cavalry ?? b, b.x, b.y))[0];
