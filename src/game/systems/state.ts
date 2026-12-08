@@ -79,7 +79,8 @@ function buildNationState(id: NationId): NationState {
     navy: def.base.navy,
     stability: def.base.stability,
     warExhaustion: 0,
-    aiAggression: def.aiAggression,\n    court: createCourtProfile(id),
+    aiAggression: def.aiAggression,
+    court: createCourtProfile(id),
   };
 }
 
