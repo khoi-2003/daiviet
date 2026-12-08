@@ -110,12 +110,12 @@ export function getHistoricalScenario(id: string) {
   return HISTORICAL_BATTLE_SCENARIOS.find((scenario) => scenario.id === id);
 }
 
-export function historicalScenarioPlan(scenario: HistoricalBattleScenario): BattlefieldPlan {
+export function historicalScenarioPlan(scenario: HistoricalBattleScenario, width: number, height: number): BattlefieldPlan {
   const features: BattlefieldFeature[] = scenario.features.map((feature, index) => ({
     ...feature,
     id: `historical-${scenario.id}-${index}`,
-    x: Math.max(1, Math.round((feature.x / 100) * 1000) / 1000),
-    y: Math.max(1, Math.round((feature.y / 100) * 1000) / 1000),
+    x: Math.max(1, Math.min(width - 2, Math.round((feature.x / 100) * width))),
+    y: Math.max(2, Math.min(height - 3, Math.round((feature.y / 100) * height))),
   }));
   return {
     regionName: scenario.location,
