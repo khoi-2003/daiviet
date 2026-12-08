@@ -3,6 +3,7 @@ import {
   Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight,
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
+import BattleScreen from './BattleScreen';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
@@ -27,6 +28,7 @@ interface Props {
 }
 
 type LeftTab = 'nation' | 'court' | 'diplomacy' | 'log';
+type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; fortLevel: number; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number };
 
 export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
+  const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
 
   const player = state.nations[state.playerNation];
   const economy = useMemo(() => computeEconomy(state, state.playerNation), [state]);
@@ -254,10 +257,44 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     if (!selectedProvinceId) return;
     const defender = state.provinceOwners[selectedProvinceId];
     if (!defender || defender === state.playerNation || !areAtWar(state, state.playerNation, defender)) return;
+    const attackerForce = state.provinceArmies[fromProvinceId] ?? 0;
+    const defenderForce = state.provinceArmies[selectedProvinceId] ?? 0;
+    if (attackerForce <= 0) { flash('Tỉnh xuất quân không còn quân đồn trú.'); return; }
+    const attackerGeneral = state.nations[state.playerNation].court?.ministers.find(m => m.role === 'military' && !m.office?.startsWith('Đã '));
+    const defenderGeneral = state.nations[defender].court?.ministers.find(m => m.role === 'military' && !m.office?.startsWith('Đã '));
+    const province = PROVINCE_BY_ID[selectedProvinceId];
+    const fortress = (state.provinceBuildings?.[selectedProvinceId] ?? []).filter(b => b.type === 'fortress').reduce((sum, b) => sum + b.level, 0);
+    setActiveBattle({
+      provinceId: selectedProvinceId, fromProvinceId, attacker: state.playerNation, defender,
+      attackerForce, defenderForce, fortLevel: (province?.fortLevel ?? 0) + fortress,
+      attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân ta', attackerSkill: attackerGeneral?.skill ?? 55,
+      defenderGeneral: defenderGeneral?.name ?? 'Tướng trấn thủ', defenderSkill: defenderGeneral?.skill ?? 50,
+    });
+  };
+
+  const handleBattleFinish = (result: { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number }) => {
+    if (!activeBattle) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
-    const captured = resolveBattle(nextState, nextState.playerNation, defender, selectedProvinceId, fromProvinceId);
+    const { provinceId, fromProvinceId, attacker, defender, attackerForce, defenderForce } = activeBattle;
+    const attackerSurvivors = Math.max(0, attackerForce - result.attackerLosses);
+    const defenderSurvivors = Math.max(0, defenderForce - result.defenderLosses);
+    nextState.provinceArmies[fromProvinceId] = result.outcome === 'victory' ? 0 : attackerSurvivors;
+    if (result.outcome === 'victory') {
+      nextState.provinceOwners[provinceId] = attacker;
+      nextState.provinceArmies[provinceId] = attackerSurvivors;
+      nextState.nations[defender].stability = Math.max(0, nextState.nations[defender].stability - 5);
+      nextState.nations[attacker].resources.prestige += 5;
+      nextState.history.push({ year: nextState.currentYear, text: `${PROVINCE_BY_ID[provinceId]?.name ?? provinceId} thất thủ sau trận đánh chiến thuật; quân ${nextState.nations[attacker].name} kiểm soát địa bàn.` });
+    } else {
+      nextState.provinceArmies[provinceId] = defenderSurvivors;
+      nextState.history.push({ year: nextState.currentYear, text: result.outcome === 'retreat' ? `Quân ${nextState.nations[attacker].name} chủ động rút khỏi chiến trường tại ${PROVINCE_BY_ID[provinceId]?.name ?? provinceId}.` : `Quân ${nextState.nations[defender].name} giữ được ${PROVINCE_BY_ID[provinceId]?.name ?? provinceId} sau trận phòng thủ.` });
+    }
+    for (const nationId of [attacker, defender]) {
+      nextState.nations[nationId].army = Object.entries(nextState.provinceArmies).filter(([id]) => nextState.provinceOwners[id] === nationId).reduce((sum, [, count]) => sum + count, 0);
+    }
     onStateChange(nextState);
-    flash(captured ? 'Chiến thắng! Đã chiếm được tỉnh.' : 'Quân ta bị đẩy lui. Hãy củng cố lực lượng.');
+    setActiveBattle(null);
+    flash(result.outcome === 'victory' ? 'Đại thắng! Đã chiếm được địa bàn.' : result.outcome === 'retreat' ? 'Quân ta đã rút khỏi chiến trường.' : 'Quân ta thất bại; cần củng cố lực lượng.');
   };
 
   const handleEventChoice = (choiceId: string) => {
@@ -993,6 +1030,21 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           )}
         </aside>
       </div>
+      {activeBattle && (
+        <BattleScreen
+          provinceName={PROVINCE_BY_ID[activeBattle.provinceId]?.name ?? activeBattle.provinceId}
+          attackerName={state.nations[activeBattle.attacker].name}
+          defenderName={state.nations[activeBattle.defender].name}
+          attackerForce={activeBattle.attackerForce}
+          defenderForce={activeBattle.defenderForce}
+          fortLevel={activeBattle.fortLevel}
+          attackerGeneral={activeBattle.attackerGeneral}
+          attackerSkill={activeBattle.attackerSkill}
+          defenderGeneral={activeBattle.defenderGeneral}
+          defenderSkill={activeBattle.defenderSkill}
+          onFinish={handleBattleFinish}
+        />
+      )}
       {activeEvent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <section className="w-full max-w-xl rounded-lg border-2 border-[#8b6b42] bg-[#eee3c8] p-6 text-[#3b2d1c] shadow-2xl">
