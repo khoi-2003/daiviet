@@ -145,8 +145,21 @@ export default function BattleScreen(props: Props) {
     }
   };
   const endTurn = () => {
-
     let next = units.map(u => ({ ...u, moved: false, attacked: false }));
+    let commanderWarning = '';
+    const disobeyChance = props.playerTemperament === 'hot_blooded' ? 0.2 : props.playerTemperament === 'ambitious' ? 0.1 : 0;
+    if (disobeyChance > 0 && Math.random() < disobeyChance) {
+      const eagerCavalry = next.find(u => u.side === 'player' && u.kind === 'cavalry');
+      const nearestEnemy = next.filter(u => u.side === 'enemy').sort((a, b) => distance(eagerCavalry ?? a, a.x, a.y) - distance(eagerCavalry ?? b, b.x, b.y))[0];
+      if (eagerCavalry && nearestEnemy) {
+        const candidates = [[eagerCavalry.x + Math.sign(nearestEnemy.x - eagerCavalry.x), eagerCavalry.y], [eagerCavalry.x, eagerCavalry.y + Math.sign(nearestEnemy.y - eagerCavalry.y)]];
+        const spot = candidates.find(([x, y]) => x >= 0 && x < W && y >= 0 && y < H && (x !== eagerCavalry.x || y !== eagerCavalry.y) && !next.some(u => u.id !== eagerCavalry.id && u.x === x && u.y === y) && !['river', 'wall', 'mountain'].includes(board[y][x].terrain));
+        if (spot) {
+          next = next.map(u => u.id === eagerCavalry.id ? { ...u, x: spot[0], y: spot[1], moved: true } : u);
+          commanderWarning = 'Tướng kỵ binh nóng nảy tự ý thúc quân, không chờ lệnh chủ soái!';
+        }
+      }
+    }
     if (weather === 'Nắng gắt') next = next.map(u => ({ ...u, morale: Math.max(0, u.morale - 3) }));
     const enemy = next.filter(u => u.side === 'enemy');
     for (const foe of enemy) {
