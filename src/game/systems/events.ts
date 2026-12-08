@@ -129,6 +129,18 @@ export function pickEventForYear(state: GameState, nation: NationId): GameEvent 
   return eligible[Math.floor(Math.random() * eligible.length)];
 }
 
+export function canChooseEventChoice(state: GameState, nation: NationId, event: GameEvent, choiceId: string): boolean {
+  const choice = event.choices.find((item) => item.id === choiceId);
+  if (!choice) return false;
+  const resources = state.nations[nation].resources;
+  const effects = choice.effects;
+  return resources.copperCash + (effects.copperCash ?? 0) >= 0
+    && resources.rice + (effects.rice ?? 0) >= 0
+    && resources.manpower + (effects.manpower ?? 0) >= 0
+    && state.nations[nation].army + (effects.army ?? 0) >= 5
+    && state.nations[nation].navy + (effects.navy ?? 0) >= 0;
+}
+
 export function applyEventEffects(
   state: GameState,
   nation: NationId,
@@ -136,7 +148,7 @@ export function applyEventEffects(
   choiceId: string
 ): void {
   const choice = event.choices.find((c) => c.id === choiceId);
-  if (!choice) return;
+  if (!choice || !canChooseEventChoice(state, nation, event, choiceId)) return;
   const ns = state.nations[nation];
 
   if (choice.effects.copperCash) ns.resources.copperCash = Math.max(0, ns.resources.copperCash + choice.effects.copperCash);
