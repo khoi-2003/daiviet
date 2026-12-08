@@ -1,4 +1,4 @@
-import { PROVINCE_BY_ID } from '../data/nations';
+import { PROVINCE_BY_ID } from '../data/nations';\nimport { areAtWar, provincesOf } from './state';\nimport { computeStrength, declareWar, makePeace } from './military';\nimport { listRelations } from './diplomacy';
 import { getCouncilAdvice, enactCouncilPolicy } from './ai';
 import type { GameState, NationId, MinisterRole, ExamCandidate } from '../types';
 
@@ -11,6 +11,73 @@ function clamp(value: number, min = 0, max = 100): number {
 function ministerForRole(state: GameState, nation: NationId, role: MinisterRole) {
   const ministers = state.nations[nation].court?.ministers ?? [];
   return ministers.find((minister) => minister.role === role);
+}
+
+function proposeMajorDecisions(state: GameState): void {
+  const nation = state.playerNation;
+  const court = state.nations[nation].court;
+  if (!court) return;
+  court.pendingEdicts = court.pendingEdicts ?? [];
+  if (court.pendingEdicts.length >= 3) return;
+  const relations = listRelations(state, nation);
+  const currentWar = relations.find((relation) => relation.relation === 'war');
+  if (state.nations[nation].warExhaustion >= 30 && currentWar
+    && !court.pendingEdicts.some((edict) => edict.category === 'peace')) {
+    court.pendingEdicts.push({
+      id: `peace-${state.currentYear}`, title: 'Đề nghị nghị hòa',
+      description: `Chiến phí và tổn thất tăng cao. Bộ Binh cùng bộ Hộ đề nghị thương lượng với ${currentWar.other}.`,
+      category: 'peace', proposedBy: 'Bộ Binh và Bộ Hộ', risk: 28,
+    });
+  } else if (!currentWar && court.traits.ambition >= 68 && court.traits.military >= 65
+    && state.nations[nation].stability >= 65
+    && !court.pendingEdicts.some((edict) => edict.category === 'war')) {
+    const ownPower = computeStrength(state, nation).power;
+    const target = relations.filter((relation) => relation.relation === 'peace')
+      .map((relation) => ({ id: relation.other, power: computeStrength(state, relation.other).power }))
+      .filter((entry) => ownPower > entry.power * 1.5)
+      .sort((a, b) => a.power - b.power)[0];
+    if (target) court.pendingEdicts.push({
+      id: `war-${state.currentYear}`, title: 'Tấu trình xuất binh',
+      description: `Bộ Binh nhận định có ưu thế quân sự trước ${target.id}. Đây là quyết định trọng đại, chỉ được thi hành khi nhà vua chuẩn y.`,
+      category: 'war', proposedBy: 'Bộ Binh và Hội đồng quân cơ', risk: Math.round(court.traits.ambition * 0.55),
+    });
+  }
+  if (state.currentYear >= 1466 && state.nations[nation].stability > 82
+    && !court.pendingEdicts.some((edict) => edict.category === 'reform')) {
+    court.pendingEdicts.push({
+      id: `reform-${state.currentYear}`, title: 'Tấu trình chỉnh đốn hành chính',
+      description: 'Lục bộ đề nghị tăng cường thanh tra và chuẩn hóa sổ sách ở các địa phương. Nhà vua quyết định có ban hành hay không.',
+      category: 'reform', proposedBy: 'Bộ Lại và Hiến sát ty', risk: 18,
+    });
+  }
+}
+
+export function resolveMajorDecision(state: GameState, edictId: string, approve: boolean): boolean {
+  const court = state.nations[state.playerNation].court;
+  const edict = court?.pendingEdicts?.find((item) => item.id === edictId);
+  if (!court || !edict) return false;
+  court.pendingEdicts = court.pendingEdicts!.filter((item) => item.id !== edictId);
+  if (!approve) {
+    state.history.push({ year: state.currentYear, text: `Nhà vua bác tấu: ${edict.title}. Triều đình tiếp tục duy trì chính sách hiện hành.` });
+    return true;
+  }
+  let applied = false;
+  if (edict.category === 'peace') {
+    const target = listRelations(state, state.playerNation).find((relation) => relation.relation === 'war');
+    if (target) applied = makePeace(state, state.playerNation, target.other);
+  } else if (edict.category === 'war') {
+    const targetId = edict.description.match(/trước ([^.]+)/)?.[1];
+    const target = listRelations(state, state.playerNation).find((relation) => relation.other === targetId && relation.relation !== 'war');
+    if (target) applied = declareWar(state, state.playerNation, target.other);
+  } else if (edict.category === 'reform') {
+    for (const provinceId of provincesOf(state, state.playerNation)) {
+      const admin = state.provinceAdministration?.[provinceId];
+      if (admin) admin.corruption = clamp(admin.corruption - 3);
+    }
+    applied = true;
+  }
+  if (applied) state.history.push({ year: state.currentYear, text: `Nhà vua chuẩn y đại sự: ${edict.title} theo tấu trình của ${edict.proposedBy}.` });
+  return applied;
 }
 
 /** Routine government is delegated to ministers and provincial officials; major choices stay with the player. */
@@ -32,7 +99,7 @@ export function runPlayerAdministration(state: GameState): void {
     : SIX_ROLES;
 
   // Six ministries (or the chancellor's council) make one routine decision each year.
-  const advice = getCouncilAdvice(state, nation);
+  proposeMajorDecisions(state);\n  const advice = getCouncilAdvice(state, nation);
   const best = advice[0];
   const leadRole = best?.id === 'farm' || best?.id === 'market' ? 'finance'
     : best?.id === 'fortress' || best?.id === 'recruit' ? 'military'
