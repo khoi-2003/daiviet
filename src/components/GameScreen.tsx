@@ -51,8 +51,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const usesSixMinistries = state.courtModel === 'six-ministries' || (state.courtModel === 'auto' && state.mode === 'historical' && state.playerNation === 'daiviet' && state.currentYear >= 1466);
   const courtMinisters = court?.ministers ?? [];
   const sixMinistryRoles = ['personnel', 'finance', 'rites', 'military', 'justice', 'works'];
-  const sixMinistryOfficials = courtMinisters.filter((minister) => sixMinistryRoles.includes(minister.role));
-  const preReformOfficials = courtMinisters.filter((minister) => ['finance', 'military', 'interior', 'diplomacy'].includes(minister.role));
+  const sixMinistryOfficials = courtMinisters.filter((minister) => sixMinistryRoles.includes(minister.role) && !minister.office?.startsWith('Đã '));
+  const preReformOfficials = courtMinisters.filter((minister) => ['finance', 'military', 'interior', 'diplomacy'].includes(minister.role) && !minister.office?.startsWith('Đã '));
   const provinceInfo = selectedProvinceId ? getProvinceInfo(state, selectedProvinceId) : undefined;
   const selectedProvinceBuildings = selectedProvinceId ? (state.provinceBuildings?.[selectedProvinceId] ?? []) : [];
 
