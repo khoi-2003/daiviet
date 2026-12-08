@@ -119,7 +119,8 @@ export interface CourtProfile {
   pendingEdicts?: PendingEdict[];
   rulerActivity?: RulerActivity;
   chancellorId?: string;
-  governmentModel?: 'chancellor' | 'six-ministries';\n  selectedAudienceNpcId?: string;
+  governmentModel?: 'chancellor' | 'six-ministries';
+  selectedAudienceNpcId?: string;
 }
 
 export interface NationState {
