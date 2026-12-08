@@ -12,8 +12,8 @@ export const EVENTS: GameEvent[] = [
     choices: [
       {
         id: 'trung-tri',
-        label: 'Trừng trị kẻ phản loạn (tăng ôn định, tốn vàng)',
-        effects: { gold: -80, stability: 10, prestige: 5 },
+        label: 'Trừng trị kẻ phản loạn (tăng ôn định, tốn tiền đồng)',
+        effects: { copperCash: -80, stability: 10, prestige: 5 },
       },
       {
         id: 'khoan-hong',
@@ -88,7 +88,7 @@ export const EVENTS: GameEvent[] = [
       },
       {
         id: 'ban-lua',
-        label: 'Bán lúa lấy vàng',
+        label: 'Bán lúa lấy tiền đồng',
         effects: { rice: -60, gold: 90, stability: -4 },
       },
     ],
@@ -139,7 +139,7 @@ export function applyEventEffects(
   if (!choice) return;
   const ns = state.nations[nation];
 
-  if (choice.effects.gold) ns.resources.gold = Math.max(0, ns.resources.gold + choice.effects.gold);
+  if (choice.effects.copperCash) ns.resources.copperCash = Math.max(0, ns.resources.gold + choice.effects.gold);
   if (choice.effects.rice) ns.resources.rice = Math.max(0, ns.resources.rice + choice.effects.rice);
   if (choice.effects.manpower) ns.resources.manpower = Math.max(0, ns.resources.manpower + choice.effects.manpower);
   if (choice.effects.prestige) ns.resources.prestige += choice.effects.prestige;
