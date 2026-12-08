@@ -27,13 +27,14 @@ export class StrategicMapScene extends Phaser.Scene {
   private cfg!: MapSceneConfig;
   private worldContainer!: Phaser.GameObjects.Container;
   private provinceRenders: ProvinceRender[] = [];
-  private provinceShapes: Record<string, Phaser.GameObjects.Polygon> = {};
+  private provinceShapes: Record<string, Phaser.GameObjects.Zone> = {};
   private selectedId: string | null = null;
   private hoveredId: string | null = null;
   private labelPool: Phaser.GameObjects.Text[] = [];
   private paperTextureKey = 'parchment';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
-  private terrainGraphics: Phaser.GameObjects.Graphics | null = null;
+  private terrainContainer: Phaser.GameObjects.Container | null = null;
+  private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private layers = { labels: true, borders: true, terrain: true };
 
   constructor(cfg: MapSceneConfig) {
@@ -112,7 +113,10 @@ export class StrategicMapScene extends Phaser.Scene {
     world.add(seaG);
 
     this.drawCompassRose(world);
-    this.drawTerrainDecorations(world);
+    this.terrainContainer = this.add.container(0, 0);
+    this.terrainContainer.setDepth(1);
+    world.add(this.terrainContainer);
+    this.drawTerrainDecorations(this.terrainContainer);
 
     // Province polygons
     for (const province of PROVINCES) {
@@ -120,11 +124,24 @@ export class StrategicMapScene extends Phaser.Scene {
       world.add(g);
       this.provinceRenders.push({ id: province.id, graphics: g, fill: 0xffffff });
 
-      const points = province.polygon.map((p: { x: number; y: number }) => new Phaser.Geom.Point(p.x, p.y));
-      const shape = this.add.polygon(province.center.x, province.center.y, points, 0xffffff, 0.001);
-      shape.setInteractive({ useHandCursor: true });
-      shape.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-        if (!pointer.rightButtonDown()) {
+      // Use an invisible Zone with a polygon hit area. Polygon points are local
+      // to the hit area, avoiding the world-coordinate offset of add.polygon().
+      const minX = Math.min(...province.polygon.map((p) => p.x));
+      const maxX = Math.max(...province.polygon.map((p) => p.x));
+      const minY = Math.min(...province.polygon.map((p) => p.y));
+      const maxY = Math.max(...province.polygon.map((p) => p.y));
+      const width = Math.max(1, maxX - minX);
+      const height = Math.max(1, maxY - minY);
+      const hitArea = new Phaser.Geom.Polygon(
+        province.polygon.map((p) => new Phaser.Geom.Point(p.x - minX, p.y - minY))
+      );
+      const shape = this.add
+        .zone(minX, minY, width, height)
+        .setOrigin(0)
+        .setInteractive(hitArea, Phaser.Geom.Polygon.Contains);
+      if (shape.input) shape.input.cursor = 'pointer';
+      shape.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+        if (!this.dragState.dragged && pointer.leftButtonReleased()) {
           this.cfg.callbacks.onProvinceClick(province.id);
         }
       });
@@ -138,6 +155,7 @@ export class StrategicMapScene extends Phaser.Scene {
         this.cfg.callbacks.onProvinceHover(null);
         this.redrawProvinces();
       });
+      world.add(shape);
       this.provinceShapes[province.id] = shape;
     }
 
@@ -149,7 +167,7 @@ export class StrategicMapScene extends Phaser.Scene {
       river.path.forEach((p, i) => (i === 0 ? riverG.moveTo(p.x, p.y) : riverG.lineTo(p.x, p.y)));
       riverG.strokePath();
     }
-    world.add(riverG);
+    this.terrainContainer.add(riverG);
 
     // Mountain ranges
     for (const range of MOUNTAINS) {
@@ -160,7 +178,7 @@ export class StrategicMapScene extends Phaser.Scene {
         this.drawMountain(g, (a.x + b.x) / 2, (a.y + b.y) / 2, 14 + (i % 3) * 4);
       }
       for (const peak of range.peaks) this.drawMountain(g, peak.x, peak.y, 10 + peak.height * 1.5);
-      world.add(g);
+      this.terrainContainer.add(g);
     }
 
     // Labels + borders drawn last so they sit on top
@@ -195,8 +213,6 @@ export class StrategicMapScene extends Phaser.Scene {
         g.strokePath();
       }
     }
-    g.setVisible(this.layers.terrain);
-    this.terrainGraphics = g;
     world.add(g);
   }
 
@@ -260,6 +276,7 @@ export class StrategicMapScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setResolution(2);
+      label.setDepth(2);
       world.add(label);
       this.labelPool.push(label);
     }
@@ -276,6 +293,7 @@ export class StrategicMapScene extends Phaser.Scene {
       g.closePath();
       g.strokePath();
     }
+    g.setDepth(3);
     g.setVisible(this.layers.borders);
     this.borderGraphics = g;
     world.add(g);
@@ -285,7 +303,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.layers = { ...this.layers, ...next };
     this.labelPool.forEach((l) => l.setVisible(this.layers.labels));
     this.borderGraphics?.setVisible(this.layers.borders);
-    this.terrainGraphics?.setVisible(this.layers.terrain);
+    this.terrainContainer?.setVisible(this.layers.terrain);
   }
 
   private setupCamera(): void {
@@ -306,29 +324,38 @@ export class StrategicMapScene extends Phaser.Scene {
       }
     });
 
-    const drag = { active: false, x: 0, y: 0 };
+    // Start a pan only after the pointer moves beyond a small drag threshold.
+    // A normal click therefore remains a province selection, not a map drag.
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.middleButtonDown() || (pointer.leftButtonDown() && pointer.getDistance() > 0)) {
-        drag.active = true;
-        drag.x = pointer.x;
-        drag.y = pointer.y;
-      }
-      if (pointer.leftButtonDown()) {
-        drag.active = true;
-        drag.x = pointer.x;
-        drag.y = pointer.y;
-      }
+      if (!pointer.leftButtonDown() && !pointer.middleButtonDown()) return;
+      this.dragState = { active: true, dragged: false, startX: pointer.x, startY: pointer.y, x: pointer.x, y: pointer.y };
     });
-    this.input.on('pointerup', () => {
-      drag.active = false;
-    });
+
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!drag.active || !pointer.isDown) return;
-      const dz = 1 / cam.zoom;
-      cam.scrollX -= (pointer.x - drag.x) * dz;
-      cam.scrollY -= (pointer.y - drag.y) * dz;
-      drag.x = pointer.x;
-      drag.y = pointer.y;
+      if (!this.dragState.active || !pointer.isDown) return;
+
+      const totalDistance = Phaser.Math.Distance.Between(
+        this.dragState.startX,
+        this.dragState.startY,
+        pointer.x,
+        pointer.y
+      );
+      if (!this.dragState.dragged && totalDistance < 6) return;
+      this.dragState.dragged = true;
+
+      const dx = pointer.x - this.dragState.x;
+      const dy = pointer.y - this.dragState.y;
+      cam.scrollX -= dx / cam.zoom;
+      cam.scrollY -= dy / cam.zoom;
+      this.dragState.x = pointer.x;
+      this.dragState.y = pointer.y;
+    });
+
+    this.input.on('pointerup', () => {
+      this.dragState.active = false;
+    });
+    this.input.on('pointerupoutside', () => {
+      this.dragState.active = false;
     });
   }
 
