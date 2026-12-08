@@ -482,6 +482,31 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="mt-2 flex flex-wrap gap-2">{state.pendingCrisis.choices.map((choice) => <button key={choice.id} onClick={() => handleCrisisChoice(choice.id)} className="rounded bg-[#8b4935] px-2 py-1.5 text-[10px] text-white">{choice.label}</button>)}</div>
                   </section>
                 )}
+                {selectedCourtNpcId && (() => {
+                  const npc = courtMinisters.find((item) => item.id === selectedCourtNpcId);
+                  if (!npc) return null;
+                  const social = npc.social;
+                  const disposition = social?.temperament === 'upright' ? 'ngay thẳng, trọng liêm sỉ' : social?.temperament === 'ambitious' ? 'tham vọng, cầu tiến' : social?.temperament === 'cautious' ? 'thận trọng, sợ rủi ro' : social?.temperament === 'hot_blooded' ? 'nóng nảy, trọng danh dự' : social?.temperament === 'benevolent' ? 'nhân hậu, thương dân' : social?.temperament === 'scheming' ? 'mưu lược, thích kết bè' : 'cần cù, trọng công việc';
+                  const lifestyle = social?.lifestyle === 'frugal' ? 'tiết kiệm' : social?.lifestyle === 'scholarly' ? 'ham học' : social?.lifestyle === 'martial' ? 'ưa võ nghệ' : social?.lifestyle === 'luxurious' ? 'xa hoa' : social?.lifestyle === 'religious' ? 'chuộng tín ngưỡng' : 'ưa giao du';
+                  return <section className="rounded border-2 border-[#a77c43] bg-[#f1e5c8] p-3">
+                    <div className="flex items-center justify-between"><p className="font-bold">Đối thoại cùng {npc.name}</p><button onClick={() => setSelectedCourtNpcId(null)} className="text-xs">Đóng ×</button></div>
+                    <div className="mt-2 rounded border border-[#c4ab7a] bg-[#f7efd9] p-3 text-sm text-[#573c27]">
+                      <p className="text-[10px] font-bold text-[#8a7355]">{npc.office} · {npc.historical ? 'Nhân vật lịch sử' : 'Nhân vật mô phỏng'}</p>
+                      “Muôn tâu bệ hạ, thần xin trình việc triều chính. Xin người xét tài năng và lòng trung thành của thần.”
+                    </div>
+                    <p className="mt-2 text-xs">Tính cách: <b>{disposition}</b> · Lối sống: <b>{lifestyle}</b></p>
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+                      <span>Tuổi {social?.age ?? '—'} · Sức khỏe {social?.health ?? '—'}</span><span>Uy tín {social?.reputation ?? '—'} · Kinh nghiệm {social?.experience ?? '—'}</span>
+                      <span>Hạnh phúc {social?.happiness ?? '—'} · Sợ hãi {social?.fear ?? '—'}</span><span>Phe phái {social?.faction ?? 'Chưa rõ'}</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button onClick={() => handleMinisterInteraction(npc.id,'audience')} className="rounded bg-[#536d83] px-2 py-1.5 text-[10px] text-white">Nghe tấu</button>
+                      <button onClick={() => handleMinisterInteraction(npc.id,'reward')} className="rounded bg-[#7d9b5e] px-2 py-1.5 text-[10px] text-white">Ban thưởng · 40 đồng</button>
+                      <button onClick={() => handleMinisterInteraction(npc.id,'reprimand')} className="rounded bg-[#8b6b42] px-2 py-1.5 text-[10px] text-white">Khiển trách</button>
+                      <button onClick={() => handleMinisterInteraction(npc.id,'dismiss')} className="rounded bg-[#9b4938] px-2 py-1.5 text-[10px] text-white">Bãi chức</button>
+                    </div>
+                  </section>;
+                })()}
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
                   <p className="font-semibold text-sm">Thể chế triều đình</p>
                   <p className="mt-1 text-[11px] text-[#8a7355]">{state.mode === 'historical' ? 'Trong chế độ lịch sử, cải cách triều chính xuất hiện theo niên đại và quyết định của bạn.' : 'Trong chế độ tự do, bạn tự quyết định khi nào thay đổi cơ cấu quyền lực.'}</p>
