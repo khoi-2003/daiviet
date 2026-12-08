@@ -267,6 +267,40 @@ export function runPlayerAdministration(state: GameState): void {
   }
 }
 
+
+export function interactWithMinister(state: GameState, ministerId: string, action: 'audience' | 'reward' | 'reprimand' | 'dismiss'): boolean {
+  const court = state.nations[state.playerNation].court;
+  const minister = court?.ministers.find((item) => item.id === ministerId);
+  if (!court || !minister || minister.office === 'Đã bãi chức' || minister.office === 'Đã xin cáo quan') return false;
+  minister.social ??= createNpcSocialProfile(minister.skill + minister.ambition, minister.role);
+  const social = minister.social;
+  if (action === 'audience') {
+    court.selectedAudienceNpcId = minister.id;
+    social.happiness = clamp(social.happiness + 3);
+    state.history.push({ year: state.currentYear, text: `Nhà vua triệu kiến ${minister.name}, nghe trình bày về công việc ${minister.office ?? minister.role}.` });
+  } else if (action === 'reward') {
+    const nation = state.nations[state.playerNation];
+    if (nation.resources.copperCash < 40) return false;
+    nation.resources.copperCash -= 40;
+    minister.loyalty = clamp(minister.loyalty + 7);
+    social.happiness = clamp(social.happiness + 9);
+    social.reputation = clamp(social.reputation + 2);
+    state.history.push({ year: state.currentYear, text: `Nhà vua ban thưởng 40 tiền đồng cho ${minister.name}; lòng trung thành tăng lên.` });
+  } else if (action === 'reprimand') {
+    minister.loyalty = clamp(minister.loyalty - (social.temperament === 'upright' ? 1 : 6));
+    social.happiness = clamp(social.happiness - 8);
+    social.fear = clamp(social.fear + 5);
+    if (social.temperament === 'hot_blooded' || social.temperament === 'scheming') minister.ambition = clamp(minister.ambition + 3);
+    state.history.push({ year: state.currentYear, text: `Nhà vua khiển trách ${minister.name}; phản ứng của quan tùy thuộc tính cách.` });
+  } else {
+    minister.office = 'Đã bãi chức';
+    minister.loyalty = clamp(minister.loyalty - 15);
+    social.happiness = clamp(social.happiness - 20);
+    state.history.push({ year: state.currentYear, text: `Nhà vua bãi chức ${minister.name}. Quan này có thể cáo lui, ôm hận hoặc tìm phe phái khác.` });
+  }
+  return true;
+}
+
 export function conductRoyalExam(state: GameState): ExamCandidate[] {
   const court = state.nations[state.playerNation].court;
   if (!court || state.nations[state.playerNation].resources.copperCash < 120) return [];
