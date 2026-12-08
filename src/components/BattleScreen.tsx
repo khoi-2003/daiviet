@@ -169,7 +169,7 @@ export default function BattleScreen(props: Props) {
   const canMove = (u: Unit, x: number, y: number, list = units) => {
     if (u.embarkedIn || u.moved || occupied(x, y, u.id, list) || x < 0 || x >= width || y < 0 || y >= height) return false;
     const steps = distance(u, x, y);
-    const max = u.bogged ? 1 : INFO[u.kind].move;
+    const max = u.bogged || ((weather === 'Mưa phùn' || weather === 'Mưa lớn') && u.kind === 'cavalry') ? 1 : INFO[u.kind].move;
     if (steps < 1 || steps > max) return false;
     const dx = Math.sign(x - u.x), dy = Math.sign(y - u.y);
     if (dx !== 0 && dy !== 0) return false;
@@ -345,7 +345,7 @@ export default function BattleScreen(props: Props) {
                 const reachable = active?.side === 'player' && canMove(active, x, y);
                 return <button key={keyOf(x, y)} onClick={() => tileClick(x, y)} title={TERRAIN[tile.terrain].label + (tile.feature ? ' · ' + tile.feature.label : '') + (structure ? ' · ' + (structure === 'trap' ? 'Bẫy' : 'Lũy tạm') : '')} className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-[4px] border border-black/20 ${bg[tile.terrain]} ${selectedHere ? 'ring-2 ring-yellow-300 z-10' : ''} ${reachable || selectedEnemy.some(u => u.x === x && u.y === y) ? 'outline outline-2 outline-yellow-200' : ''}`} style={{ width: Math.round(58 * zoom), height: Math.round(58 * zoom) }}>
                   <TerrainArt terrain={tile.terrain}/>
-                  {tile.feature && <span className="absolute right-0 top-0 z-10 rounded bg-black/70 px-1 text-[10px] text-white">{tile.feature.kind === 'bridge' ? '🌉' : tile.feature.kind === 'ford' ? '⚑' : tile.feature.kind === 'pass' ? '⛰' : tile.feature.kind === 'camp' ? '🏕' : tile.feature.kind === 'ambush' ? '🌲' : '🛡'}</span>}
+                  {tile.feature && <span className="absolute right-0 top-0 z-10 rounded bg-black/70 px-1 text-[10px] text-white">{tile.feature.kind === 'bridge' ? '🌉' : tile.feature.kind === 'ford' ? '⚑' : tile.feature.kind === 'pass' ? '⛰' : tile.feature.kind === 'camp' ? '🏕' : tile.feature.kind === 'ambush' ? '🌲' : tile.feature.kind === 'approach' ? (tile.feature.side === 'player' ? '⬆' : '⬇') : '🛡'}</span>}
                   {structure && <span className="absolute right-0 top-0 z-10 text-sm">{structure === 'trap' ? '✣' : '🪵'}</span>}
                   {unit && <><span className="relative z-10 h-[82%] w-[82%]"><LeSoUnitArt kind={unit.kind} side={unit.side}/></span><span className="absolute left-0 top-0 z-20 rounded bg-black/70 px-1 text-[8px] text-white">C{unit.wing}</span><span className={`absolute bottom-0 right-0 z-20 rounded px-1 text-[9px] font-bold ${unit.side === 'player' ? 'bg-blue-950 text-white' : 'bg-red-950 text-white'}`}>{unit.soldiers.toFixed(1)}k</span><span className="absolute left-0 bottom-0 z-20 rounded bg-black/70 px-1 text-[8px] text-white">HP {unit.hp}</span></>}
                   {unit?.bogged && <span className="absolute left-0 top-0 z-20 text-[10px]">🟤</span>}
