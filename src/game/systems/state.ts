@@ -38,7 +38,8 @@ export function createNewGame(playerNation: NationId): GameState {
   for (const nationId of OTHER_NATIONS) {
     const owned = PROVINCES.filter((province) => province.owner === nationId);
     if (owned.length === 0) continue;
-    const capitalId = CAPITAL_PROVINCE[nationId];
+    const configuredCapital = CAPITAL_PROVINCE[nationId];
+    const capitalId = owned.some((province) => province.id === configuredCapital) ? configuredCapital : owned[0].id;
     const totalArmy = nations[nationId].army;
     if (owned.length === 1) {
       provinceArmies[owned[0].id] = totalArmy;
