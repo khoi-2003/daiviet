@@ -54,6 +54,7 @@ export function createNewGame(playerNation: NationId): GameState {
     playerNation,
     nations,
     provinceOwners,
+    provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),
     diplomacy,
     history: [
       {
