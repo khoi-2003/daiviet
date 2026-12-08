@@ -261,6 +261,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         </div>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <span className="text-xs text-[#e5c982]">{state.mode === 'historical' ? '📜 Lịch sử' : '🌏 Tự do'}</span>
+          <span className="text-xs text-[#e5c982]">Khởi đầu {state.campaignEra} · {state.difficulty === 'easy' ? 'Dễ' : state.difficulty === 'hard' ? 'Khó' : 'Thường'}</span>
           <span>
             Tháng {state.currentMonth}/{state.currentYear}
           </span>
