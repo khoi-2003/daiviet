@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight,
 } from 'lucide-react';
@@ -12,7 +12,7 @@ import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
 import { areAtWar } from '@/game/systems/state';
-import { declareWar, makePeace, moveArmy, resolveBattle } from '@/game/systems/military';
+import { declareWar, makePeace, moveArmy } from '@/game/systems/military';
 import { recruitArmy, recruitNavy, ARMY_RECRUITMENT, NAVY_RECRUITMENT } from '@/game/systems/recruitment';
 import { applyEventEffects, canChooseEventChoice, markEventResolved, pickEventForYear } from '@/game/systems/events';
 import { saveGame } from '@/game/systems/save';
@@ -42,6 +42,16 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
   const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
+
+  useEffect(() => {
+    const pending = state.pendingBattle;
+    if (!pending || activeBattle) return;
+    const attackerGeneral = state.nations[pending.attacker].court?.ministers.find(m => m.role === 'military' && !m.office?.startsWith('Đã '));
+    const defenderGeneral = state.nations[pending.defender].court?.ministers.find(m => m.role === 'military' && !m.office?.startsWith('Đã '));
+    const province = PROVINCE_BY_ID[pending.provinceId];
+    const fortress = (state.provinceBuildings?.[pending.provinceId] ?? []).filter(b => b.type === 'fortress').reduce((sum, b) => sum + b.level, 0);
+    setActiveBattle({ provinceId: pending.provinceId, fromProvinceId: pending.fromProvinceId, attacker: pending.attacker, defender: pending.defender, attackerForce: state.provinceArmies[pending.fromProvinceId] ?? 0, defenderForce: state.provinceArmies[pending.provinceId] ?? 0, fortLevel: (province?.fortLevel ?? 0) + fortress, attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân địch', attackerSkill: attackerGeneral?.skill ?? 55, defenderGeneral: defenderGeneral?.name ?? 'Tướng trấn thủ', defenderSkill: defenderGeneral?.skill ?? 50 });
+  }, [state.pendingBattle, activeBattle, state]);
 
   const player = state.nations[state.playerNation];
   const economy = useMemo(() => computeEconomy(state, state.playerNation), [state]);
@@ -278,16 +288,26 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const { provinceId, fromProvinceId, attacker, defender, attackerForce, defenderForce } = activeBattle;
     const attackerSurvivors = Math.max(0, attackerForce - result.attackerLosses);
     const defenderSurvivors = Math.max(0, defenderForce - result.defenderLosses);
-    nextState.provinceArmies[fromProvinceId] = result.outcome === 'victory' ? 0 : attackerSurvivors;
-    if (result.outcome === 'victory') {
+    const playerIsAttacker = attacker === nextState.playerNation;
+    const playerWon = result.outcome === 'victory';
+    const playerRetreated = result.outcome === 'retreat';
+    const attackersCapture = playerIsAttacker ? playerWon : !playerWon;
+    nextState.pendingBattle = undefined;
+    if (attackersCapture) {
       nextState.provinceOwners[provinceId] = attacker;
+      nextState.provinceArmies[fromProvinceId] = 0;
       nextState.provinceArmies[provinceId] = attackerSurvivors;
       nextState.nations[defender].stability = Math.max(0, nextState.nations[defender].stability - 5);
-      nextState.nations[attacker].resources.prestige += 5;
+      if (playerIsAttacker) nextState.nations[attacker].resources.prestige += 5;
+      if (!playerIsAttacker && playerRetreated) {
+        const retreatTo = (PROVINCE_BY_ID[provinceId]?.neighbors ?? []).find(id => nextState.provinceOwners[id] === defender);
+        if (retreatTo) nextState.provinceArmies[retreatTo] = (nextState.provinceArmies[retreatTo] ?? 0) + defenderSurvivors;
+      }
       nextState.history.push({ year: nextState.currentYear, text: `${PROVINCE_BY_ID[provinceId]?.name ?? provinceId} thất thủ sau trận đánh chiến thuật; quân ${nextState.nations[attacker].name} kiểm soát địa bàn.` });
     } else {
+      nextState.provinceArmies[fromProvinceId] = attackerSurvivors;
       nextState.provinceArmies[provinceId] = defenderSurvivors;
-      nextState.history.push({ year: nextState.currentYear, text: result.outcome === 'retreat' ? `Quân ${nextState.nations[attacker].name} chủ động rút khỏi chiến trường tại ${PROVINCE_BY_ID[provinceId]?.name ?? provinceId}.` : `Quân ${nextState.nations[defender].name} giữ được ${PROVINCE_BY_ID[provinceId]?.name ?? provinceId} sau trận phòng thủ.` });
+      nextState.history.push({ year: nextState.currentYear, text: playerRetreated ? `Quân ${nextState.nations[state.playerNation].name} rút khỏi chiến trường tại ${PROVINCE_BY_ID[provinceId]?.name ?? provinceId}.` : `Quân ${nextState.nations[defender].name} giữ được ${PROVINCE_BY_ID[provinceId]?.name ?? provinceId} sau trận phòng thủ.` });
     }
     for (const nationId of [attacker, defender]) {
       nextState.nations[nationId].army = Object.entries(nextState.provinceArmies).filter(([id]) => nextState.provinceOwners[id] === nationId).reduce((sum, [, count]) => sum + count, 0);
@@ -1033,15 +1053,16 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
       {activeBattle && (
         <BattleScreen
           provinceName={PROVINCE_BY_ID[activeBattle.provinceId]?.name ?? activeBattle.provinceId}
-          attackerName={state.nations[activeBattle.attacker].name}
-          defenderName={state.nations[activeBattle.defender].name}
-          attackerForce={activeBattle.attackerForce}
-          defenderForce={activeBattle.defenderForce}
+          playerName={state.nations[state.playerNation].name}
+          enemyName={state.nations[state.playerNation === activeBattle.attacker ? activeBattle.defender : activeBattle.attacker].name}
+          playerForce={state.playerNation === activeBattle.attacker ? activeBattle.attackerForce : activeBattle.defenderForce}
+          enemyForce={state.playerNation === activeBattle.attacker ? activeBattle.defenderForce : activeBattle.attackerForce}
           fortLevel={activeBattle.fortLevel}
-          attackerGeneral={activeBattle.attackerGeneral}
-          attackerSkill={activeBattle.attackerSkill}
-          defenderGeneral={activeBattle.defenderGeneral}
-          defenderSkill={activeBattle.defenderSkill}
+          playerIsAttacker={state.playerNation === activeBattle.attacker}
+          playerGeneral={state.playerNation === activeBattle.attacker ? activeBattle.attackerGeneral : activeBattle.defenderGeneral}
+          playerSkill={state.playerNation === activeBattle.attacker ? activeBattle.attackerSkill : activeBattle.defenderSkill}
+          enemyGeneral={state.playerNation === activeBattle.attacker ? activeBattle.defenderGeneral : activeBattle.attackerGeneral}
+          enemySkill={state.playerNation === activeBattle.attacker ? activeBattle.defenderSkill : activeBattle.attackerSkill}
           onFinish={handleBattleFinish}
         />
       )}
