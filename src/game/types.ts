@@ -3,6 +3,8 @@ export type NationId = 'daiviet' | 'minh' | 'lanxang' | 'khmer' | 'champa';
 export type TerrainType = 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta';
 
 export type NationRelation = 'peace' | 'war' | 'truce' | 'vassal';
+export type GameMode = 'historical' | 'sandbox';
+export type CourtModel = 'auto' | 'chief-minister' | 'six-ministries';
 
 export interface ResourceState {
   copperCash: number;
@@ -23,7 +25,7 @@ export interface RulerTraits {
   decisiveness: number;
 }
 
-export type MinisterRole = 'military' | 'finance' | 'interior' | 'diplomacy';
+export type MinisterRole = 'military' | 'finance' | 'interior' | 'diplomacy' | 'personnel' | 'rites' | 'justice' | 'works';
 export interface CourtMinister {
   id: string;
   name: string;
@@ -32,6 +34,8 @@ export interface CourtMinister {
   loyalty: number;
   ambition: number;
   integrity: number;
+  office?: string;
+  branch?: 'civil' | 'military';
 }
 
 export interface CourtProfile {
@@ -39,6 +43,7 @@ export interface CourtProfile {
   rulerTitle: string;
   traits: RulerTraits;
   ministers: CourtMinister[];
+  chiefMinister?: CourtMinister;
   longTermGoal: 'prosperity' | 'expansion' | 'security' | 'influence' | 'stability';
   lastDecision?: string;
 }
@@ -94,6 +99,8 @@ export interface DiplomaticState {
 
 export interface GameEventChoice {
   id: string;
+  courtModel?: Exclude<CourtModel, 'auto'>;
+  rulerChange?: { name: string; title: string; traits?: Partial<RulerTraits> };
   label: string;
   effects: Partial<ResourceState> & { stability?: number; army?: number; navy?: number };
 }
@@ -102,6 +109,9 @@ export interface GameEvent {
   id: string;
   yearStart: number;
   yearEnd: number;
+  scheduledYear?: number;
+  historical?: boolean;
+  requiresRuler?: string;
   title: string;
   description: string;
   targetNations?: NationId[];
@@ -123,6 +133,9 @@ export interface ProvinceBuilding {
 export interface GameState {
   version: number;
   savedAt: number;
+  mode: GameMode;
+  triggeredEvents: string[];
+  courtModel: CourtModel;
   currentYear: number;
   currentMonth: number;
   playerNation: NationId;

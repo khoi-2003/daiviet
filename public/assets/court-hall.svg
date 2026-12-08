@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" role="img" aria-label="Chính điện Đại Việt với ngai vàng, văn quan và võ quan">
+<defs>
+ <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#25150f"/><stop offset=".58" stop-color="#63331d"/><stop offset="1" stop-color="#24150f"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0a5"/><stop offset=".45" stop-color="#c58a32"/><stop offset="1" stop-color="#704019"/></linearGradient>
+ <linearGradient id="robe" x2="0" y2="1"><stop stop-color="#e8b84d"/><stop offset="1" stop-color="#8d4c1d"/></linearGradient>
+ <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#4b2819"/><stop offset="1" stop-color="#1b1110"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#ffdb79" stop-opacity=".6"/><stop offset="1" stop-color="#ffcf65" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1200" height="460" fill="url(#wall)"/>
+<ellipse cx="600" cy="210" rx="430" ry="220" fill="url(#glow)"/>
+<path d="M0 0H1200V55H0Z" fill="#170e0b"/>
+<path d="M30 0V460M1170 0V460" stroke="#9c4c26" stroke-width="34"/>
+<path d="M48 0V460M1152 0V460" stroke="url(#gold)" stroke-width="4"/>
+<g fill="none" stroke="url(#gold)" stroke-width="5"><path d="M70 55H1130M95 95H1105M120 130H1080"/><path d="M120 0V165M1080 0V165"/><path d="M170 0V120M1030 0V120"/></g>
+<g fill="#b77a2c" stroke="#f1c66b" stroke-width="2"><path d="M440 170Q600 20 760 170L720 184H480Z"/><path d="M470 164Q600 60 730 164"/><circle cx="600" cy="76" r="13"/></g>
+<g fill="none" stroke="#d6a74f" stroke-width="3" opacity=".8"><path d="M485 130q115-105 230 0M510 145q90-80 180 0M535 160q65-50 130 0"/></g>
+<path d="M360 360H840L900 460H300Z" fill="url(#floor)"/>
+<path d="M430 355H770L830 460H370Z" fill="#6b321b" stroke="#d4a34b" stroke-width="5"/>
+<path d="M470 340H730V380H470Z" fill="#a65d29" stroke="#e4b95d" stroke-width="4"/>
+<path d="M490 305H710V345H490Z" fill="#8c4c25" stroke="#d4a34b" stroke-width="4"/>
+<path d="M510 270H690V310H510Z" fill="#a65d29" stroke="#e4b95d" stroke-width="4"/>
+<g transform="translate(600 205)">
+ <path d="M-95 120V-8Q-90-88 0-100Q90-88 95-8V120Z" fill="#7b2c18" stroke="url(#gold)" stroke-width="8"/>
+ <path d="M-72 100V-4Q-65-68 0-78Q65-68 72-4V100Z" fill="#c1842c" stroke="#f6d37b" stroke-width="5"/>
+ <path d="M-55 110V10Q-48-48 0-56Q48-48 55 10V110Z" fill="#9c351d" stroke="#f2c76a" stroke-width="4"/>
+ <circle cy="-12" r="25" fill="#e7b95f"/>
+ <path d="M-29-22Q0-65 29-22L23-48H-23Z" fill="#d5a43c" stroke="#f6d37b" stroke-width="3"/>
+ <path d="M-28 18Q0 0 28 18L40 105H-40Z" fill="url(#robe)" stroke="#f4d17b" stroke-width="3"/>
+ <path d="M-16 28L0 75L16 28M0 30V100" fill="none" stroke="#f7df91" stroke-width="3"/>
+</g>
+<g id="scholar" fill="#283d56" stroke="#d5a34c" stroke-width="2">
+ <g transform="translate(160 285)"><path d="M-28 90L-22 8H22L28 90Z" fill="#3b5672"/><circle cy="0" r="18" fill="#d6a36e"/><path d="M-30-5L-25-28H25L30-5Z" fill="#1b2636"/><path d="M-45 90H45" stroke-width="7"/></g>
+ <g transform="translate(245 305) scale(.9)"><path d="M-28 90L-22 8H22L28 90Z" fill="#6b3150"/><circle cy="0" r="18" fill="#d6a36e"/><path d="M-30-5L-25-28H25L30-5Z" fill="#1b2636"/><path d="M-45 90H45" stroke-width="7"/></g>
+ <g transform="translate(335 320) scale(.82)"><path d="M-28 90L-22 8H22L28 90Z" fill="#334b65"/><circle cy="0" r="18" fill="#d6a36e"/><path d="M-30-5L-25-28H25L30-5Z" fill="#1b2636"/><path d="M-45 90H45" stroke-width="7"/></g>
+</g>
+<g id="generals" fill="#74301d" stroke="#e1ae4f" stroke-width="3">
+ <g transform="translate(1040 285)"><path d="M-34 90L-25 8H25L34 90Z" fill="#8a3021"/><circle cy="0" r="19" fill="#d6a36e"/><path d="M-30-8L-22-35H22L30-8Z" fill="#2b211c"/><path d="M-44 90H44" stroke-width="8"/></g>
+ <g transform="translate(955 305) scale(.9)"><path d="M-34 90L-25 8H25L34 90Z" fill="#7d2d1d"/><circle cy="0" r="19" fill="#d6a36e"/><path d="M-30-8L-22-35H22L30-8Z" fill="#2b211c"/><path d="M-44 90H44" stroke-width="8"/></g>
+ <g transform="translate(865 320) scale(.82)"><path d="M-34 90L-25 8H25L34 90Z" fill="#8a3021"/><circle cy="0" r="19" fill="#d6a36e"/><path d="M-30-8L-22-35H22L30-8Z" fill="#2b211c"/><path d="M-44 90H44" stroke-width="8"/></g>
+</g>
+<g fill="#d6a34a"><path d="M92 165q28-32 56 0l-7 20H99Z"/><path d="M1052 165q28-32 56 0l-7 20h-42Z"/></g>
+<g stroke="#d5a34c" stroke-width="3" fill="none" opacity=".8"><path d="M0 440H1200M0 450H1200"/><path d="M380 380H820M405 400H795"/></g>
+</svg>

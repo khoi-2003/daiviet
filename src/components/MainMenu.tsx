@@ -17,11 +17,11 @@ export default function MainMenu({ onNewGame, onLoadGame, hasSaves }: Props) {
         }}
       />
       <div className="relative max-w-3xl mx-auto px-6 py-24 text-center">
-        <p className="text-sm tracking-[0.3em] text-[#8a7355] uppercase">Chiến thuật lịch sử</p>
+        <p className="text-sm tracking-[0.3em] text-[#8a7355] uppercase">Chiến thuật lịch sử · Thế giới mở</p>
         <h1 className="mt-4 text-6xl font-bold tracking-wide">Đại Việt 1428</h1>
         <p className="mt-6 text-lg text-[#6b543c] leading-relaxed max-w-xl mx-auto">
-          Năm Đinh Mùi, Lê Lợi lên ngôi sau mười năm kháng Minh. Một thời đại mới mở ra — và số phận
-          Đông Nam Á nằm trong tay bạn.
+          Năm Mậu Thân 1428, Lê Lợi lên ngôi sau thắng lợi Lam Sơn. Bạn có thể viết tiếp lịch sử hoặc tự tạo
+          một dòng thời gian hoàn toàn mới cho Đại Việt và các vương quốc lân cận.
         </p>
         <div className="mt-12 flex flex-col items-center gap-4">
           <button
