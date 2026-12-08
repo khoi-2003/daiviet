@@ -100,6 +100,7 @@ export interface DiplomaticState {
 export interface GameEventChoice {
   id: string;
   courtModel?: Exclude<CourtModel, 'auto'>;
+  rulerChange?: { name: string; title: string; traits?: Partial<RulerTraits> };
   label: string;
   effects: Partial<ResourceState> & { stability?: number; army?: number; navy?: number };
 }
