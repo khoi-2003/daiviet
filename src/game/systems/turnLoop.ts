@@ -3,7 +3,7 @@ import { tickDiplomacy } from './diplomacy';
 import { runAiTurn } from './ai';
 import { NATIONS } from '../data/nations';
 import type { GameState, NationId } from '../types';
-import { runPlayerAdministration, completeRulerActivity } from './governance';
+import { runPlayerAdministration, completeRulerActivity, runSocialSimulation } from './governance';
 
 export interface TickResult {
   monthsAdvanced: number;
@@ -19,6 +19,8 @@ export function advanceMonth(state: GameState): TickResult {
   for (const nation of NATIONS) {
     applyMonthlyEconomy(state, nation.id);
   }
+  completeRulerActivity(state);
+  runSocialSimulation(state);
 
   if (state.currentMonth > 12) {
     state.currentMonth = 1;
@@ -27,6 +29,7 @@ export function advanceMonth(state: GameState): TickResult {
     for (const nation of NATIONS) {
       runAiTurn(state, nation.id as NationId);
     }
+    runPlayerAdministration(state);
   }
 
   return { monthsAdvanced: 1 };

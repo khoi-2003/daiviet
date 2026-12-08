@@ -30,6 +30,24 @@ export interface RulerTraits {
 }
 
 export type MinisterRole = 'military' | 'finance' | 'interior' | 'diplomacy' | 'personnel' | 'rites' | 'justice' | 'works';
+export type NpcTemperament = 'upright' | 'ambitious' | 'cautious' | 'hot_blooded' | 'benevolent' | 'scheming' | 'diligent';
+export type NpcLifestyle = 'frugal' | 'scholarly' | 'martial' | 'luxurious' | 'religious' | 'social';
+export interface NpcSocialProfile {
+  temperament: NpcTemperament;
+  lifestyle: NpcLifestyle;
+  age: number;
+  health: number;
+  reputation: number;
+  affinity: number;
+  familyInfluence: number;
+  faction: string;
+  happiness: number;
+  ambition: number;
+  fear: number;
+  experience: number;
+  canResign: boolean;
+}
+
 export interface CourtMinister {
   id: string;
   name: string;
@@ -40,6 +58,8 @@ export interface CourtMinister {
   integrity: number;
   office?: string;
   branch?: 'civil' | 'military';
+  social?: NpcSocialProfile;
+  historical?: boolean;
 }
 
 export interface LocalGovernor {
@@ -52,6 +72,7 @@ export interface LocalGovernor {
   integrity: number;
   loyalty: number;
   ambition: number;
+  social?: NpcSocialProfile;
   threeTy?: {
     thuaTuyen: { name: string; skill: number };
     doTongBinh: { name: string; skill: number };
@@ -83,6 +104,9 @@ export interface RulerActivity {
   monthsRemaining: number;
 }
 
+export interface SocialCrisisChoice { id: string; label: string; effects: { stability?: number; copperCash?: number; rice?: number; order?: number; prosperity?: number; corruption?: number; loyalty?: number }; }
+export interface SocialCrisis { id: string; kind: 'drought' | 'flood' | 'locusts' | 'banditry' | 'revolt' | 'corruption' | 'plague' | 'fire'; title: string; description: string; provinceId: string; severity: number; choices: SocialCrisisChoice[]; }
+
 export interface CourtProfile {
   rulerName: string;
   rulerTitle: string;
@@ -96,6 +120,7 @@ export interface CourtProfile {
   rulerActivity?: RulerActivity;
   chancellorId?: string;
   governmentModel?: 'chancellor' | 'six-ministries';
+  selectedAudienceNpcId?: string;
 }
 
 export interface NationState {
@@ -201,6 +226,8 @@ export interface GameState {
   provinceAdministration?: Record<string, { taxRate: number; order: number; prosperity: number; corruption: number }>;
   administrativeReform?: 'five-circuits' | 'twelve-circuits' | 'thirteen-circuits';
   mapDetailLevel?: 'world' | 'regional' | 'local';
+  pendingCrisis?: SocialCrisis;
+  socialEventCooldown?: number;
   diplomacy: Record<string, DiplomaticState>;
   history: LogEntry[];
 }

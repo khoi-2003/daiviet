@@ -24,6 +24,17 @@ export const EVENTS: GameEvent[] = [
     ],
   },
   {
+    id: 'han-han-sau-thien-tai-1437', yearStart: 1437, yearEnd: 1437, scheduledYear: 1437, historical: true,
+    title: 'Hạn hán, sâu bệnh và lời tự trách của triều đình',
+    description: 'Sử liệu ghi nhận những năm giữa thập niên 1430 có hạn hán, sâu bệnh và dịch bệnh. Năm 1437, triều đình bàn việc giảm hình phạt, thuế khóa để yên lòng dân. Nhà vua phải cân nhắc cứu tế và giảm sưu thuế.',
+    targetNations: ['daiviet'],
+    choices: [
+      { id: 'giam-thue-cuu-te', label: 'Giảm thuế, giảm hình phạt và phát chẩn', effects: { copperCash: -90, rice: -25, stability: 9, prestige: 5 } },
+      { id: 'mo-kho-cuu-doi', label: 'Mở kho lương cứu đói có trọng điểm', effects: { rice: -45, stability: 6, copperCash: -35 } },
+      { id: 'giu-thue', label: 'Giữ nguyên thuế khóa để bảo đảm quốc khố', effects: { copperCash: 45, stability: -8, prestige: -4 } },
+    ],
+  },
+  {
     id: 'le-chi-vien-1442', yearStart: 1442, yearEnd: 1442, scheduledYear: 1442, historical: true,
     title: 'Biến cố Lệ Chi Viên',
     description: 'Một đại án chấn động triều đình xảy ra sau chuyến tuần du của nhà vua. Vụ việc đe dọa sinh mạng các công thần, uy tín triều đình và sự ổn định của triều Lê.',

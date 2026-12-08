@@ -77,6 +77,8 @@ export function loadGame(slotId: string): GameState | undefined {
       provinceAdministration?: GameState['provinceAdministration'];
       administrativeReform?: GameState['administrativeReform'];
       mapDetailLevel?: GameState['mapDetailLevel'];
+      pendingCrisis?: GameState['pendingCrisis'];
+      socialEventCooldown?: number;
     };
 
     if (slot.data.version === 1) {
@@ -144,6 +146,8 @@ export function loadGame(slotId: string): GameState | undefined {
     legacy.provinceAdministration = legacy.provinceAdministration ?? Object.fromEntries(PROVINCES.map((province) => [province.id, { taxRate: 10, order: 65, prosperity: 55, corruption: 20 }]));
     legacy.administrativeReform = legacy.administrativeReform ?? (legacy.currentYear >= 1471 ? 'thirteen-circuits' : legacy.currentYear >= 1466 ? 'twelve-circuits' : 'five-circuits');
     legacy.mapDetailLevel = legacy.mapDetailLevel ?? 'regional';
+    legacy.pendingCrisis = legacy.pendingCrisis;
+    legacy.socialEventCooldown = legacy.socialEventCooldown ?? 0;
     for (const nation of Object.values(legacy.nations)) {
       if (nation.court) {
         nation.court.examCandidates = nation.court.examCandidates ?? [];
