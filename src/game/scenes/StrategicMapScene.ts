@@ -114,6 +114,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
     this.drawCompassRose(world);
     this.terrainContainer = this.add.container(0, 0);
+    this.terrainContainer.setDepth(1);
     world.add(this.terrainContainer);
     this.drawTerrainDecorations(this.terrainContainer);
 
@@ -273,6 +274,7 @@ export class StrategicMapScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setResolution(2);
+      label.setDepth(2);
       world.add(label);
       this.labelPool.push(label);
     }
@@ -289,6 +291,7 @@ export class StrategicMapScene extends Phaser.Scene {
       g.closePath();
       g.strokePath();
     }
+    g.setDepth(3);
     g.setVisible(this.layers.borders);
     this.borderGraphics = g;
     world.add(g);
