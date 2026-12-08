@@ -12,13 +12,13 @@ export const EVENTS: GameEvent[] = [
     choices: [
       {
         id: 'trung-tri',
-        label: 'Trừng trị kẻ phản loạn (tăng ôn định, tốn vàng)',
-        effects: { gold: -80, stability: 10, prestige: 5 },
+        label: 'Trừng trị kẻ phản loạn (tăng ôn định, tốn tiền đồng)',
+        effects: { copperCash: -80, stability: 10, prestige: 5 },
       },
       {
         id: 'khoan-hong',
         label: 'Khoan hồng chiêu mộ (tăng nhân khẩu)',
-        effects: { manpower: 60, stability: 5, gold: -20 },
+        effects: { manpower: 60, stability: 5, copperCash: -20 },
       },
       {
         id: 'bo-qua',
@@ -39,12 +39,12 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'tuchi',
         label: 'Từ chối dứt khoát (danh vọng tăng)',
-        effects: { prestige: 15, gold: -30 },
+        effects: { prestige: 15, copperCash: -30 },
       },
       {
         id: 'canh-cao',
         label: 'Cử lễ vật để hoãn binh đao',
-        effects: { gold: -120, prestige: -5 },
+        effects: { copperCash: -120, prestige: -5 },
       },
     ],
   },
@@ -60,17 +60,17 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'trung-phat',
         label: 'Phát binh trừng phạt',
-        effects: { army: -8, prestige: 8, gold: -60 },
+        effects: { army: -8, prestige: 8, copperCash: -60 },
       },
       {
         id: 'cang-bien',
         label: 'Tăng cường phòng thủ biển',
-        effects: { navy: 5, gold: -80 },
+        effects: { navy: 5, copperCash: -80 },
       },
       {
         id: 'thuong-luong',
         label: 'Mở buôn bán để hoá giải',
-        effects: { gold: 100, prestige: -3 },
+        effects: { copperCash: 100, prestige: -3 },
       },
     ],
   },
@@ -88,8 +88,8 @@ export const EVENTS: GameEvent[] = [
       },
       {
         id: 'ban-lua',
-        label: 'Bán lúa lấy vàng',
-        effects: { rice: -60, gold: 90, stability: -4 },
+        label: 'Bán lúa lấy tiền đồng',
+        effects: { rice: -60, copperCash: 90, stability: -4 },
       },
     ],
   },
@@ -105,7 +105,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'chap-nhan',
         label: 'Chấp nhận liên minh',
-        effects: { gold: -40, prestige: 6, stability: 4 },
+        effects: { copperCash: -40, prestige: 6, stability: 4 },
       },
       {
         id: 'tu-choi',
@@ -139,7 +139,7 @@ export function applyEventEffects(
   if (!choice) return;
   const ns = state.nations[nation];
 
-  if (choice.effects.gold) ns.resources.gold = Math.max(0, ns.resources.gold + choice.effects.gold);
+  if (choice.effects.copperCash) ns.resources.copperCash = Math.max(0, ns.resources.copperCash + choice.effects.copperCash);
   if (choice.effects.rice) ns.resources.rice = Math.max(0, ns.resources.rice + choice.effects.rice);
   if (choice.effects.manpower) ns.resources.manpower = Math.max(0, ns.resources.manpower + choice.effects.manpower);
   if (choice.effects.prestige) ns.resources.prestige += choice.effects.prestige;

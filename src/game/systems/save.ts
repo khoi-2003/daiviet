@@ -53,8 +53,22 @@ export function saveGame(state: GameState, slotName: string): SaveSlot {
 export function loadGame(slotId: string): GameState | undefined {
   const slot = readSlots().find((s) => s.id === slotId);
   if (!slot) return undefined;
-  if (slot.data.version !== GAME_STATE_VERSION) return undefined;
-  return slot.data;
+  if (slot.data.version === GAME_STATE_VERSION) return slot.data;
+
+  // Migrate version 1 saves: the old generic gold balance becomes copper cash.
+  if (slot.data.version === 1) {
+    const legacy = slot.data as GameState & { nations: Record<string, GameState['nations'][keyof GameState['nations']] & { resources: GameState['nations'][keyof GameState['nations']]['resources'] & { gold?: number } }> };
+    for (const nation of Object.values(legacy.nations)) {
+      const oldGold = nation.resources.gold ?? 0;
+      nation.resources.copperCash = oldGold * 10;
+      nation.resources.silver = nation.resources.silver ?? Math.max(5, Math.round(oldGold * 0.05));
+      delete nation.resources.gold;
+    }
+    legacy.version = GAME_STATE_VERSION;
+    return legacy;
+  }
+
+  return undefined;
 }
 
 export function deleteSave(slotId: string): void {

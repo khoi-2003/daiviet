@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Coins, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight,
+  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight,
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
@@ -82,10 +82,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         </button>
         <div className="h-6 w-px bg-[#6b543c]" />
         <div className="flex items-center gap-6 text-sm">
-          <span className="flex items-center gap-1.5" title="Vàng">
-            <Coins size={16} className="text-yellow-300" />
-            {Math.floor(player.resources.gold)} ({economy.netGold >= 0 ? '+' : ''}
-            {economy.netGold.toFixed(1)}/th)
+          <span className="flex items-center gap-1.5" title="Tiền đồng">
+            <Coins size={16} className="text-amber-200" />
+            {Math.floor(player.resources.copperCash)} ({economy.netCopper >= 0 ? '+' : ''}
+            {economy.netCopper.toFixed(1)}/th)
+          </span>
+          <span className="flex items-center gap-1.5" title="Bạc">
+            <CircleDollarSign size={16} className="text-slate-200" />
+            {Math.floor(player.resources.silver)}
           </span>
           <span className="flex items-center gap-1.5" title="Lúa">
             <Wheat size={16} className="text-green-300" />
@@ -187,8 +191,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 <div>
                   <p className="font-semibold mb-1">Thuế theo tháng</p>
                   <ul className="text-[#6b543c] space-y-0.5">
-                    <li>Thuế vàng: {economy.goldIncome.toFixed(1)}</li>
-                    <li>Quân phí: -{economy.goldUpkeep.toFixed(1)}</li>
+                    <li>Thu tiền đồng: {economy.copperIncome.toFixed(1)}</li>
+                    <li>Quân phí: -{economy.copperUpkeep.toFixed(1)}</li>
                     <li>Lúa thu nhập: {economy.riceIncome.toFixed(1)}</li>
                     <li>Lúa quân ăn: -{economy.riceConsumption.toFixed(1)}</li>
                     <li>Nhân khẩu tăng: +{economy.manpowerGrowth.toFixed(1)}</li>

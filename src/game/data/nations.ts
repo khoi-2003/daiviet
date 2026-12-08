@@ -24,7 +24,7 @@ interface NationDef {
   adjective: string;
   colorKey: string;
   capitalProvince: string;
-  base: { gold: number; rice: number; manpower: number; prestige: number; army: number; navy: number; stability: number };
+  base: { copperCash: number; silver: number; rice: number; manpower: number; prestige: number; army: number; navy: number; stability: number };
   aiAggression: number;
   description: string;
 }
@@ -36,7 +36,7 @@ export const NATIONS: NationDef[] = [
     adjective: 'Đại Việt',
     colorKey: 'moss',
     capitalProvince: 'thanglong',
-    base: { gold: 220, rice: 320, manpower: 180, prestige: 30, army: 40, navy: 12, stability: 70 },
+    base: { copperCash: 2200, silver: 35, rice: 320, manpower: 180, prestige: 30, army: 40, navy: 12, stability: 70 },
     aiAggression: 0.35,
     description:
       'Sau mười năm kháng chiến chống quân Minh, Lê Lợi lên ngôi, đặt quốc hiệu Đại Việt. Nước nhà vừa thống nhất, dân chúng mỏi mệt nhưng khí thế lên cao.',
@@ -47,7 +47,7 @@ export const NATIONS: NationDef[] = [
     adjective: 'Minh',
     colorKey: 'clay',
     capitalProvince: 'beijing',
-    base: { gold: 900, rice: 800, manpower: 600, prestige: 80, army: 150, navy: 60, stability: 60 },
+    base: { copperCash: 9000, silver: 500, rice: 800, manpower: 600, prestige: 80, army: 150, navy: 60, stability: 60 },
     aiAggression: 0.55,
     description:
       'Đế quốc hùng mạnh phương Bắc sau khi rút khỏi Giao Chỉ, vẫn dòm ngược phương Nam. Sức mạnh của nó vượt xa các nước trong khu vực.',
@@ -58,7 +58,7 @@ export const NATIONS: NationDef[] = [
     adjective: 'Lan Xang',
     colorKey: 'sand',
     capitalProvince: 'luangprabang',
-    base: { gold: 120, rice: 200, manpower: 110, prestige: 15, army: 25, navy: 2, stability: 65 },
+    base: { copperCash: 1200, silver: 20, rice: 200, manpower: 110, prestige: 15, army: 25, navy: 2, stability: 65 },
     aiAggression: 0.3,
     description:
       'Vương quốc Triệu Voi rộng lớn ở thượng lưu Mê Kông, rừng núi trùng điệp, là hậu phương và cũng là láng giềng bất định của Đại Việt.',
@@ -69,7 +69,7 @@ export const NATIONS: NationDef[] = [
     adjective: 'Khmer',
     colorKey: 'olive',
     capitalProvince: 'angkor',
-    base: { gold: 160, rice: 260, manpower: 120, prestige: 20, army: 22, navy: 10, stability: 55 },
+    base: { copperCash: 1600, silver: 25, rice: 260, manpower: 120, prestige: 20, army: 22, navy: 10, stability: 55 },
     aiAggression: 0.25,
     description:
       'Đế chế cũ của Angkor đang tàn lụi, nhưng vẫn giữ đồng bằng trù phú hạ lưu Mê Kông và con đường buôn bán biển.',
@@ -80,7 +80,7 @@ export const NATIONS: NationDef[] = [
     adjective: 'Champa',
     colorKey: 'rust',
     capitalProvince: 'vijaya',
-    base: { gold: 140, rice: 150, manpower: 90, prestige: 18, army: 20, navy: 18, stability: 60 },
+    base: { copperCash: 1400, silver: 45, rice: 150, manpower: 90, prestige: 18, army: 20, navy: 18, stability: 60 },
     aiAggression: 0.5,
     description:
       'Vương quốc theo đạo Hindu ven biển Trung Phần, thuyền bè đông đúc, từ xưa thường đột kích vùng duyên hải phía nam Đại Việt.',

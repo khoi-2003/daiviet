@@ -3,12 +3,12 @@ import { provincesOf, sumResources } from './state';
 import type { GameState, NationId } from '../types';
 
 export interface EconomyReport {
-  goldIncome: number;
-  goldUpkeep: number;
+  copperIncome: number;
+  copperUpkeep: number;
   riceIncome: number;
   riceConsumption: number;
   manpowerGrowth: number;
-  netGold: number;
+  netCopper: number;
   netRice: number;
 }
 
@@ -32,19 +32,19 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   const nationState = state.nations[nation];
   const stabilityFactor = 0.6 + nationState.stability / 200;
 
-  const goldIncome = Math.max(0, (base.gold + terrainBonus) * stabilityFactor);
-  const goldUpkeep = nationState.army * ARMY_UPKEEP_PER_UNIT + nationState.navy * NAVY_UPKEEP_PER_UNIT;
+  const copperIncome = Math.max(0, (base.copperCash + terrainBonus * 10) * stabilityFactor);
+  const copperUpkeep = (nationState.army * ARMY_UPKEEP_PER_UNIT + nationState.navy * NAVY_UPKEEP_PER_UNIT) * 10;
   const riceIncome = base.rice * stabilityFactor;
   const riceConsumption = nationState.army * 0.4;
   const manpowerGrowth = Math.max(1, base.manpower * MANPOWER_RECOVERY_RATE * stabilityFactor);
 
   return {
-    goldIncome,
-    goldUpkeep,
+    copperIncome,
+    copperUpkeep,
     riceIncome,
     riceConsumption,
     manpowerGrowth,
-    netGold: goldIncome - goldUpkeep,
+    netCopper: copperIncome - copperUpkeep,
     netRice: riceIncome - riceConsumption,
   };
 }
@@ -53,7 +53,7 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
   const report = computeEconomy(state, nation);
   const ns = state.nations[nation];
 
-  ns.resources.gold = Math.max(0, ns.resources.gold + report.netGold);
+  ns.resources.copperCash = Math.max(0, ns.resources.copperCash + report.netCopper);
   ns.resources.rice = Math.max(0, ns.resources.rice + report.netRice);
   ns.resources.manpower += report.manpowerGrowth;
 

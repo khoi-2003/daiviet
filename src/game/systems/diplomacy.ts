@@ -27,7 +27,8 @@ export function improveRelations(state: GameState, a: NationId, b: NationId): bo
   const key = relationKey(a, b);
   const entry = state.diplomacy[key];
   if (!entry || entry.relation === 'war') return false;
-  state.nations[a].resources.gold = Math.max(0, state.nations[a].resources.gold - 50);
+  if (state.nations[a].resources.silver < 5) return false;
+  state.nations[a].resources.silver -= 5;
   state.nations[a].resources.prestige += 2;
   state.history.push({
     year: state.currentYear,
