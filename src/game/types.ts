@@ -111,6 +111,7 @@ export interface GameEvent {
   yearEnd: number;
   scheduledYear?: number;
   historical?: boolean;
+  requiresRuler?: string;
   title: string;
   description: string;
   targetNations?: NationId[];
