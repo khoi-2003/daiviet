@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { CourtProfile, DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 10;
+export const GAME_STATE_VERSION = 11;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -200,6 +200,7 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     provinceOwners,
     provinceArmies,
     provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),
+    technologies: {},
     localGovernors,
     provinceAdministration,
     administrativeReform: campaignEra >= 1471 ? 'thirteen-circuits' : campaignEra >= 1466 ? 'twelve-circuits' : 'five-circuits',
