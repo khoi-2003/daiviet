@@ -1,0 +1,53 @@
+import type { GameState, NationId } from '../types';
+
+export interface RecruitmentResult {
+  success: boolean;
+  message: string;
+}
+
+export const ARMY_RECRUITMENT = {
+  units: 5,
+  copperCash: 150,
+  rice: 30,
+  manpower: 10,
+};
+
+export const NAVY_RECRUITMENT = {
+  units: 2,
+  copperCash: 250,
+  rice: 20,
+  manpower: 8,
+};
+
+function recruit(
+  state: GameState,
+  nation: NationId,
+  kind: 'army' | 'navy',
+): RecruitmentResult {
+  const costs = kind === 'army' ? ARMY_RECRUITMENT : NAVY_RECRUITMENT;
+  const resources = state.nations[nation].resources;
+  if (resources.copperCash < costs.copperCash || resources.rice < costs.rice || resources.manpower < costs.manpower) {
+    return { success: false, message: 'Không đủ tiền đồng, lương thực hoặc nhân lực để tuyển quân.' };
+  }
+
+  resources.copperCash -= costs.copperCash;
+  resources.rice -= costs.rice;
+  resources.manpower -= costs.manpower;
+  if (kind === 'army') state.nations[nation].army += costs.units;
+  else state.nations[nation].navy += costs.units;
+
+  const label = kind === 'army' ? '5 nghìn quân bộ' : '2 chiến thuyền';
+  state.history.push({
+    year: state.currentYear,
+    text: `Triều đình tuyển thêm ${label} cho ${state.nations[nation].name}.`,
+  });
+  return { success: true, message: `Đã tuyển ${label}.` };
+}
+
+export function recruitArmy(state: GameState, nation: NationId): RecruitmentResult {
+  return recruit(state, nation, 'army');
+}
+
+export function recruitNavy(state: GameState, nation: NationId): RecruitmentResult {
+  return recruit(state, nation, 'navy');
+}
