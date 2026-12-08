@@ -205,6 +205,8 @@ export interface ProvinceBuilding {
   level: number;
 }
 
+export interface PendingBattle { attacker: NationId; defender: NationId; provinceId: string; fromProvinceId: string; }
+
 export interface GameState {
   version: number;
   savedAt: number;
@@ -213,6 +215,7 @@ export interface GameState {
   difficulty: GameDifficulty;
   rulerJourney?: RulerJourney;
   rulerStatus?: 'healthy' | 'wounded' | 'assassinated';
+  pendingBattle?: PendingBattle;
   triggeredEvents: string[];
   courtModel: CourtModel;
   currentYear: number;
