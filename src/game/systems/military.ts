@@ -50,19 +50,68 @@ export function canAttack(state: GameState, from: NationId, to: NationId): boole
   return areAtWar(state, from, to);
 }
 
-/** Resolve an attack on a province. Returns true if the attacker captured it. */
+export interface ArmyMovementResult {
+  success: boolean;
+  message: string;
+}
+
+export function moveArmy(
+  state: GameState,
+  nation: NationId,
+  fromProvinceId: string,
+  toProvinceId: string,
+  amount: number,
+): ArmyMovementResult {
+  const from = PROVINCE_BY_ID[fromProvinceId];
+  const to = PROVINCE_BY_ID[toProvinceId];
+  if (!from || !to || state.provinceOwners[fromProvinceId] !== nation || state.provinceOwners[toProvinceId] !== nation) {
+    return { success: false, message: 'Chỉ được điều quân giữa các tỉnh thuộc quyền kiểm soát.' };
+  }
+  if (!from.neighbors.includes(toProvinceId)) {
+    return { success: false, message: 'Hai tỉnh không giáp ranh, không thể điều quân trực tiếp.' };
+  }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > (state.provinceArmies[fromProvinceId] ?? 0)) {
+    return { success: false, message: 'Quân số điều chuyển không hợp lệ hoặc vượt quá quân đồn trú.' };
+  }
+
+  state.provinceArmies[fromProvinceId] -= amount;
+  state.provinceArmies[toProvinceId] = (state.provinceArmies[toProvinceId] ?? 0) + amount;
+  state.history.push({
+    year: state.currentYear,
+    text: `Điều ${amount} nghìn quân từ ${from.name} đến ${to.name}.`,
+  });
+  return { success: true, message: `Đã điều ${amount} nghìn quân đến ${to.name}.` };
+}
+
+function recalculateArmyTotal(state: GameState, nation: NationId): void {
+  state.nations[nation].army = Object.entries(state.provinceArmies)
+    .filter(([provinceId]) => state.provinceOwners[provinceId] === nation)
+    .reduce((total, [, count]) => total + count, 0);
+}
+
+/** Resolve a battle at an enemy province using the attacking border province's local garrison. */
 export function resolveBattle(
   state: GameState,
   attacker: NationId,
   defender: NationId,
-  provinceId: string
+  provinceId: string,
+  fromProvinceId?: string,
 ): boolean {
   const province = PROVINCE_BY_ID[provinceId];
-  if (!province || state.provinceOwners[provinceId] !== defender) return false;
+  if (!province || attacker === defender || state.provinceOwners[provinceId] !== defender) return false;
+  if (!areAtWar(state, attacker, defender)) return false;
+
+  const sourceId = fromProvinceId ?? province.neighbors
+    .filter((id) => state.provinceOwners[id] === attacker)
+    .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0))[0];
+  if (!sourceId || !province.neighbors.includes(sourceId) || state.provinceOwners[sourceId] !== attacker) return false;
+
+  const attackingGarrison = state.provinceArmies[sourceId] ?? 0;
+  const defendingGarrison = state.provinceArmies[provinceId] ?? 0;
+  if (attackingGarrison <= 0) return false;
 
   const atk = state.nations[attacker];
   const def = state.nations[defender];
-
   const fortressLevel = (state.provinceBuildings?.[provinceId] ?? [])
     .filter((building) => building.type === 'fortress')
     .reduce((sum, building) => sum + building.level, 0);
@@ -70,22 +119,32 @@ export function resolveBattle(
     sum + (state.provinceBuildings?.[id] ?? [])
       .filter((building) => building.type === 'smithy')
       .reduce((levelSum, building) => levelSum + building.level, 0), 0);
-  const defencePower = def.army * 1.2 + (province.fortLevel + fortressLevel) * 15 + 20;
-  const attackPower = atk.army * 1.1 + 15 + smithyLevels * 2;
 
-  atk.army = Math.max(5, Math.round(atk.army - def.army * 0.12));
-  def.army = Math.max(5, Math.round(def.army - atk.army * 0.1));
+  const defencePower = defendingGarrison * 1.2 + (province.fortLevel + fortressLevel) * 15 + 20;
+  const attackPower = attackingGarrison * 1.1 + 15 + smithyLevels * 2;
+  const attackerLosses = defendingGarrison > 0
+    ? Math.min(attackingGarrison, Math.max(1, Math.round(defendingGarrison * 0.12)))
+    : 0;
+  const defenderLosses = Math.min(defendingGarrison, Math.round(attackingGarrison * 0.1));
+
+  state.provinceArmies[sourceId] = attackingGarrison - attackerLosses;
+  state.provinceArmies[provinceId] = defendingGarrison - defenderLosses;
 
   if (attackPower > defencePower) {
+    const survivors = Math.max(0, state.provinceArmies[sourceId]);
+    state.provinceArmies[sourceId] = 0;
     state.provinceOwners[provinceId] = attacker;
+    state.provinceArmies[provinceId] = survivors;
     atk.warExhaustion += 2;
     def.warExhaustion += 3;
     def.stability = Math.max(0, def.stability - 5);
     atk.resources.prestige += 5;
     state.history.push({
       year: state.currentYear,
-      text: `${province.name} rơi vào tay ${atk.name}.`,
+      text: `${province.name} rơi vào tay ${atk.name}; quân chiến thắng tiến vào trấn giữ.`,
     });
+    recalculateArmyTotal(state, attacker);
+    recalculateArmyTotal(state, defender);
     return true;
   }
 
@@ -94,5 +153,7 @@ export function resolveBattle(
     year: state.currentYear,
     text: `Quân ${def.name} đẩy lùi cuộc tấn công vào ${province.name}.`,
   });
+  recalculateArmyTotal(state, attacker);
+  recalculateArmyTotal(state, defender);
   return false;
 }

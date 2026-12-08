@@ -5,12 +5,16 @@ import {
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { computeEconomy } from '@/game/systems/economy';
-import { listRelations } from '@/game/systems/diplomacy';
+import { improveRelations, listRelations } from '@/game/systems/diplomacy';
+import { areAtWar } from '@/game/systems/state';
+import { declareWar, makePeace, moveArmy, resolveBattle } from '@/game/systems/military';
+import { recruitArmy, recruitNavy, ARMY_RECRUITMENT, NAVY_RECRUITMENT } from '@/game/systems/recruitment';
+import { applyEventEffects, canChooseEventChoice, pickEventForYear } from '@/game/systems/events';
 import { saveGame } from '@/game/systems/save';
 import { advanceMonth } from '@/game/systems/turnLoop';
 import { BUILDING_DEFINITIONS, buildProvinceBuilding } from '@/game/systems/buildings';
 import { getProvinceInfo, hexColor, NATION_LABEL, RELATION_LABEL, TERRAIN_LABEL } from '@/game/selectors';
-import type { BuildingType, GameState } from '@/game/types';
+import type { BuildingType, GameEvent, GameState, NationId } from '@/game/types';
 
 interface Props {
   state: GameState;
@@ -26,6 +30,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [saveName, setSaveName] = useState('');
   const [showSaveInput, setShowSaveInput] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [activeEvent, setActiveEvent] = useState<GameEvent | null>(null);
+  const [movementAmount, setMovementAmount] = useState('5');
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
 
   const player = state.nations[state.playerNation];
@@ -53,6 +59,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         year: nextState.currentYear,
         text: `Bước sang năm ${nextState.currentYear}. Các nước trong khu vực đã hoàn tất lượt quyết sách.`,
       });
+      setActiveEvent(pickEventForYear(nextState, nextState.playerNation, previousYear) ?? null);
     }
 
     onStateChange(nextState);
@@ -69,6 +76,68 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const result = buildProvinceBuilding(nextState, selectedProvinceId, type);
     if (result.success) onStateChange(nextState);
     flash(result.message);
+  };
+
+  const handleRecruit = (kind: 'army' | 'navy') => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const result = kind === 'army'
+      ? recruitArmy(nextState, nextState.playerNation)
+      : recruitNavy(nextState, nextState.playerNation);
+    if (result.success) onStateChange(nextState);
+    flash(result.message);
+  };
+
+  const handleDiplomacy = (other: NationId, action: 'war' | 'peace' | 'gift') => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    if (action === 'war') declareWar(nextState, nextState.playerNation, other);
+    if (action === 'peace') makePeace(nextState, nextState.playerNation, other);
+    if (action === 'gift') {
+      const success = improveRelations(nextState, nextState.playerNation, other);
+      if (!success) {
+        flash('Không thể cử sứ giả: cần quan hệ hoà bình và ít nhất 5 bạc.');
+        return;
+      }
+    }
+    onStateChange(nextState);
+    flash(action === 'war' ? 'Đã tuyên chiến.' : action === 'peace' ? 'Đã ký đình chiến 5 năm.' : 'Đã cử sứ giả, tốn 5 bạc.');
+  };
+
+  const handleMoveArmy = (toProvinceId: string) => {
+    if (!selectedProvinceId) return;
+    const amount = Number(movementAmount);
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const result = moveArmy(nextState, nextState.playerNation, selectedProvinceId, toProvinceId, amount);
+    if (result.success) onStateChange(nextState);
+    flash(result.message);
+  };
+
+  const handleAttack = (fromProvinceId: string) => {
+    if (!selectedProvinceId) return;
+    const defender = state.provinceOwners[selectedProvinceId];
+    if (!defender || defender === state.playerNation || !areAtWar(state, state.playerNation, defender)) return;
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const captured = resolveBattle(nextState, nextState.playerNation, defender, selectedProvinceId, fromProvinceId);
+    onStateChange(nextState);
+    flash(captured ? 'Chiến thắng! Đã chiếm được tỉnh.' : 'Quân ta bị đẩy lui. Hãy củng cố lực lượng.');
+  };
+
+  const handleEventChoice = (choiceId: string) => {
+    if (!activeEvent || !canChooseEventChoice(state, state.playerNation, activeEvent, choiceId)) return;
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    applyEventEffects(nextState, nextState.playerNation, activeEvent, choiceId);
+    onStateChange(nextState);
+    setActiveEvent(null);
+  };
+
+  const handleSkipEvent = () => {
+    if (!activeEvent) return;
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    nextState.history.push({
+      year: nextState.currentYear,
+      text: `Triều đình bỏ qua biến cố "${activeEvent.title}".`,
+    });
+    onStateChange(nextState);
+    setActiveEvent(null);
   };
 
   const handleSave = () => {
@@ -208,6 +277,33 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <li>Nhân khẩu tăng: +{economy.manpowerGrowth.toFixed(1)}</li>
                   </ul>
                 </div>
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="font-semibold mb-2">Tuyển mộ quân đội</p>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-medium">Bộ binh +{ARMY_RECRUITMENT.units} nghìn</p>
+                        <p className="text-[11px] text-[#8a7355]">150 đồng · 30 lương · 10 nhân lực</p>
+                      </div>
+                      <button
+                        disabled={player.resources.copperCash < ARMY_RECRUITMENT.copperCash || player.resources.rice < ARMY_RECRUITMENT.rice || player.resources.manpower < ARMY_RECRUITMENT.manpower}
+                        onClick={() => handleRecruit('army')}
+                        className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white disabled:bg-[#b7aa8d]"
+                      >Tuyển</button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-medium">Thuỷ quân +{NAVY_RECRUITMENT.units} thuyền</p>
+                        <p className="text-[11px] text-[#8a7355]">250 đồng · 20 lương · 8 nhân lực</p>
+                      </div>
+                      <button
+                        disabled={player.resources.copperCash < NAVY_RECRUITMENT.copperCash || player.resources.rice < NAVY_RECRUITMENT.rice || player.resources.manpower < NAVY_RECRUITMENT.manpower}
+                        onClick={() => handleRecruit('navy')}
+                        className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white disabled:bg-[#b7aa8d]"
+                      >Tuyển</button>
+                    </div>
+                  </div>
+                </section>
                 <div>
                   <p className="font-semibold mb-1">Các tỉnh</p>
                   <ul className="space-y-1">
@@ -243,6 +339,24 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     {rel.relation === 'truce' && rel.truceUntilYear && (
                       <p className="mt-1 text-xs text-[#6b543c]">Hết hạn sau năm {rel.truceUntilYear}.</p>
                     )}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {rel.relation === 'war' ? (
+                        <button onClick={() => handleDiplomacy(rel.other, 'peace')} className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white">Đề nghị đình chiến</button>
+                      ) : (
+                        <>
+                          <button
+                            disabled={rel.relation === 'vassal' || (rel.relation === 'truce' && state.currentYear <= (rel.truceUntilYear ?? state.currentYear))}
+                            onClick={() => handleDiplomacy(rel.other, 'war')}
+                            className="rounded bg-[#a64c36] px-2 py-1 text-xs text-white disabled:opacity-40"
+                          >Tuyên chiến</button>
+                          <button
+                            disabled={player.resources.silver < 5}
+                            onClick={() => handleDiplomacy(rel.other, 'gift')}
+                            className="rounded border border-[#9b835e] px-2 py-1 text-xs disabled:opacity-40"
+                          >Cử sứ giả · 5 bạc</button>
+                        </>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -360,6 +474,58 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 </ul>
               </div>
               {provinceInfo.isPlayerOwned && (
+                <section className="rounded border border-[#9eaf83] bg-[#edf0df] p-3">
+                  <p className="font-semibold mb-1">Quân đồn trú: {(state.provinceArmies[provinceInfo.province.id] ?? 0).toFixed(1)} nghìn</p>
+                  <label className="block text-xs text-[#6b543c] mb-1" htmlFor="movement-amount">Số quân muốn điều chuyển (nghìn)</label>
+                  <input
+                    id="movement-amount"
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    value={movementAmount}
+                    onChange={(event) => setMovementAmount(event.target.value)}
+                    className="w-full rounded border border-[#b09869] bg-[#f7efd9] px-2 py-1 mb-2"
+                  />
+                  <div className="space-y-1">
+                    {provinceInfo.province.neighbors
+                      .filter((id) => state.provinceOwners[id] === state.playerNation)
+                      .map((id) => PROVINCE_BY_ID[id])
+                      .filter((province): province is NonNullable<typeof province> => Boolean(province))
+                      .map((province) => (
+                        <div key={province.id} className="flex items-center justify-between gap-2 text-xs">
+                          <span>{province.name} · {(state.provinceArmies[province.id] ?? 0).toFixed(1)} nghìn</span>
+                          <button
+                            disabled={(state.provinceArmies[provinceInfo.province.id] ?? 0) < Number(movementAmount) || Number(movementAmount) <= 0}
+                            onClick={() => handleMoveArmy(province.id)}
+                            className="rounded bg-[#7d9b5e] px-2 py-1 text-white disabled:bg-[#b7aa8d]"
+                          >Điều quân</button>
+                        </div>
+                      ))}
+                  </div>
+                </section>
+              )}
+              {!provinceInfo.isPlayerOwned && (() => {
+                const defender = state.provinceOwners[provinceInfo.province.id];
+                const sources = provinceInfo.province.neighbors
+                  .filter((id) => state.provinceOwners[id] === state.playerNation && (state.provinceArmies[id] ?? 0) > 0)
+                  .map((id) => PROVINCE_BY_ID[id])
+                  .filter((province): province is NonNullable<typeof province> => Boolean(province));
+                const atWar = defender ? areAtWar(state, state.playerNation, defender) : false;
+                return atWar && sources.length > 0 ? (
+                  <section className="rounded border border-[#c88b6f] bg-[#f1d9c9] p-3">
+                    <p className="font-semibold text-[#873b2b] mb-1">Mục tiêu quân sự</p>
+                    <p className="text-xs text-[#6b543c] mb-2">Chọn tỉnh giáp ranh làm nơi xuất quân.</p>
+                    <div className="space-y-1">
+                      {sources.map((source) => (
+                        <button key={source.id} onClick={() => handleAttack(source.id)} className="w-full rounded bg-[#a64c36] px-2 py-2 text-left text-xs text-white">
+                          Tấn công từ {source.name} · {(state.provinceArmies[source.id] ?? 0).toFixed(1)} nghìn
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ) : null;
+              })()}
+              {provinceInfo.isPlayerOwned && (
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
                   <div className="flex items-center justify-between mb-2">
                     <p className="font-semibold">Công trình tỉnh</p>
@@ -397,6 +563,34 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           )}
         </aside>
       </div>
+      {activeEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <section className="w-full max-w-xl rounded-lg border-2 border-[#8b6b42] bg-[#eee3c8] p-6 text-[#3b2d1c] shadow-2xl">
+            <p className="text-xs uppercase tracking-widest text-[#8a7355]">Biến cố năm {state.currentYear}</p>
+            <h2 className="mt-1 text-2xl font-bold">{activeEvent.title}</h2>
+            <p className="mt-3 text-sm leading-relaxed">{activeEvent.description}</p>
+            <div className="mt-5 space-y-2">
+              {activeEvent.choices.map((choice) => {
+                const enabled = canChooseEventChoice(state, state.playerNation, activeEvent, choice.id);
+                return (
+                  <button
+                    key={choice.id}
+                    disabled={!enabled}
+                    onClick={() => handleEventChoice(choice.id)}
+                    className="w-full rounded border border-[#b09869] bg-[#f7efd9] p-3 text-left hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <span className="font-semibold">{choice.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-xs text-[#8a7355]">Lựa chọn sẽ ảnh hưởng trực tiếp đến tài nguyên và tình hình quốc gia.</p>
+              <button onClick={handleSkipEvent} className="shrink-0 rounded border border-[#9b835e] px-3 py-2 text-xs hover:bg-[#e2d3b2]">Bỏ qua</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

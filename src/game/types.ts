@@ -96,6 +96,7 @@ export interface GameState {
   playerNation: NationId;
   nations: Record<NationId, NationState>;
   provinceOwners: Record<string, NationId>;
+  provinceArmies: Record<string, number>;
   provinceBuildings: Record<string, ProvinceBuilding[]>;
   diplomacy: Record<string, DiplomaticState>;
   history: LogEntry[];

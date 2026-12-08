@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 3;
+export const GAME_STATE_VERSION = 4;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -34,6 +34,30 @@ export function createNewGame(playerNation: NationId): GameState {
   const provinceOwners: Record<string, NationId> = {};
   for (const p of PROVINCES) provinceOwners[p.id] = p.owner;
 
+  const provinceArmies: Record<string, number> = Object.fromEntries(PROVINCES.map((province) => [province.id, 0]));
+  for (const nationId of OTHER_NATIONS) {
+    const owned = PROVINCES.filter((province) => province.owner === nationId);
+    if (owned.length === 0) continue;
+    const configuredCapital = CAPITAL_PROVINCE[nationId];
+    const capitalId = owned.some((province) => province.id === configuredCapital) ? configuredCapital : owned[0].id;
+    const totalArmy = nations[nationId].army;
+    if (owned.length === 1) {
+      provinceArmies[owned[0].id] = totalArmy;
+      continue;
+    }
+    const capitalShare = Math.round(totalArmy * 0.6 * 10) / 10;
+    provinceArmies[capitalId] = capitalShare;
+    const otherProvinces = owned.filter((province) => province.id !== capitalId);
+    let remaining = totalArmy - capitalShare;
+    otherProvinces.forEach((province, index) => {
+      const share = index === otherProvinces.length - 1
+        ? remaining
+        : Math.round((remaining / (otherProvinces.length - index)) * 10) / 10;
+      provinceArmies[province.id] = share;
+      remaining -= share;
+    });
+  }
+
   const diplomacy: Record<string, DiplomaticState> = {};
   for (let i = 0; i < OTHER_NATIONS.length; i++) {
     for (let j = i + 1; j < OTHER_NATIONS.length; j++) {
@@ -54,6 +78,7 @@ export function createNewGame(playerNation: NationId): GameState {
     playerNation,
     nations,
     provinceOwners,
+    provinceArmies,
     provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),
     diplomacy,
     history: [

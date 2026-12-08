@@ -7,6 +7,7 @@ import type { GameState, NationId } from '../types';
 
 interface Decision {
   targetProvince?: string;
+  fromProvince?: string;
   targetNation?: NationId;
   reason: string;
 }
@@ -41,6 +42,7 @@ export function runAiTurn(state: GameState, nation: NationId): void {
       if (strength.power > theirStrength.power * 1.3) {
         decisions.push({
           targetProvince: target.id,
+          fromProvince: pid,
           targetNation: owner,
           reason: `thừa thế đánh ${target.name}`,
         });
@@ -93,7 +95,7 @@ export function runAiTurn(state: GameState, nation: NationId): void {
       continue;
     }
     if (d.targetProvince && d.targetNation) {
-      resolveBattle(state, nation, d.targetNation, d.targetProvince);
+      resolveBattle(state, nation, d.targetNation, d.targetProvince, d.fromProvince);
     }
   }
 }
