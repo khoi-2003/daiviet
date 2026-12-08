@@ -158,8 +158,8 @@ export default function BattleScreen(props: Props) {
         const damage = Math.max(1, INFO[foe.kind].power + Math.floor((props.enemySkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - (tactic === 'defence' ? 1 : 0));
         next = next.map(u => u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 15 } : u);
       } else {
-        const candidates = [[foe.x + 1, foe.y], [foe.x - 1, foe.y], [foe.x, foe.y + 1], [foe.x, foe.y - 1], [foe.x + 2, foe.y], [foe.x - 2, foe.y]];
-        const spot = candidates.find(([x, y]) => x >= 0 && x < W && y >= 0 && y < H && !next.some(u => u.id !== foe.id && u.x === x && u.y === y) && !['wall', 'mountain'].includes(board[y][x].terrain) && (foe.kind === 'navy' ? board[y][x].terrain === 'river' : board[y][x].terrain !== 'river'));
+        const candidates = [[foe.x + 1, foe.y], [foe.x - 1, foe.y], [foe.x, foe.y + 1], [foe.x, foe.y - 1], ...(INFO[foe.kind].move > 1 ? [[foe.x + 2, foe.y], [foe.x - 2, foe.y], [foe.x, foe.y + 2], [foe.x, foe.y - 2]] : [])];
+        const spot = candidates.find(([x, y]) => canMove(foe, x, y));
         if (spot) next = next.map(u => u.id === foe.id ? { ...u, x: spot[0], y: spot[1] } : u);
       }
     }
