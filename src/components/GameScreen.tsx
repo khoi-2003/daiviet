@@ -7,7 +7,7 @@ import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { computeEconomy } from '@/game/systems/economy';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
 import { areAtWar } from '@/game/systems/state';
-import { declareWar, makePeace, resolveBattle } from '@/game/systems/military';
+import { declareWar, makePeace, moveArmy, resolveBattle } from '@/game/systems/military';
 import { recruitArmy, recruitNavy, ARMY_RECRUITMENT, NAVY_RECRUITMENT } from '@/game/systems/recruitment';
 import { applyEventEffects, canChooseEventChoice, pickEventForYear } from '@/game/systems/events';
 import { saveGame } from '@/game/systems/save';
@@ -31,6 +31,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [showSaveInput, setShowSaveInput] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [activeEvent, setActiveEvent] = useState<GameEvent | null>(null);
+  const [movementAmount, setMovementAmount] = useState('5');
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
 
   const player = state.nations[state.playerNation];
@@ -101,12 +102,21 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     flash(action === 'war' ? 'Đã tuyên chiến.' : action === 'peace' ? 'Đã ký đình chiến 5 năm.' : 'Đã cử sứ giả, tốn 5 bạc.');
   };
 
-  const handleAttack = () => {
+  const handleMoveArmy = (toProvinceId: string) => {
+    if (!selectedProvinceId) return;
+    const amount = Number(movementAmount);
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const result = moveArmy(nextState, nextState.playerNation, selectedProvinceId, toProvinceId, amount);
+    if (result.success) onStateChange(nextState);
+    flash(result.message);
+  };
+
+  const handleAttack = (fromProvinceId: string) => {
     if (!selectedProvinceId) return;
     const defender = state.provinceOwners[selectedProvinceId];
     if (!defender || defender === state.playerNation || !areAtWar(state, state.playerNation, defender)) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
-    const captured = resolveBattle(nextState, nextState.playerNation, defender, selectedProvinceId);
+    const captured = resolveBattle(nextState, nextState.playerNation, defender, selectedProvinceId, fromProvinceId);
     onStateChange(nextState);
     flash(captured ? 'Chiến thắng! Đã chiếm được tỉnh.' : 'Quân ta bị đẩy lui. Hãy củng cố lực lượng.');
   };
@@ -472,6 +482,58 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <p className="font-semibold text-[#873b2b] mb-1">Mục tiêu quân sự</p>
                     <p className="text-xs text-[#6b543c] mb-2">Tỉnh giáp ranh của đối phương. Quân đội hiện có: {player.army} nghìn.</p>
                     <button onClick={handleAttack} className="w-full rounded bg-[#a64c36] px-3 py-2 text-white font-semibold">Tấn công tỉnh này</button>
+                  </section>
+                ) : null;
+              })()}
+              {provinceInfo.isPlayerOwned && (
+                <section className="rounded border border-[#9eaf83] bg-[#edf0df] p-3">
+                  <p className="font-semibold mb-1">Quân đồn trú: {(state.provinceArmies[provinceInfo.province.id] ?? 0).toFixed(1)} nghìn</p>
+                  <label className="block text-xs text-[#6b543c] mb-1" htmlFor="movement-amount">Số quân muốn điều chuyển (nghìn)</label>
+                  <input
+                    id="movement-amount"
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    value={movementAmount}
+                    onChange={(event) => setMovementAmount(event.target.value)}
+                    className="w-full rounded border border-[#b09869] bg-[#f7efd9] px-2 py-1 mb-2"
+                  />
+                  <div className="space-y-1">
+                    {provinceInfo.province.neighbors
+                      .filter((id) => state.provinceOwners[id] === state.playerNation)
+                      .map((id) => PROVINCE_BY_ID[id])
+                      .filter((province): province is NonNullable<typeof province> => Boolean(province))
+                      .map((province) => (
+                        <div key={province.id} className="flex items-center justify-between gap-2 text-xs">
+                          <span>{province.name} · {(state.provinceArmies[province.id] ?? 0).toFixed(1)} nghìn</span>
+                          <button
+                            disabled={(state.provinceArmies[provinceInfo.province.id] ?? 0) < Number(movementAmount) || Number(movementAmount) <= 0}
+                            onClick={() => handleMoveArmy(province.id)}
+                            className="rounded bg-[#7d9b5e] px-2 py-1 text-white disabled:bg-[#b7aa8d]"
+                          >Điều quân</button>
+                        </div>
+                      ))}
+                  </div>
+                </section>
+              )}
+              {!provinceInfo.isPlayerOwned && (() => {
+                const defender = state.provinceOwners[provinceInfo.province.id];
+                const sources = provinceInfo.province.neighbors
+                  .filter((id) => state.provinceOwners[id] === state.playerNation && (state.provinceArmies[id] ?? 0) > 0)
+                  .map((id) => PROVINCE_BY_ID[id])
+                  .filter((province): province is NonNullable<typeof province> => Boolean(province));
+                const atWar = defender ? areAtWar(state, state.playerNation, defender) : false;
+                return atWar && sources.length > 0 ? (
+                  <section className="rounded border border-[#c88b6f] bg-[#f1d9c9] p-3">
+                    <p className="font-semibold text-[#873b2b] mb-1">Mục tiêu quân sự</p>
+                    <p className="text-xs text-[#6b543c] mb-2">Chọn tỉnh giáp ranh làm nơi xuất quân.</p>
+                    <div className="space-y-1">
+                      {sources.map((source) => (
+                        <button key={source.id} onClick={() => handleAttack(source.id)} className="w-full rounded bg-[#a64c36] px-2 py-2 text-left text-xs text-white">
+                          Tấn công từ {source.name} · {(state.provinceArmies[source.id] ?? 0).toFixed(1)} nghìn
+                        </button>
+                      ))}
+                    </div>
                   </section>
                 ) : null;
               })()}
