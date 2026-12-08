@@ -5,7 +5,8 @@ export type TerrainType = 'plains' | 'hills' | 'mountains' | 'coast' | 'river_de
 export type NationRelation = 'peace' | 'war' | 'truce' | 'vassal';
 
 export interface ResourceState {
-  gold: number;
+  copperCash: number;
+  silver: number;
   rice: number;
   manpower: number;
   prestige: number;
