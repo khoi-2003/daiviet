@@ -42,6 +42,42 @@ export interface CourtMinister {
   branch?: 'civil' | 'military';
 }
 
+export interface LocalGovernor {
+  id: string;
+  provinceId: string;
+  name: string;
+  office: string;
+  civilSkill: number;
+  militarySkill: number;
+  integrity: number;
+  loyalty: number;
+  ambition: number;
+}
+
+export interface ExamCandidate {
+  id: string;
+  name: string;
+  talent: number;
+  integrity: number;
+  loyalty: number;
+  ambition: number;
+  specialty: MinisterRole;
+}
+
+export interface PendingEdict {
+  id: string;
+  title: string;
+  description: string;
+  category: 'war' | 'peace' | 'tax' | 'reform' | 'appointment';
+  proposedBy: string;
+  risk: number;
+}
+
+export interface RulerActivity {
+  activity: 'retreat' | 'martial' | 'strategy' | 'statecraft';
+  monthsRemaining: number;
+}
+
 export interface CourtProfile {
   rulerName: string;
   rulerTitle: string;
@@ -150,7 +186,7 @@ export interface GameState {
   nations: Record<NationId, NationState>;
   provinceOwners: Record<string, NationId>;
   provinceArmies: Record<string, number>;
-  provinceBuildings: Record<string, ProvinceBuilding[]>;
+  provinceBuildings: Record<string, ProvinceBuilding[]>;\n  localGovernors?: Record<string, LocalGovernor>;\n  provinceAdministration?: Record<string, { taxRate: number; order: number; prosperity: number; corruption: number }>;\n  administrativeReform?: 'five-circuits' | 'thirteen-circuits';\n  mapDetailLevel?: 'world' | 'regional' | 'local';
   diplomacy: Record<string, DiplomaticState>;
   history: LogEntry[];
 }
