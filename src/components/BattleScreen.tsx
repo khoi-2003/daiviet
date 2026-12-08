@@ -178,7 +178,7 @@ export default function BattleScreen(props: Props) {
     setConstruction(null); setSkillUsed(true); setSelected(null);
   };
   const endTurn = () => {
-    let next = units.map(u => ({ ...u, moved: false, attacked: false, bogged: u.bogged ? false : false }));
+    let next = units.map(u => ({ ...u, moved: false, attacked: false }));
     let commanderWarning = '';
     const disobeyChance = props.playerTemperament === 'hot_blooded' ? 0.2 : props.playerTemperament === 'ambitious' ? 0.1 : 0;
     if (disobeyChance > 0 && Math.random() < disobeyChance) {
