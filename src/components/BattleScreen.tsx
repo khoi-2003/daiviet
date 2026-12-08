@@ -159,7 +159,7 @@ export default function BattleScreen(props: Props) {
         next = next.map(u => u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 15 } : u);
       } else {
         const candidates = [[foe.x + 1, foe.y], [foe.x - 1, foe.y], [foe.x, foe.y + 1], [foe.x, foe.y - 1], ...(INFO[foe.kind].move > 1 ? [[foe.x + 2, foe.y], [foe.x - 2, foe.y], [foe.x, foe.y + 2], [foe.x, foe.y - 2]] : [])];
-        const spot = candidates.find(([x, y]) => canMove(foe, x, y));
+        const spot = candidates.find(([x, y]) => !next.some(u => u.id !== foe.id && u.x === x && u.y === y) && canMove(foe, x, y));
         if (spot) next = next.map(u => u.id === foe.id ? { ...u, x: spot[0], y: spot[1] } : u);
       }
     }
