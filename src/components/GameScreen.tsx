@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-  Coins, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, Eye, EyeOff, Tag, Mountain, Trees,
+  Coins, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight,
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { computeEconomy } from '@/game/systems/economy';
 import { listRelations } from '@/game/systems/diplomacy';
 import { saveGame } from '@/game/systems/save';
+import { advanceMonth } from '@/game/systems/turnLoop';
 import { getProvinceInfo, hexColor, NATION_LABEL, RELATION_LABEL, TERRAIN_LABEL } from '@/game/selectors';
 import type { GameState } from '@/game/types';
 
@@ -36,6 +37,28 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const flash = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 2500);
+  };
+
+  const handleAdvanceMonth = () => {
+    // Work on a copy so React receives a new state reference and can re-render safely.
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const previousYear = nextState.currentYear;
+
+    advanceMonth(nextState);
+
+    if (nextState.currentYear !== previousYear) {
+      nextState.history.push({
+        year: nextState.currentYear,
+        text: `Bước sang năm ${nextState.currentYear}. Các nước trong khu vực đã hoàn tất lượt quyết sách.`,
+      });
+    }
+
+    onStateChange(nextState);
+    flash(
+      nextState.currentYear !== previousYear
+        ? `Năm mới ${nextState.currentYear}. Triều đình đã cập nhật tình hình quốc gia.`
+        : `Đã chuyển sang tháng ${nextState.currentMonth}/${nextState.currentYear}.`
+    );
   };
 
   const handleSave = () => {
@@ -90,6 +113,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           <span>
             Tháng {state.currentMonth}/{state.currentYear}
           </span>
+          <button
+            onClick={handleAdvanceMonth}
+            className="flex items-center gap-1.5 px-3 py-1 rounded bg-[#7d9b5e] hover:bg-[#6a8550] text-white font-semibold transition-colors"
+            title="Thu thuế, sản xuất lương thực, trả quân phí và xử lý lượt các nước"
+          >
+            Kết thúc tháng <ArrowRight size={15} />
+          </button>
           {showSaveInput ? (
             <div className="flex items-center gap-2">
               <input
