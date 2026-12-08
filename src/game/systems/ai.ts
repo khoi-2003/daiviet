@@ -1,101 +1,285 @@
 import { PROVINCE_BY_ID } from '../data/nations';
 import { areAtWar, provincesOf } from './state';
-import { computeStrength } from './military';
-import { declareWar, makePeace } from './military';
-import { resolveBattle } from './military';
-import type { GameState, NationId } from '../types';
+import { computeStrength, declareWar, makePeace, resolveBattle } from './military';
+import { improveRelations, listRelations } from './diplomacy';
+import { recruitArmy } from './recruitment';
+import { computeEconomy } from './economy';
+import type { BuildingType, CourtMinister, CourtProfile, GameState, NationId, MinisterRole } from '../types';
 
-interface Decision {
+export type PolicyId = 'farm' | 'market' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
+
+interface PolicyOption {
+  id: PolicyId;
+  title: string;
+  reason: string;
+  score: number;
+  cost?: number;
+}
+
+export interface CouncilAdvice {
+  id: PolicyId;
+  title: string;
+  reason: string;
+  minister: string;
+  score: number;
+}
+
+function profileFor(state: GameState, nation: NationId): CourtProfile {
+  const saved = state.nations[nation].court;
+  if (saved) return saved;
+  const traits = { military: 50, politics: 50, economy: 50, wisdom: 50, ambition: 50, benevolence: 50, suspicion: 50, decisiveness: 50 };
+  return {
+    rulerName: state.nations[nation].name,
+    rulerTitle: 'Quốc chủ',
+    traits,
+    ministers: [
+      { id: 'general', name: 'Đại tướng quân', role: 'military', skill: 55, loyalty: 70, ambition: 45, integrity: 65 },
+      { id: 'finance', name: 'Quan coi quốc khố', role: 'finance', skill: 55, loyalty: 70, ambition: 40, integrity: 70 },
+      { id: 'interior', name: 'Quan nội chính', role: 'interior', skill: 55, loyalty: 70, ambition: 45, integrity: 65 },
+      { id: 'envoy', name: 'Sứ thần trưởng', role: 'diplomacy', skill: 55, loyalty: 70, ambition: 40, integrity: 70 },
+    ],
+    longTermGoal: 'stability',
+  };
+}
+
+function ministerFor(profile: CourtProfile, role: MinisterRole): CourtMinister {
+  return profile.ministers.find((minister) => minister.role === role) ?? profile.ministers[0];
+}
+
+function scorePolicy(
+  rulerTrait: number,
+  minister: CourtMinister,
+  urgency: number,
+  goalBonus: number,
+  randomize = true,
+): number {
+  const courtAgreement = minister.loyalty * 0.08 + minister.integrity * 0.04 - minister.ambition * 0.035;
+  return rulerTrait * 0.55 + minister.skill * 0.45 + urgency + goalBonus + courtAgreement + (randomize ? Math.random() * 16 - 8 : 0);
+}
+
+function getPolicyOptions(state: GameState, nation: NationId, randomize = true): PolicyOption[] {
+  const ns = state.nations[nation];
+  const profile = profileFor(state, nation);
+  const traits = profile.traits;
+  const economy = computeEconomy(state, nation);
+  const owned = provincesOf(state, nation);
+  const borderThreat = owned.some((id) => {
+    const province = PROVINCE_BY_ID[id];
+    return province?.neighbors.some((neighborId) => {
+      const owner = state.provinceOwners[neighborId];
+      return owner && owner !== nation && areAtWar(state, nation, owner);
+    });
+  });
+  const goal = profile.longTermGoal;
+  const finance = ministerFor(profile, 'finance');
+  const general = ministerFor(profile, 'military');
+  const interior = ministerFor(profile, 'interior');
+  const envoy = ministerFor(profile, 'diplomacy');
+  const options: PolicyOption[] = [];
+
+  if (ns.resources.copperCash >= 180) {
+    options.push({
+      id: 'farm', title: 'Mở rộng ruộng đất và thủy lợi',
+      reason: ns.resources.rice < 180 || economy.netRice < 0 ? 'Kho lương thiếu hụt, cần bảo đảm nguồn lương thực.' : 'Tăng sản lượng để củng cố nền tảng quốc gia.',
+      cost: 180, score: scorePolicy(traits.economy, finance, ns.resources.rice < 180 ? 24 : 4, goal === 'prosperity' ? 15 : 0, randomize),
+    });
+  }
+  if (ns.resources.copperCash >= 250) {
+    options.push({
+      id: 'market', title: 'Khuyến khích thương nghiệp và chợ phiên',
+      reason: ns.resources.copperCash < 500 || economy.netCopper < 0 ? 'Quốc khố cần thêm nguồn thu ổn định.' : 'Mở rộng trao đổi hàng hóa và tăng nguồn thu lâu dài.',
+      cost: 250, score: scorePolicy(traits.economy, finance, ns.resources.copperCash < 500 || economy.netCopper < 0 ? 22 : 6, goal === 'prosperity' ? 18 : 0, randomize),
+    });
+  }
+  if (ns.resources.copperCash >= 400 && borderThreat) {
+    options.push({
+      id: 'fortress', title: 'Củng cố thành lũy biên giới',
+      reason: 'Biên giới đang có chiến sự, cần tăng khả năng phòng thủ.',
+      cost: 400, score: scorePolicy(traits.military, general, 24, goal === 'security' ? 20 : 0, randomize),
+    });
+  }
+  if (ns.resources.copperCash >= 100 && ns.stability < 72) {
+    options.push({
+      id: 'relief', title: 'Giảm sưu thuế và cứu tế dân chúng',
+      reason: 'Lòng dân và sự ổn định đang suy giảm.',
+      cost: 100, score: scorePolicy(traits.benevolence, interior, (72 - ns.stability) * 0.8, goal === 'stability' ? 18 : 0, randomize),
+    });
+  }
+  if (ns.resources.copperCash >= 150 && ns.resources.rice >= 30 && ns.resources.manpower >= 10) {
+    const relativeArmy = ns.army / Math.max(1, owned.length);
+    options.push({
+      id: 'recruit', title: 'Tuyển thêm quân và bổ sung quân ngũ',
+      reason: borderThreat ? 'Cần tăng quân để giữ vững biên cương.' : 'Bổ sung lực lượng dự bị để phòng tình huống bất ngờ.',
+      cost: 150, score: scorePolicy(traits.military, general, borderThreat ? 18 : Math.max(0, 18 - relativeArmy), goal === 'security' || goal === 'expansion' ? 12 : 0, randomize),
+    });
+  }
+  const diplomaticTarget = listRelations(state, nation).find((entry) => entry.relation === 'peace');
+  if (ns.resources.silver >= 5 && diplomaticTarget) {
+    options.push({
+      id: 'diplomacy', title: 'Cử sứ thần thăm dò và củng cố bang giao',
+      reason: 'Duy trì đối thoại để giảm nguy cơ xung đột và mở rộng ảnh hưởng.',
+      cost: 5, score: scorePolicy(traits.politics, envoy, 8, goal === 'influence' ? 20 : 0, randomize),
+    });
+  }
+  return options.sort((a, b) => b.score - a.score);
+}
+
+export function getCouncilAdvice(state: GameState, nation: NationId): CouncilAdvice[] {
+  const profile = profileFor(state, nation);
+  return getPolicyOptions(state, nation, false).slice(0, 3).map((option) => {
+    const role: MinisterRole = option.id === 'farm' || option.id === 'market' ? 'finance'
+      : option.id === 'fortress' || option.id === 'recruit' ? 'military'
+        : option.id === 'relief' ? 'interior' : 'diplomacy';
+    return { id: option.id, title: option.title, reason: option.reason, minister: ministerFor(profile, role).name, score: Math.round(option.score) };
+  });
+}
+
+function buildForNation(state: GameState, nation: NationId, provinceId: string, type: BuildingType, cost: number): boolean {
+  const ns = state.nations[nation];
+  if (ns.resources.copperCash < cost) return false;
+  const buildings = state.provinceBuildings[provinceId] ?? [];
+  const existing = buildings.find((building) => building.type === type);
+  if ((existing?.level ?? 0) >= 3) return false;
+  ns.resources.copperCash -= cost;
+  if (existing) existing.level += 1;
+  else buildings.push({ type, level: 1 });
+  state.provinceBuildings[provinceId] = buildings;
+  return true;
+}
+
+export function enactCouncilPolicy(state: GameState, nation: NationId, policyId: PolicyId): boolean {
+  const selected = getPolicyOptions(state, nation).find((option) => option.id === policyId);
+  if (!selected) return false;
+  const profile = profileFor(state, nation);
+  const ns = state.nations[nation];
+  const owned = provincesOf(state, nation);
+  const capital = owned.find((id) => PROVINCE_BY_ID[id]?.isCapital) ?? owned[0];
+  let enacted = false;
+
+  if ((selected.id === 'farm' || selected.id === 'market' || selected.id === 'fortress') && capital) {
+    const type: BuildingType = selected.id;
+    const level = (state.provinceBuildings[capital] ?? []).find((building) => building.type === type)?.level ?? 0;
+    const baseCost = selected.id === 'farm' ? 180 : selected.id === 'market' ? 250 : 400;
+    enacted = buildForNation(state, nation, capital, type, baseCost * (level + 1));
+  } else if (selected.id === 'relief' && ns.resources.copperCash >= 100) {
+    ns.resources.copperCash -= 100;
+    ns.stability = Math.min(100, ns.stability + 6 + profile.traits.benevolence * 0.025);
+    enacted = true;
+  } else if (selected.id === 'recruit') {
+    enacted = recruitArmy(state, nation).success;
+  } else if (selected.id === 'diplomacy') {
+    const target = listRelations(state, nation).find((entry) => entry.relation === 'peace');
+    if (target) enacted = improveRelations(state, nation, target.other);
+  }
+
+  if (enacted) {
+    profile.lastDecision = selected.title;
+    state.history.push({
+      year: state.currentYear,
+      text: `${profile.rulerTitle} ${profile.rulerName} cùng triều thần ${ns.name} quyết định: ${selected.title}. Lý do: ${selected.reason}`,
+    });
+  }
+  return enacted;
+}
+
+function enactBestPolicy(state: GameState, nation: NationId): void {
+  const best = getPolicyOptions(state, nation)[0];
+  if (best) enactCouncilPolicy(state, nation, best.id);
+}
+
+interface WarDecision {
   targetProvince?: string;
   fromProvince?: string;
   targetNation?: NationId;
-  reason: string;
 }
 
-/**
- * A simple rule-based AI: each AI nation evaluates the player and its
- * neighbours once a year. Peaceful nations consolidate; aggressive ones
- * may declare war on a weaker neighbour and attack border provinces.
- */
+/** Each independent court weighs domestic needs, ministerial advice and strategic risk once per year. */
 export function runAiTurn(state: GameState, nation: NationId): void {
-  const ns = state.nations[nation];
   if (nation === state.playerNation) return;
+  const ns = state.nations[nation];
+  const profile = profileFor(state, nation);
+  const owned = provincesOf(state, nation);
+  if (owned.length === 0) return;
 
-  const myProvinces = provincesOf(state, nation);
-  if (myProvinces.length === 0) return;
+  // The court makes one domestic decision before considering external threats.
+  enactBestPolicy(state, nation);
 
   const strength = computeStrength(state, nation);
-  const decisions: Decision[] = [];
-
-  // Look for enemy provinces we border and can beat.
-  for (const pid of myProvinces) {
-    const province = PROVINCE_BY_ID[pid];
+  const warTargets: WarDecision[] = [];
+  const borderingNations = new Set<NationId>();
+  for (const provinceId of owned) {
+    const province = PROVINCE_BY_ID[provinceId];
     if (!province) continue;
-    for (const nid of province.neighbors) {
-      const target = PROVINCE_BY_ID[nid];
-      if (!target) continue;
-      const owner = state.provinceOwners[target.id];
-      if (!owner || owner === nation) continue;
+    for (const neighborId of province.neighbors) {
+      const target = PROVINCE_BY_ID[neighborId];
+      const owner = state.provinceOwners[neighborId];
+      if (!target || !owner || owner === nation) continue;
+      borderingNations.add(owner);
       if (!areAtWar(state, nation, owner)) continue;
-
-      const theirStrength = computeStrength(state, owner);
-      if (strength.power > theirStrength.power * 1.3) {
-        decisions.push({
-          targetProvince: target.id,
-          fromProvince: pid,
-          targetNation: owner,
-          reason: `thừa thế đánh ${target.name}`,
-        });
+      const localGarrison = state.provinceArmies[provinceId] ?? 0;
+      const enemyGarrison = state.provinceArmies[neighborId] ?? 0;
+      const militaryConfidence = profile.traits.military * 0.006 + profile.traits.decisiveness * 0.003;
+      if (localGarrison > enemyGarrison * (1.05 + (1 - militaryConfidence) * 0.25)) {
+        warTargets.push({ targetProvince: neighborId, fromProvince: provinceId, targetNation: owner });
       }
     }
   }
 
-  // Consider declaring war on a much weaker bordering nation.
-  if (decisions.length === 0 && Math.random() < ns.aiAggression * 0.3) {
-    const candidates = new Set<NationId>();
-    for (const pid of myProvinces) {
-      const province = PROVINCE_BY_ID[pid];
-      if (!province) continue;
-      for (const nid of province.neighbors) {
-        const t = PROVINCE_BY_ID[nid];
-        if (!t) continue;
-        const owner = state.provinceOwners[t.id];
-        if (owner && owner !== nation) candidates.add(owner);
-      }
-    }
-    for (const cand of candidates) {
-      const their = computeStrength(state, cand);
-      if (strength.power > their.power * 1.8 && !areAtWar(state, nation, cand)) {
-        decisions.push({ targetNation: cand, reason: 'dò thấy láng giềng suy yếu' });
-      }
+  // A court may exploit an enemy already fighting another neighbor, creating an opportunistic second front.
+  const coalitionTarget = [...borderingNations]
+    .filter((other) => !areAtWar(state, nation, other))
+    .filter((other) => listRelations(state, other).some((entry) => entry.relation === 'war' && entry.other !== nation))
+    .map((other) => ({ other, power: computeStrength(state, other).power }))
+    .filter((entry) => strength.power > entry.power * 0.92)
+    .sort((a, b) => a.power - b.power)[0];
+  const coordinationChance = Math.max(0.02, Math.min(0.42,
+    0.08 + profile.traits.politics * 0.002 + profile.traits.ambition * 0.0015
+    - profile.traits.suspicion * 0.001));
+  if (coalitionTarget && Math.random() < coordinationChance) {
+    const existingEnemy = listRelations(state, coalitionTarget.other).find((entry) => entry.relation === 'war');
+    if (existingEnemy && borderingNations.has(existingEnemy.other)) {
+      declareWar(state, nation, existingEnemy.other);
+      state.history.push({
+        year: state.currentYear,
+        text: 'Hội đồng cơ mật ' + ns.name + ' nhận thấy đối phương đang sa lầy ở mặt trận khác và quyết định phối hợp gây sức ép từ hướng mới.',
+      });
+      return;
     }
   }
 
-  // Peace out if exhausted.
-  if (ns.warExhaustion > 40 && Math.random() < 0.5) {
-    const enemies = new Set<NationId>();
-    for (const pid of myProvinces) {
-      const province = PROVINCE_BY_ID[pid];
-      if (!province) continue;
-      for (const nid of province.neighbors) {
-        const t = PROVINCE_BY_ID[nid];
-        if (!t) continue;
-        const owner = state.provinceOwners[t.id];
-        if (owner && owner !== nation && areAtWar(state, nation, owner)) enemies.add(owner);
+  // Exhausted or cautious rulers seek peace; ambitious rulers may prolong a costly war.
+  if (ns.warExhaustion > 35) {
+    const peaceChance = Math.min(0.92, 0.25 + profile.traits.wisdom * 0.004 + profile.traits.politics * 0.002 - profile.traits.ambition * 0.002);
+    if (Math.random() < peaceChance) {
+      for (const enemy of borderingNations) {
+        if (areAtWar(state, nation, enemy)) makePeace(state, nation, enemy);
       }
+      ns.warExhaustion = Math.max(0, ns.warExhaustion * 0.55);
+      state.history.push({ year: state.currentYear, text: `Triều đình ${ns.name} chủ trương đình chiến vì chiến phí và tổn thất đã quá lớn.` });
+      return;
     }
-    for (const enemy of enemies) makePeace(state, nation, enemy);
-    ns.warExhaustion *= 0.6;
+  }
+
+  if (warTargets.length > 0) {
+    warTargets.sort((a, b) => (state.provinceArmies[b.fromProvince ?? ''] ?? 0) - (state.provinceArmies[a.fromProvince ?? ''] ?? 0));
+    const chosen = warTargets[0];
+    if (chosen.targetNation && chosen.targetProvince && chosen.fromProvince) {
+      resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+    }
     return;
   }
 
-  for (const d of decisions) {
-    if (d.targetNation && !areAtWar(state, nation, d.targetNation)) {
-      declareWar(state, nation, d.targetNation);
-      continue;
-    }
-    if (d.targetProvince && d.targetNation) {
-      resolveBattle(state, nation, d.targetNation, d.targetProvince, d.fromProvince);
+  // A declaration requires military confidence, ambition and a clear advantage.
+  const canConsiderWar = profile.traits.ambition > 58 && profile.traits.military > 55 && profile.traits.suspicion < 88 && ns.stability > 48 && ns.warExhaustion < 25;
+  if (canConsiderWar && Math.random() < (profile.traits.ambition / 100) * (profile.traits.decisiveness / 100) * (1 - profile.traits.suspicion / 160) * 0.55) {
+    const target = [...borderingNations]
+      .filter((other) => !areAtWar(state, nation, other))
+      .map((other) => ({ other, power: computeStrength(state, other).power }))
+      .filter((entry) => strength.power > entry.power * (1.45 + profile.traits.wisdom / 200))
+      .sort((a, b) => a.power - b.power)[0];
+    if (target) {
+      declareWar(state, nation, target.other);
+      state.history.push({ year: state.currentYear, text: `Hội đồng quân cơ ${ns.name} nhận định thời cơ thuận lợi và đề nghị phát binh.` });
     }
   }
 }

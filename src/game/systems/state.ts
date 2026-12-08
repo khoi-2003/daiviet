@@ -1,10 +1,66 @@
 import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nations';
-import type { DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
+import type { CourtProfile, DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 4;
+export const GAME_STATE_VERSION = 5;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
+
+export function createCourtProfile(id: NationId): CourtProfile {
+  const profiles: Record<NationId, CourtProfile> = {
+    daiviet: {
+      rulerName: 'Lê Lợi', rulerTitle: 'Hoàng đế',
+      traits: { military: 88, politics: 82, economy: 66, wisdom: 86, ambition: 76, benevolence: 72, suspicion: 48, decisiveness: 84 },
+      ministers: [
+        { id: 'dv-marshal', name: 'Đại tướng quân', role: 'military', skill: 88, loyalty: 82, ambition: 58, integrity: 78 },
+        { id: 'dv-finance', name: 'Thượng thư Hộ bộ', role: 'finance', skill: 76, loyalty: 86, ambition: 42, integrity: 84 },
+        { id: 'dv-interior', name: 'Thượng thư Lại bộ', role: 'interior', skill: 80, loyalty: 78, ambition: 52, integrity: 72 },
+        { id: 'dv-envoy', name: 'Quan Đại hành nhân', role: 'diplomacy', skill: 74, loyalty: 88, ambition: 46, integrity: 82 },
+      ], longTermGoal: 'stability',
+    },
+    minh: {
+      rulerName: 'Minh Tuyên Tông', rulerTitle: 'Hoàng đế',
+      traits: { military: 78, politics: 91, economy: 88, wisdom: 90, ambition: 72, benevolence: 55, suspicion: 70, decisiveness: 74 },
+      ministers: [
+        { id: 'minh-marshal', name: 'Binh bộ Thượng thư', role: 'military', skill: 84, loyalty: 76, ambition: 66, integrity: 68 },
+        { id: 'minh-finance', name: 'Hộ bộ Thượng thư', role: 'finance', skill: 91, loyalty: 84, ambition: 48, integrity: 86 },
+        { id: 'minh-interior', name: 'Lại bộ Thượng thư', role: 'interior', skill: 86, loyalty: 78, ambition: 62, integrity: 74 },
+        { id: 'minh-envoy', name: 'Lễ bộ Thượng thư', role: 'diplomacy', skill: 88, loyalty: 82, ambition: 52, integrity: 88 },
+      ], longTermGoal: 'influence',
+    },
+    lanxang: {
+      rulerName: 'Vua Lan Xang', rulerTitle: 'Quốc vương',
+      traits: { military: 68, politics: 72, economy: 64, wisdom: 70, ambition: 58, benevolence: 76, suspicion: 42, decisiveness: 62 },
+      ministers: [
+        { id: 'lx-marshal', name: 'Tổng chỉ huy voi chiến', role: 'military', skill: 76, loyalty: 80, ambition: 44, integrity: 76 },
+        { id: 'lx-finance', name: 'Quan coi quốc khố', role: 'finance', skill: 68, loyalty: 86, ambition: 38, integrity: 82 },
+        { id: 'lx-interior', name: 'Quan coi dân chính', role: 'interior', skill: 72, loyalty: 82, ambition: 40, integrity: 80 },
+        { id: 'lx-envoy', name: 'Sứ thần trưởng', role: 'diplomacy', skill: 70, loyalty: 88, ambition: 42, integrity: 84 },
+      ], longTermGoal: 'stability',
+    },
+    khmer: {
+      rulerName: 'Quốc vương Khmer', rulerTitle: 'Quốc vương',
+      traits: { military: 72, politics: 70, economy: 82, wisdom: 74, ambition: 68, benevolence: 52, suspicion: 62, decisiveness: 70 },
+      ministers: [
+        { id: 'kh-marshal', name: 'Tổng quản quân vụ', role: 'military', skill: 78, loyalty: 72, ambition: 62, integrity: 66 },
+        { id: 'kh-finance', name: 'Quan coi thủy lợi', role: 'finance', skill: 88, loyalty: 82, ambition: 44, integrity: 84 },
+        { id: 'kh-interior', name: 'Quan coi hoàng thành', role: 'interior', skill: 74, loyalty: 76, ambition: 58, integrity: 72 },
+        { id: 'kh-envoy', name: 'Sứ thần hoàng gia', role: 'diplomacy', skill: 72, loyalty: 80, ambition: 46, integrity: 78 },
+      ], longTermGoal: 'prosperity',
+    },
+    champa: {
+      rulerName: 'Vua Champa', rulerTitle: 'Quốc vương',
+      traits: { military: 82, politics: 68, economy: 72, wisdom: 74, ambition: 78, benevolence: 48, suspicion: 66, decisiveness: 82 },
+      ministers: [
+        { id: 'cp-marshal', name: 'Đại tướng thủy bộ', role: 'military', skill: 86, loyalty: 78, ambition: 70, integrity: 64 },
+        { id: 'cp-finance', name: 'Quan coi thương cảng', role: 'finance', skill: 82, loyalty: 82, ambition: 54, integrity: 76 },
+        { id: 'cp-interior', name: 'Quan coi nội chính', role: 'interior', skill: 70, loyalty: 74, ambition: 62, integrity: 68 },
+        { id: 'cp-envoy', name: 'Sứ thần vương quốc', role: 'diplomacy', skill: 78, loyalty: 84, ambition: 48, integrity: 82 },
+      ], longTermGoal: 'expansion',
+    },
+  };
+  return JSON.parse(JSON.stringify(profiles[id]));
+}
 
 function buildNationState(id: NationId): NationState {
   const def = NATIONS.find((n) => n.id === id)!;
@@ -24,6 +80,7 @@ function buildNationState(id: NationId): NationState {
     stability: def.base.stability,
     warExhaustion: 0,
     aiAggression: def.aiAggression,
+    court: createCourtProfile(id),
   };
 }
 

@@ -12,6 +12,37 @@ export interface ResourceState {
   prestige: number;
 }
 
+export interface RulerTraits {
+  military: number;
+  politics: number;
+  economy: number;
+  wisdom: number;
+  ambition: number;
+  benevolence: number;
+  suspicion: number;
+  decisiveness: number;
+}
+
+export type MinisterRole = 'military' | 'finance' | 'interior' | 'diplomacy';
+export interface CourtMinister {
+  id: string;
+  name: string;
+  role: MinisterRole;
+  skill: number;
+  loyalty: number;
+  ambition: number;
+  integrity: number;
+}
+
+export interface CourtProfile {
+  rulerName: string;
+  rulerTitle: string;
+  traits: RulerTraits;
+  ministers: CourtMinister[];
+  longTermGoal: 'prosperity' | 'expansion' | 'security' | 'influence' | 'stability';
+  lastDecision?: string;
+}
+
 export interface NationState {
   id: NationId;
   name: string;
@@ -22,6 +53,7 @@ export interface NationState {
   stability: number;
   warExhaustion: number;
   aiAggression: number;
+  court?: CourtProfile;
 }
 
 export interface Province {
