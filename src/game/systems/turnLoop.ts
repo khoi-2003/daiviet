@@ -1,0 +1,37 @@
+import { applyMonthlyEconomy } from './economy';
+import { tickDiplomacy } from './diplomacy';
+import { runAiTurn } from './ai';
+import { NATIONS } from '../data/nations';
+import type { GameState, NationId } from '../types';
+
+export interface TickResult {
+  monthsAdvanced: number;
+}
+
+/**
+ * Advance the simulation by one month. AI decisions run once per year
+ * (in month 1) to keep the pace readable for the player.
+ */
+export function advanceMonth(state: GameState): TickResult {
+  state.currentMonth += 1;
+
+  for (const nation of NATIONS) {
+    applyMonthlyEconomy(state, nation.id);
+  }
+
+  if (state.currentMonth > 12) {
+    state.currentMonth = 1;
+    state.currentYear += 1;
+    tickDiplomacy(state);
+    for (const nation of NATIONS) {
+      runAiTurn(state, nation.id as NationId);
+    }
+  }
+
+  return { monthsAdvanced: 1 };
+}
+
+export function advanceYear(state: GameState): TickResult {
+  for (let i = 0; i < 12; i++) advanceMonth(state);
+  return { monthsAdvanced: 12 };
+}

@@ -1,0 +1,93 @@
+export type NationId = 'daiviet' | 'minh' | 'lanxang' | 'khmer' | 'champa';
+
+export type TerrainType = 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta';
+
+export type NationRelation = 'peace' | 'war' | 'truce' | 'vassal';
+
+export interface ResourceState {
+  gold: number;
+  rice: number;
+  manpower: number;
+  prestige: number;
+}
+
+export interface NationState {
+  id: NationId;
+  name: string;
+  colorKey: string;
+  resources: ResourceState;
+  army: number;
+  navy: number;
+  stability: number;
+  warExhaustion: number;
+  aiAggression: number;
+}
+
+export interface Province {
+  id: string;
+  name: string;
+  owner: NationId;
+  terrain: TerrainType;
+  /** center point on the strategic map, in world coordinates */
+  center: { x: number; y: number };
+  /** polygon outline of the province in world coordinates */
+  polygon: { x: number; y: number }[];
+  baseTax: number;
+  baseManpower: number;
+  fortLevel: number;
+  isCapital: boolean;
+  neighbors: string[];
+}
+
+export interface River {
+  id: string;
+  name: string;
+  /** polyline in world coordinates */
+  path: { x: number; y: number }[];
+  width: number;
+}
+
+export interface MountainRange {
+  id: string;
+  name: string;
+  path: { x: number; y: number }[];
+  peaks: { x: number; y: number; height: number }[];
+}
+
+export interface DiplomaticState {
+  relation: NationRelation;
+  truceUntilYear?: number;
+}
+
+export interface GameEventChoice {
+  id: string;
+  label: string;
+  effects: Partial<ResourceState> & { stability?: number; army?: number; navy?: number };
+}
+
+export interface GameEvent {
+  id: string;
+  yearStart: number;
+  yearEnd: number;
+  title: string;
+  description: string;
+  targetNations?: NationId[];
+  choices: GameEventChoice[];
+}
+
+export interface LogEntry {
+  year: number;
+  text: string;
+}
+
+export interface GameState {
+  version: number;
+  savedAt: number;
+  currentYear: number;
+  currentMonth: number;
+  playerNation: NationId;
+  nations: Record<NationId, NationState>;
+  provinceOwners: Record<string, NationId>;
+  diplomacy: Record<string, DiplomaticState>;
+  history: LogEntry[];
+}

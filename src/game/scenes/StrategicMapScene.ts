@@ -1,0 +1,379 @@
+import Phaser from 'phaser';
+import { MAP_HEIGHT, MAP_WIDTH, MOUNTAINS, PROVINCES, RIVERS, SEA_AREA } from '../data/nations';
+import { NATION_LABEL, PALETTE } from '../theme';
+import type { GameState, NationId } from '../types';
+
+export interface MapSceneCallbacks {
+  onProvinceClick: (provinceId: string) => void;
+  onProvinceHover: (provinceId: string | null) => void;
+}
+
+export interface MapSceneConfig {
+  getState: () => GameState;
+  callbacks: MapSceneCallbacks;
+}
+
+interface ProvinceRender {
+  id: string;
+  graphics: Phaser.GameObjects.Graphics;
+  fill: number;
+}
+
+const WORLD_BOUNDS = { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT };
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3.0;
+
+export class StrategicMapScene extends Phaser.Scene {
+  private cfg!: MapSceneConfig;
+  private worldContainer!: Phaser.GameObjects.Container;
+  private provinceRenders: ProvinceRender[] = [];
+  private provinceShapes: Record<string, Phaser.GameObjects.Polygon> = {};
+  private selectedId: string | null = null;
+  private hoveredId: string | null = null;
+  private labelPool: Phaser.GameObjects.Text[] = [];
+  private paperTextureKey = 'parchment';
+  private borderGraphics: Phaser.GameObjects.Graphics | null = null;
+  private terrainGraphics: Phaser.GameObjects.Graphics | null = null;
+  private layers = { labels: true, borders: true, terrain: true };
+
+  constructor(cfg: MapSceneConfig) {
+    super('StrategicMap');
+    this.cfg = cfg;
+  }
+
+  init(cfg?: MapSceneConfig): void {
+    if (cfg) this.cfg = cfg;
+    this.provinceRenders = [];
+    this.provinceShapes = {};
+    this.selectedId = null;
+    this.hoveredId = null;
+    this.labelPool = [];
+  }
+
+  preload(): void {
+    this.makeParchmentTexture();
+  }
+
+  private makeParchmentTexture(): void {
+    if (this.textures.exists(this.paperTextureKey)) return;
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+
+    ctx.fillStyle = '#e6d8b5';
+    ctx.fillRect(0, 0, size, size);
+
+    // Fibre speckles for a hand-made paper feel.
+    for (let i = 0; i < 1400; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const a = Math.random() * 0.06;
+      ctx.fillStyle = Math.random() > 0.5 ? `rgba(120,90,50,${a})` : `rgba(255,255,255,${a})`;
+      ctx.fillRect(x, y, Math.random() * 2 + 1, Math.random() * 2 + 1);
+    }
+    // A few darker blotches.
+    for (let i = 0; i < 30; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const r = Math.random() * 18 + 4;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(140,110,70,0.05)');
+      g.addColorStop(1, 'rgba(140,110,70,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    this.textures.addCanvas(this.paperTextureKey, canvas);
+  }
+
+  create(): void {
+    const world = this.add.container(0, 0);
+    this.worldContainer = world;
+
+    // Parchment background
+    const paper = this.add.image(0, 0, this.paperTextureKey).setOrigin(0);
+    paper.setDisplaySize(MAP_WIDTH, MAP_HEIGHT);
+    world.add(paper);
+
+    // Sea drawn beneath everything
+    const seaG = this.add.graphics();
+    seaG.fillStyle(PALETTE.sea, 1);
+    seaG.beginPath();
+    SEA_AREA.polygon.forEach((p, i) => (i === 0 ? seaG.moveTo(p.x, p.y) : seaG.lineTo(p.x, p.y)));
+    seaG.closePath();
+    seaG.fillPath();
+    // coastline
+    seaG.lineStyle(2, PALETTE.inkFaded, 0.8);
+    seaG.strokePath();
+    world.add(seaG);
+
+    this.drawCompassRose(world);
+    this.drawTerrainDecorations(world);
+
+    // Province polygons
+    for (const province of PROVINCES) {
+      const g = this.add.graphics();
+      world.add(g);
+      this.provinceRenders.push({ id: province.id, graphics: g, fill: 0xffffff });
+
+      const points = province.polygon.map((p: { x: number; y: number }) => new Phaser.Geom.Point(p.x, p.y));
+      const shape = this.add.polygon(province.center.x, province.center.y, points, 0xffffff, 0.001);
+      shape.setInteractive({ useHandCursor: true });
+      shape.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        if (!pointer.rightButtonDown()) {
+          this.cfg.callbacks.onProvinceClick(province.id);
+        }
+      });
+      shape.on('pointerover', () => {
+        this.hoveredId = province.id;
+        this.cfg.callbacks.onProvinceHover(province.id);
+        this.redrawProvinces();
+      });
+      shape.on('pointerout', () => {
+        if (this.hoveredId === province.id) this.hoveredId = null;
+        this.cfg.callbacks.onProvinceHover(null);
+        this.redrawProvinces();
+      });
+      this.provinceShapes[province.id] = shape;
+    }
+
+    // Rivers on top of provinces
+    const riverG = this.add.graphics();
+    for (const river of RIVERS) {
+      riverG.lineStyle(river.width, PALETTE.river, 0.85);
+      riverG.beginPath();
+      river.path.forEach((p, i) => (i === 0 ? riverG.moveTo(p.x, p.y) : riverG.lineTo(p.x, p.y)));
+      riverG.strokePath();
+    }
+    world.add(riverG);
+
+    // Mountain ranges
+    for (const range of MOUNTAINS) {
+      const g = this.add.graphics();
+      for (let i = 0; i < range.path.length - 1; i++) {
+        const a = range.path[i];
+        const b = range.path[i + 1];
+        this.drawMountain(g, (a.x + b.x) / 2, (a.y + b.y) / 2, 14 + (i % 3) * 4);
+      }
+      for (const peak of range.peaks) this.drawMountain(g, peak.x, peak.y, 10 + peak.height * 1.5);
+      world.add(g);
+    }
+
+    // Labels + borders drawn last so they sit on top
+    this.addProvinceLabels(world);
+    this.drawBorders(world);
+
+    this.setupCamera();
+    this.redrawProvinces();
+
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.rightButtonDown()) this.cfg.callbacks.onProvinceHover(null);
+    });
+  }
+
+  private drawTerrainDecorations(world: Phaser.GameObjects.Container): void {
+    const g = this.add.graphics();
+    // Forest / plains texture hints, scattered inside land area
+    for (let i = 0; i < 220; i++) {
+      const x = 100 + Math.random() * 1000;
+      const y = 60 + Math.random() * 880;
+      if (x > 1010 && y > 160) continue; // skip sea area
+      if (Math.random() < 0.55) {
+        g.fillStyle(0x5f7a4a, 0.35);
+        g.fillCircle(x, y, 3 + Math.random() * 4);
+      } else {
+        g.lineStyle(1, 0x8a7355, 0.4);
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + 2, y - 5);
+        g.moveTo(x + 3, y);
+        g.lineTo(x + 4, y - 4);
+        g.strokePath();
+      }
+    }
+    g.setVisible(this.layers.terrain);
+    this.terrainGraphics = g;
+    world.add(g);
+  }
+
+  private drawMountain(g: Phaser.GameObjects.Graphics, cx: number, cy: number, size: number): void {
+    g.fillStyle(PALETTE.mountainShadow, 0.55);
+    g.beginPath();
+    g.moveTo(cx - size, cy + size * 0.6);
+    g.lineTo(cx, cy - size * 0.8);
+    g.lineTo(cx + size, cy + size * 0.6);
+    g.closePath();
+    g.fillPath();
+
+    g.fillStyle(PALETTE.mountain, 0.9);
+    g.beginPath();
+    g.moveTo(cx - size * 0.7, cy + size * 0.5);
+    g.lineTo(cx - size * 0.1, cy - size * 0.6);
+    g.lineTo(cx + size * 0.25, cy + size * 0.5);
+    g.closePath();
+    g.fillPath();
+  }
+
+  private drawCompassRose(world: Phaser.GameObjects.Container): void {
+    const cx = MAP_WIDTH - 130;
+    const cy = 130;
+    const g = this.add.graphics();
+    g.lineStyle(2, PALETTE.ink, 0.7);
+    g.beginPath();
+    g.moveTo(cx, cy - 40);
+    g.lineTo(cx, cy + 40);
+    g.moveTo(cx - 40, cy);
+    g.lineTo(cx + 40, cy);
+    g.strokePath();
+
+    g.fillStyle(PALETTE.ink, 0.75);
+    g.beginPath();
+    g.moveTo(cx, cy - 48);
+    g.lineTo(cx - 10, cy);
+    g.lineTo(cx + 10, cy);
+    g.closePath();
+    g.fillPath();
+
+    const label = this.add
+      .text(cx, cy - 62, 'B', {
+        fontFamily: 'Georgia, serif',
+        fontSize: '20px',
+        color: '#4a3826',
+      })
+      .setOrigin(0.5);
+    world.add([g, label]);
+  }
+
+  private addProvinceLabels(world: Phaser.GameObjects.Container): void {
+    for (const province of PROVINCES) {
+      const label = this.add
+        .text(province.center.x, province.center.y, province.name, {
+          fontFamily: 'Georgia, serif',
+          fontSize: '13px',
+          color: '#3b2d1c',
+          align: 'center',
+          wordWrap: { width: 110 },
+        })
+        .setOrigin(0.5)
+        .setResolution(2);
+      world.add(label);
+      this.labelPool.push(label);
+    }
+  }
+
+  private drawBorders(world: Phaser.GameObjects.Container): void {
+    const g = this.add.graphics();
+    g.lineStyle(3, PALETTE.ink, 0.55);
+    for (const province of PROVINCES) {
+      g.beginPath();
+      province.polygon.forEach((p: { x: number; y: number }, i: number) =>
+        i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
+      );
+      g.closePath();
+      g.strokePath();
+    }
+    g.setVisible(this.layers.borders);
+    this.borderGraphics = g;
+    world.add(g);
+  }
+
+  setLayers(next: Partial<{ labels: boolean; borders: boolean; terrain: boolean }>): void {
+    this.layers = { ...this.layers, ...next };
+    this.labelPool.forEach((l) => l.setVisible(this.layers.labels));
+    this.borderGraphics?.setVisible(this.layers.borders);
+    this.terrainGraphics?.setVisible(this.layers.terrain);
+  }
+
+  private setupCamera(): void {
+    const cam = this.cameras.main;
+    cam.setBackgroundColor('#cdbf9a');
+    cam.setBounds(WORLD_BOUNDS.x, WORLD_BOUNDS.y, WORLD_BOUNDS.width, WORLD_BOUNDS.height);
+    cam.setZoom(1);
+
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      const next = Phaser.Math.Clamp(cam.zoom - dy * 0.0015, MIN_ZOOM, MAX_ZOOM);
+      const pointer = this.input.activePointer;
+      if (dy !== 0) {
+        const worldPointBefore = cam.getWorldPoint(pointer.x, pointer.y);
+        cam.setZoom(next);
+        const worldPointAfter = cam.getWorldPoint(pointer.x, pointer.y);
+        cam.scrollX += worldPointBefore.x - worldPointAfter.x;
+        cam.scrollY += worldPointBefore.y - worldPointAfter.y;
+      }
+    });
+
+    const drag = { active: false, x: 0, y: 0 };
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.middleButtonDown() || (pointer.leftButtonDown() && pointer.getDistance() > 0)) {
+        drag.active = true;
+        drag.x = pointer.x;
+        drag.y = pointer.y;
+      }
+      if (pointer.leftButtonDown()) {
+        drag.active = true;
+        drag.x = pointer.x;
+        drag.y = pointer.y;
+      }
+    });
+    this.input.on('pointerup', () => {
+      drag.active = false;
+    });
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!drag.active || !pointer.isDown) return;
+      const dz = 1 / cam.zoom;
+      cam.scrollX -= (pointer.x - drag.x) * dz;
+      cam.scrollY -= (pointer.y - drag.y) * dz;
+      drag.x = pointer.x;
+      drag.y = pointer.y;
+    });
+  }
+
+  /** Repaint every province based on owner + hover + selection. */
+  redrawProvinces(): void {
+    const state = this.cfg.getState();
+    for (const render of this.provinceRenders) {
+      const province = PROVINCES.find((p) => p.id === render.id);
+      if (!province) continue;
+
+      const owner = state.provinceOwners[province.id] as NationId | undefined;
+      const baseColor = owner ? PALETTE.nation[owner] : PALETTE.parchmentDark;
+      const isSelected = this.selectedId === province.id;
+      const isHovered = this.hoveredId === province.id;
+
+      const g = render.graphics;
+      g.clear();
+      g.fillStyle(baseColor, isSelected ? 1 : isHovered ? 0.92 : 0.78);
+      g.beginPath();
+      province.polygon.forEach((p: { x: number; y: number }, i: number) =>
+        i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
+      );
+      g.closePath();
+      g.fillPath();
+
+      if (isSelected) {
+        g.lineStyle(4, PALETTE.selected, 1);
+        g.beginPath();
+        province.polygon.forEach((p: { x: number; y: number }, i: number) =>
+          i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
+        );
+        g.closePath();
+        g.strokePath();
+      }
+    }
+  }
+
+  setSelected(provinceId: string | null): void {
+    this.selectedId = provinceId;
+    this.redrawProvinces();
+  }
+
+  centerOn(provinceId: string): void {
+    const province = PROVINCES.find((p) => p.id === provinceId);
+    if (!province) return;
+    this.cameras.main.pan(province.center.x, province.center.y, 350, 'Sine.easeInOut');
+  }
+}

@@ -1,0 +1,55 @@
+import { useEffect, useRef } from 'react';
+import type Phaser from 'phaser';
+import { createGame } from '@/game/phaserGame';
+import type { PhaserHandle } from '@/game/phaserGame';
+import type { MapSceneCallbacks, StrategicMapScene } from '@/game/scenes/StrategicMapScene';
+import type { GameState } from '@/game/types';
+
+export interface MapLayerToggles {
+  labels: boolean;
+  borders: boolean;
+  terrain: boolean;
+}
+
+interface Props {
+  getState: () => GameState;
+  onProvinceClick: (provinceId: string) => void;
+  selectedProvinceId: string | null;
+  layers: MapLayerToggles;
+}
+
+export default function MapCanvas({ getState, onProvinceClick, selectedProvinceId, layers }: Props) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const handleRef = useRef<PhaserHandle | null>(null);
+  const clickRef = useRef(onProvinceClick);
+  const selectedRef = useRef(selectedProvinceId);
+
+  clickRef.current = onProvinceClick;
+  selectedRef.current = selectedProvinceId;
+
+  useEffect(() => {
+    if (!containerRef.current || handleRef.current) return;
+    const callbacks: MapSceneCallbacks = {
+      onProvinceClick: (id) => clickRef.current(id),
+      onProvinceHover: () => {},
+    };
+    handleRef.current = createGame(containerRef.current, getState, callbacks);
+    return () => {
+      handleRef.current?.destroy();
+      handleRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const scene = handleRef.current?.scene;
+    if (scene) scene.setSelected(selectedProvinceId);
+  }, [selectedProvinceId]);
+
+  useEffect(() => {
+    const scene = handleRef.current?.scene;
+    if (scene) scene.setLayers(layers);
+  }, [layers]);
+
+  return <div ref={containerRef} className="w-full h-full overflow-hidden" />;
+}

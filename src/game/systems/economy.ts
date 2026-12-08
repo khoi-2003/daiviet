@@ -1,0 +1,64 @@
+import { PROVINCE_BY_ID } from '../data/nations';
+import { provincesOf, sumResources } from './state';
+import type { GameState, NationId } from '../types';
+
+export interface EconomyReport {
+  goldIncome: number;
+  goldUpkeep: number;
+  riceIncome: number;
+  riceConsumption: number;
+  manpowerGrowth: number;
+  netGold: number;
+  netRice: number;
+}
+
+const ARMY_UPKEEP_PER_UNIT = 0.6;
+const NAVY_UPKEEP_PER_UNIT = 1.0;
+const MANPOWER_RECOVERY_RATE = 0.03;
+
+export function computeEconomy(state: GameState, nation: NationId): EconomyReport {
+  const provinces = provincesOf(state, nation);
+  const base = sumResources(provinces);
+
+  let terrainBonus = 0;
+  for (const id of provinces) {
+    const p = PROVINCE_BY_ID[id];
+    if (!p) continue;
+    if (p.terrain === 'river_delta') terrainBonus += 1.5;
+    else if (p.terrain === 'coast') terrainBonus += 1;
+    else if (p.terrain === 'mountains') terrainBonus -= 0.5;
+  }
+
+  const nationState = state.nations[nation];
+  const stabilityFactor = 0.6 + nationState.stability / 200;
+
+  const goldIncome = Math.max(0, (base.gold + terrainBonus) * stabilityFactor);
+  const goldUpkeep = nationState.army * ARMY_UPKEEP_PER_UNIT + nationState.navy * NAVY_UPKEEP_PER_UNIT;
+  const riceIncome = base.rice * stabilityFactor;
+  const riceConsumption = nationState.army * 0.4;
+  const manpowerGrowth = Math.max(1, base.manpower * MANPOWER_RECOVERY_RATE * stabilityFactor);
+
+  return {
+    goldIncome,
+    goldUpkeep,
+    riceIncome,
+    riceConsumption,
+    manpowerGrowth,
+    netGold: goldIncome - goldUpkeep,
+    netRice: riceIncome - riceConsumption,
+  };
+}
+
+export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
+  const report = computeEconomy(state, nation);
+  const ns = state.nations[nation];
+
+  ns.resources.gold = Math.max(0, ns.resources.gold + report.netGold);
+  ns.resources.rice = Math.max(0, ns.resources.rice + report.netRice);
+  ns.resources.manpower += report.manpowerGrowth;
+
+  if (ns.resources.rice <= 0) {
+    ns.stability = Math.max(0, ns.stability - 2);
+  }
+  ns.warExhaustion = Math.max(0, ns.warExhaustion - 0.2);
+}
