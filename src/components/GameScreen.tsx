@@ -28,7 +28,7 @@ interface Props {
 }
 
 type LeftTab = 'nation' | 'court' | 'diplomacy' | 'log';
-type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; fortLevel: number; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number };
+type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; fortLevel: number; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number; attackerTemperament?: string; defenderTemperament?: string };
 
 export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const defenderGeneral = state.nations[pending.defender].court?.ministers.find(m => m.role === 'military' && !m.office?.startsWith('Đã '));
     const province = PROVINCE_BY_ID[pending.provinceId];
     const fortress = (state.provinceBuildings?.[pending.provinceId] ?? []).filter(b => b.type === 'fortress').reduce((sum, b) => sum + b.level, 0);
-    setActiveBattle({ provinceId: pending.provinceId, fromProvinceId: pending.fromProvinceId, attacker: pending.attacker, defender: pending.defender, attackerForce: state.provinceArmies[pending.fromProvinceId] ?? 0, defenderForce: state.provinceArmies[pending.provinceId] ?? 0, fortLevel: (province?.fortLevel ?? 0) + fortress, attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân địch', attackerSkill: attackerGeneral?.skill ?? 55, defenderGeneral: defenderGeneral?.name ?? 'Tướng trấn thủ', defenderSkill: defenderGeneral?.skill ?? 50 });
+    setActiveBattle({ provinceId: pending.provinceId, fromProvinceId: pending.fromProvinceId, attacker: pending.attacker, defender: pending.defender, attackerForce: state.provinceArmies[pending.fromProvinceId] ?? 0, defenderForce: state.provinceArmies[pending.provinceId] ?? 0, fortLevel: (province?.fortLevel ?? 0) + fortress, attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân địch', attackerSkill: attackerGeneral?.skill ?? 55, defenderGeneral: defenderGeneral?.name ?? 'Tướng trấn thủ', defenderSkill: defenderGeneral?.skill ?? 50, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament });
   }, [state.pendingBattle, activeBattle, state]);
 
   const player = state.nations[state.playerNation];
@@ -1063,6 +1063,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           playerSkill={state.playerNation === activeBattle.attacker ? activeBattle.attackerSkill : activeBattle.defenderSkill}
           enemyGeneral={state.playerNation === activeBattle.attacker ? activeBattle.defenderGeneral : activeBattle.attackerGeneral}
           enemySkill={state.playerNation === activeBattle.attacker ? activeBattle.defenderSkill : activeBattle.attackerSkill}
+          enemyTemperament={state.playerNation === activeBattle.attacker ? activeBattle.defenderTemperament : activeBattle.attackerTemperament}
           onFinish={handleBattleFinish}
         />
       )}
