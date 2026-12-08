@@ -86,7 +86,8 @@ export function loadGame(slotId: string): GameState | undefined {
       const owned = PROVINCES.filter((province) => legacy.provinceOwners[province.id] === nationId);
       if (owned.length === 0) continue;
       const totalArmy = legacy.nations[nationId].army;
-      const capitalId = CAPITAL_PROVINCE[nationId];
+      const configuredCapital = CAPITAL_PROVINCE[nationId];
+      const capitalId = owned.some((province) => province.id === configuredCapital) ? configuredCapital : owned[0].id;
       if (owned.length === 1) {
         provinceArmies[owned[0].id] = totalArmy;
         continue;
