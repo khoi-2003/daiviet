@@ -130,7 +130,7 @@ function clamp(value: number, min = 0, max = 100): number {
 
 function ministerForRole(state: GameState, nation: NationId, role: MinisterRole) {
   const ministers = state.nations[nation].court?.ministers ?? [];
-  return ministers.find((minister) => minister.role === role);
+  return ministers.find((minister) => minister.role === role && !minister.office?.startsWith('Đã '));
 }
 
 function proposeMajorDecisions(state: GameState): void {
