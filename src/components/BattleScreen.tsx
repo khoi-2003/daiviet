@@ -114,7 +114,7 @@ export default function BattleScreen(props: Props) {
     if (skill === 'inspire') {
       setMoraleBuff(true);
       setUnits(old => old.map(u => u.side === 'player' ? { ...u, morale: clamp(u.morale + 20, 0, 100) } : u));
-      setEvent(props.attackerGeneral + ' khích lệ ba quân, sĩ khí tăng mạnh.');
+      setEvent(props.playerGeneral + ' khích lệ ba quân, sĩ khí tăng mạnh.');
     } else if (skill === 'ambush') {
       setTactic('ambush');
       setEvent('Chủ soái ra lệnh phục kích: quân ẩn trong rừng được tăng sức đánh.');
@@ -175,7 +175,7 @@ export default function BattleScreen(props: Props) {
       </header>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
         <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-2 sm:p-3">
-          <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs"><span>🟦 Quân ta: {playerHp} sinh lực · Chủ soái {props.playerGeneral} ({props.playerSkill})</span><span>🟥 Địch: {enemyHp} sinh lực · {props.defenderGeneral} ({props.defenderSkill})</span></div>
+          <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs"><span>🟦 Quân ta: {playerHp} sinh lực · Chủ soái {props.playerGeneral} ({props.playerSkill})</span><span>🟥 Địch: {enemyHp} sinh lực · {props.enemyGeneral} ({props.enemySkill})</span></div>
           <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${W}, ${cellSize})` }}>
             {board.flatMap((row, y) => row.map((tile, x) => {
               const unit = units.find(u => u.x === x && u.y === y);
