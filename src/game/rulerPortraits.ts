@@ -1,4 +1,4 @@
-import type { GameState, NationId } from '../types';
+import type { GameState, NationId } from './types';
 
 export function getRulerPortrait(state: GameState, nation: NationId): string {
   if (nation === 'daiviet') {
