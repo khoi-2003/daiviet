@@ -54,7 +54,7 @@ function makeBoard(width: number, height: number, fort: number, terrainType: Pro
     if ((terrainType === 'river_delta' && (x * 3 + y * 5) % 13 === 0) || (x === 1 && y === Math.floor(height / 2))) terrain = 'marsh';
     if (fort > 0 && y === Math.floor(height / 2) && x >= 2 && x <= width - 3) terrain = x === Math.floor(width / 2) ? 'gate' : 'wall';
     // Keep deployment rows traversable so both armies can enter the field.
-    if (y <= 1 || y >= height - 2) terrain = 'plain';
+    if (y <= 1 || y >= height - 2) terrain = water && x === Math.floor(width / 2) ? 'river' : 'plain';
     return { terrain };
   }));
 }
@@ -67,7 +67,8 @@ function makeArmy(side: Side, force: number, isDefender: boolean, width: number,
     const hp = clamp(Math.round(soldiers / 2), 2, 5);
     const row = isDefender ? 1 : height - 2;
     const x = kind === 'navy' ? Math.floor(width / 2) : 1 + (i % Math.max(1, width - 2));
-    return { id: side + '-' + i, side, kind, x, y: row, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 };
+    const y = kind === 'navy' ? Math.floor(height / 2) + (isDefender ? -1 : 1) : row;
+    return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 };
   });
 }
 function troopCount(units: Unit[], side: Side) {
