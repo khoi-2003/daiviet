@@ -483,7 +483,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   </section>
                 )}
                 {selectedCourtNpcId && (() => {
-                  const npc = courtMinisters.find((item) => item.id === selectedCourtNpcId);
+                  const npc = courtMinisters.find((item) => item.id === selectedCourtNpcId) ?? (court?.chiefMinister?.id === selectedCourtNpcId ? court.chiefMinister : undefined);
                   if (!npc) return null;
                   const social = npc.social;
                   const disposition = social?.temperament === 'upright' ? 'ngay thẳng, trọng liêm sỉ' : social?.temperament === 'ambitious' ? 'tham vọng, cầu tiến' : social?.temperament === 'cautious' ? 'thận trọng, sợ rủi ro' : social?.temperament === 'hot_blooded' ? 'nóng nảy, trọng danh dự' : social?.temperament === 'benevolent' ? 'nhân hậu, thương dân' : social?.temperament === 'scheming' ? 'mưu lược, thích kết bè' : 'cần cù, trọng công việc';
@@ -497,7 +497,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <p className="mt-2 text-xs">Tính cách: <b>{disposition}</b> · Lối sống: <b>{lifestyle}</b></p>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
                       <span>Tuổi {social?.age ?? '—'} · Sức khỏe {social?.health ?? '—'}</span><span>Uy tín {social?.reputation ?? '—'} · Kinh nghiệm {social?.experience ?? '—'}</span>
-                      <span>Hạnh phúc {social?.happiness ?? '—'} · Sợ hãi {social?.fear ?? '—'}</span><span>Phe phái {social?.faction ?? 'Chưa rõ'}</span>
+                      <span>Hạnh phúc {social?.happiness ?? '—'} · Sợ hãi {social?.fear ?? '—'}</span><span>Hào cảm {social?.affinity ?? '—'}/100</span><span>Phe phái {social?.faction ?? 'Chưa rõ'}</span>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button onClick={() => handleMinisterInteraction(npc.id,'audience')} className="rounded bg-[#536d83] px-2 py-1.5 text-[10px] text-white">Nghe tấu</button>
@@ -606,7 +606,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="rounded border-2 border-[#a77c43] bg-[#eee3c8] p-3">
                       <p className="text-[10px] uppercase tracking-widest text-[#8a7355]">Đứng đầu bá quan</p>
                       <p className="mt-1 text-base font-bold">{court?.chiefMinister?.office ?? 'Tể tướng'}</p>
-                      <p className="text-sm">{court?.chiefMinister?.name ?? 'Đại thần phụ chính'}</p>
+                      <p className="text-sm">{court?.chiefMinister?.name ?? 'Đại thần phụ chính'}</p><button onClick={() => setSelectedCourtNpcId(court?.chiefMinister?.id ?? '')} className="mt-2 rounded border border-[#9b835e] px-2 py-1 text-[10px]">Triệu kiến Tể tướng</button>
                       <div className="mt-2 grid grid-cols-3 gap-2 text-[10px] text-[#6b543c]">
                         <span>Tài năng {court?.chiefMinister?.skill ?? 70}</span>
                         <span>Uy tín {court?.chiefMinister?.loyalty ?? 70}</span>
