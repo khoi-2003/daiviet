@@ -173,7 +173,11 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     nations,
     provinceOwners,
     provinceArmies,
-    provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),\n    localGovernors,\n    provinceAdministration,\n    administrativeReform: campaignEra >= 1471 ? 'thirteen-circuits' : campaignEra >= 1466 ? 'twelve-circuits' : 'five-circuits',\n    mapDetailLevel: 'regional',
+    provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),
+    localGovernors,
+    provinceAdministration,
+    administrativeReform: campaignEra >= 1471 ? 'thirteen-circuits' : campaignEra >= 1466 ? 'twelve-circuits' : 'five-circuits',
+    mapDetailLevel: 'regional',
     diplomacy,
     history: [
       {
