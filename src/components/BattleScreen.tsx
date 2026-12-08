@@ -8,7 +8,7 @@ type FieldStructure = 'trap' | 'palisade';
 interface Tile { terrain: Terrain; }
 interface Unit {
   id: string; side: Side; kind: UnitKind; x: number; y: number;
-  hp: number; maxHp: number; soldiers: number; moved: boolean; attacked: boolean; morale: number; bogged?: boolean;
+  hp: number; maxHp: number; soldiers: number; moved: boolean; attacked: boolean; morale: number; bogged?: boolean; wing: number; embarkedIn?: string; transportCapacity?: number;
 }
 interface BattleResult { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number; }
 interface Props {
@@ -37,10 +37,14 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(ma
 const distance = (a: { x: number; y: number }, x: number, y: number) => Math.abs(a.x - x) + Math.abs(a.y - y);
 const keyOf = (x: number, y: number) => x + ':' + y;
 
-function dimensions(fort: number, settlementSize: Props['settlementSize']) {
-  if (settlementSize === 'large' || fort >= 3) return { width: 14, height: 10, size: 'Đại thành' };
-  if (settlementSize === 'medium' || fort >= 1) return { width: 10, height: 8, size: 'Thành vừa' };
-  return { width: 8, height: 6, size: 'Đồn nhỏ / địa bàn mở' };
+function dimensions(fort: number, settlementSize: Props['settlementSize'], totalForce: number) {
+  // Scale from both armies so each side has enough deployment space.
+  if (totalForce >= 70) return { width: 40, height: 30, size: 'Đại chiến' };
+  if (totalForce >= 40) return { width: 32, height: 24, size: 'Chiến trường lớn' };
+  if (totalForce >= 20) return { width: 24, height: 18, size: 'Chiến trường vừa' };
+  if (settlementSize === 'large' || fort >= 3) return { width: 20, height: 14, size: 'Đại thành' };
+  if (settlementSize === 'medium' || fort >= 1) return { width: 18, height: 12, size: 'Thành vừa' };
+  return { width: 16, height: 12, size: 'Đồn nhỏ / địa bàn mở' };
 }
 function makeBoard(width: number, height: number, fort: number, terrainType: Props['provinceTerrain']): Tile[][] {
   const water = terrainType === 'coast' || terrainType === 'river_delta';
@@ -59,7 +63,7 @@ function makeBoard(width: number, height: number, fort: number, terrainType: Pro
   }));
 }
 function makeArmy(side: Side, force: number, isDefender: boolean, width: number, height: number, hasWater: boolean, moraleBonus: number): Unit[] {
-  const groupCount = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(8, Math.ceil(force / 5)));
+  const groupCount = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(16, Math.ceil(force / 2.5)));
   const kinds: UnitKind[] = ['infantry', 'archer', 'infantry', 'cavalry', ...(force >= 12 ? ['elephant' as const] : []), ...(force >= 16 && hasWater ? ['navy' as const] : [])];
   return Array.from({ length: groupCount }, (_, i) => {
     const kind = kinds[i % kinds.length];
@@ -68,7 +72,7 @@ function makeArmy(side: Side, force: number, isDefender: boolean, width: number,
     const row = isDefender ? 1 : height - 2;
     const x = kind === 'navy' ? Math.floor(width / 2) : 1 + (i % Math.max(1, width - 2));
     const y = kind === 'navy' ? Math.floor(height / 2) + (isDefender ? -1 : 1) : row + Math.floor(i / Math.max(1, width - 2)) * (isDefender ? 1 : -1);
-    return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 + moraleBonus };
+    return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 + moraleBonus, wing: Math.floor(i / 3) + 1, ...(kind === 'navy' ? { transportCapacity: Math.max(2, soldiers * 2) } : {}) };
   });
 }
 function troopCount(units: Unit[], side: Side) {
@@ -76,7 +80,7 @@ function troopCount(units: Unit[], side: Side) {
 }
 
 export default function BattleScreen(props: Props) {
-  const { width, height, size } = dimensions(props.fortLevel, props.settlementSize);
+  const { width, height, size } = dimensions(props.fortLevel, props.settlementSize, props.playerForce + props.enemyForce);
   const hasWater = props.provinceTerrain === 'coast' || props.provinceTerrain === 'river_delta';
   const [board] = useState(() => makeBoard(width, height, props.fortLevel, props.provinceTerrain));
   const [units, setUnits] = useState<Unit[]>(() => [
@@ -118,9 +122,9 @@ export default function BattleScreen(props: Props) {
     else if (playerAlive.length === 0) finish('defeat');
   }, [enemyAlive.length, playerAlive.length]);
 
-  const occupied = (x: number, y: number, except?: string, list = units) => list.some(u => u.id !== except && u.x === x && u.y === y);
+  const occupied = (x: number, y: number, except?: string, list = units) => list.some(u => !u.embarkedIn && u.id !== except && u.x === x && u.y === y);
   const canMove = (u: Unit, x: number, y: number, list = units) => {
-    if (u.moved || occupied(x, y, u.id, list) || x < 0 || x >= width || y < 0 || y >= height) return false;
+    if (u.embarkedIn || u.moved || occupied(x, y, u.id, list) || x < 0 || x >= width || y < 0 || y >= height) return false;
     const steps = distance(u, x, y);
     const max = u.bogged ? 1 : INFO[u.kind].move;
     if (steps < 1 || steps > max) return false;
@@ -137,10 +141,27 @@ export default function BattleScreen(props: Props) {
   const moveSelected = (x: number, y: number) => {
     if (!active || !canMove(active, x, y)) return;
     const trap = structures[keyOf(x, y)] === 'trap';
-    setUnits(old => old.map(u => u.id === active.id ? { ...u, x, y, moved: true, bogged: board[y][x].terrain === 'marsh' } : u).map(u => trap && u.side === 'player' && u.x === x && u.y === y ? { ...u, hp: u.hp - 1, morale: u.morale - 15 } : u).filter(u => u.hp > 0));
+    setUnits(old => old.map(u => u.id === active.id ? { ...u, x, y, moved: true, bogged: board[y][x].terrain === 'marsh' } : active.kind === 'navy' && u.embarkedIn === active.id ? { ...u, x, y } : u).map(u => trap && u.side === 'player' && u.x === x && u.y === y ? { ...u, hp: u.hp - 1, morale: u.morale - 15 } : u).filter(u => u.hp > 0));
     if (trap) { setStructures(old => { const next = { ...old }; delete next[keyOf(x, y)]; return next; }); setEvent('Quân ta giẫm phải bẫy chông của đối phương!'); }
     else if (board[y][x].terrain === 'marsh') setEvent('Đội quân sa lầy! Sang lượt tới chỉ di chuyển tối đa 1 ô.');
     setSelected(null);
+  };
+  const nearbyTransport = (unit: Unit) => units.find(candidate => candidate.side === unit.side && candidate.kind === 'navy' && !candidate.embarkedIn && distance(candidate, unit.x, unit.y) === 1 && (candidate.transportCapacity ?? 0) >= units.filter(cargo => cargo.embarkedIn === candidate.id).reduce((sum, cargo) => sum + cargo.soldiers, 0) + unit.soldiers);
+  const embarkSelected = () => {
+    if (!active || active.kind === 'navy' || active.embarkedIn || active.moved) return;
+    const boat = nearbyTransport(active);
+    if (!boat) { setEvent('Không có thuyền vận tải đủ sức chở ở gần đội quân này.'); return; }
+    setUnits(old => old.map(unit => unit.id === active.id ? { ...unit, embarkedIn: boat.id, x: boat.x, y: boat.y, moved: true } : unit));
+    setSelected(null);
+    setEvent('Đội quân đã lên thuyền. Chọn thủy binh để di chuyển dọc tuyến sông; quân sẽ đi theo thuyền.');
+  };
+  const disembarkSelected = (x: number, y: number) => {
+    if (!active?.embarkedIn || x < 0 || x >= width || y < 0 || y >= height || occupied(x, y) || board[y][x].terrain === 'river' || board[y][x].terrain === 'lake' || board[y][x].terrain === 'wall') return;
+    const boat = units.find(unit => unit.id === active.embarkedIn);
+    if (!boat || distance(boat, x, y) > 1) return;
+    setUnits(old => old.map(unit => unit.id === active.id ? { ...unit, x, y, embarkedIn: undefined, moved: true, bogged: board[y][x].terrain === 'marsh' } : unit));
+    setSelected(null);
+    setEvent('Đội quân đã cập bờ và triển khai khỏi thuyền.');
   };
   const attack = (attacker: Unit, target: Unit) => {
     const range = INFO[attacker.kind].range - ((weather === 'Mưa lớn' || weather === 'Sương mù') && attacker.kind === 'archer' ? 1 : 0);
@@ -244,7 +265,8 @@ export default function BattleScreen(props: Props) {
   };
   const tileClick = (x: number, y: number) => {
     if (construction) { placeStructure(x, y); return; }
-    const unit = units.find(u => u.x === x && u.y === y);
+    const unit = units.find(u => !u.embarkedIn && u.x === x && u.y === y);
+    if (active?.embarkedIn) { disembarkSelected(x, y); return; }
     if (unit?.side === 'player') { setSelected(unit.id === selected ? null : unit.id); return; }
     if (unit?.side === 'enemy' && active?.side === 'player') { attack(active, unit); return; }
     if (active && canMove(active, x, y)) moveSelected(x, y);
@@ -286,7 +308,7 @@ export default function BattleScreen(props: Props) {
               }))}
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-[#c7b99c]">Mỗi ô thể hiện một đội quân; số ở góc ô là quân số nghìn người. Đầm lầy làm quân sa lầy, hồ và sông chặn bộ binh. Đồi cao tăng lợi thế phòng thủ và tầm quan sát.</p>
+          <p className="mt-2 text-[11px] text-[#c7b99c]">Mỗi ô thể hiện một đội quân; các đội được chia thành nhiều cánh. Bản đồ tự mở rộng theo tổng quân số hai bên. Bộ binh không lội qua sông sâu; thủy binh chở quân, di chuyển dọc sông rồi cập bờ.</p>
           {construction && <p className="mt-2 rounded bg-[#6a5135] p-2 text-xs">Đang chọn vị trí {construction === 'trap' ? 'đặt bẫy chông' : 'đắp lũy tạm'}: chọn ô trống cạnh đội quân đang chọn.</p>}
         </section>
         <aside className="space-y-3">
@@ -301,7 +323,7 @@ export default function BattleScreen(props: Props) {
               {construction && <button onClick={() => setConstruction(null)} className="rounded border border-[#b28a65] p-2 text-xs">Hủy bố trí</button>}
             </div>
           </section>
-          <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Đội quân đang chọn</h3>{active ? <><p className="mt-1 text-sm font-semibold">{INFO[active.kind].label}</p><p className="text-xs text-[#c8c0ae]">{active.soldiers.toFixed(1)} nghìn quân · Sinh lực {active.hp}/{active.maxHp} · Sĩ khí {active.morale}</p><p className="text-xs text-[#c8c0ae]">Cơ động {active.bogged ? 1 : INFO[active.kind].move} ô · Tầm đánh {INFO[active.kind].range} ô</p>{active.bogged && <p className="mt-1 text-xs text-amber-300">Đang sa lầy, giảm cơ động!</p>}</> : <p className="mt-1 text-xs text-[#c8c0ae]">Chọn một đội quân trên bản đồ để ra lệnh.</p>}</section>
+          <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Đội quân đang chọn</h3>{active ? <><p className="mt-1 text-sm font-semibold">{INFO[active.kind].label}</p><p className="text-xs text-[#c8c0ae]">{active.soldiers.toFixed(1)} nghìn quân · Sinh lực {active.hp}/{active.maxHp} · Sĩ khí {active.morale}</p><p className="text-xs text-[#c8c0ae]">Cánh quân số {active.wing}{active.embarkedIn ? ' · Đang ở trên thuyền' : ''}</p>{active.kind !== 'navy' && !active.embarkedIn && <button disabled={active.moved || !nearbyTransport(active)} onClick={embarkSelected} className="mt-2 w-full rounded bg-[#356b83] p-2 text-xs disabled:opacity-40">🚣 Lên thuyền vận tải</button>}{active.embarkedIn && <p className="mt-1 text-xs text-sky-300">Chọn ô đất liền cạnh thuyền để cập bờ và đổ bộ.</p>}<p className="text-xs text-[#c8c0ae]">Cơ động {active.bogged ? 1 : INFO[active.kind].move} ô · Tầm đánh {INFO[active.kind].range} ô</p>{active.bogged && <p className="mt-1 text-xs text-amber-300">Đang sa lầy, giảm cơ động!</p>}</> : <p className="mt-1 text-xs text-[#c8c0ae]">Chọn một đội quân trên bản đồ để ra lệnh.</p>}</section>
           <section className="rounded-xl border border-[#79694f] bg-[#282e2b] p-3"><h3 className="font-bold text-[#e4c58d]">Tình hình chiến trường</h3><p className="mt-2 text-xs">{event}</p><p className="mt-2 text-[11px] text-[#c8c0ae]">{weatherHint}</p><div className="mt-2 grid grid-cols-2 gap-2 text-[11px]"><span>Bộ binh · 1 ô</span><span>Cung binh · bắn 2 ô</span><span>Kỵ binh · 2 ô</span><span>Tượng binh · phá trận</span><span>Thủy binh · đường nước</span><span>Đầm lầy · sa lầy</span></div><button onClick={endTurn} className="mt-3 w-full rounded bg-[#b18a4d] p-3 font-bold text-[#201b13] hover:bg-[#c9a568]">Kết thúc lượt {round}</button></section>
         </aside>
       </div>
