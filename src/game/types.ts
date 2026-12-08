@@ -196,7 +196,11 @@ export interface GameState {
   nations: Record<NationId, NationState>;
   provinceOwners: Record<string, NationId>;
   provinceArmies: Record<string, number>;
-  provinceBuildings: Record<string, ProvinceBuilding[]>;\n  localGovernors?: Record<string, LocalGovernor>;\n  provinceAdministration?: Record<string, { taxRate: number; order: number; prosperity: number; corruption: number }>;\n  administrativeReform?: 'five-circuits' | 'twelve-circuits' | 'thirteen-circuits';\n  mapDetailLevel?: 'world' | 'regional' | 'local';
+  provinceBuildings: Record<string, ProvinceBuilding[]>;
+  localGovernors?: Record<string, LocalGovernor>;
+  provinceAdministration?: Record<string, { taxRate: number; order: number; prosperity: number; corruption: number }>;
+  administrativeReform?: 'five-circuits' | 'twelve-circuits' | 'thirteen-circuits';
+  mapDetailLevel?: 'world' | 'regional' | 'local';
   diplomacy: Record<string, DiplomaticState>;
   history: LogEntry[];
 }
