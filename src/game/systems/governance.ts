@@ -22,7 +22,7 @@ export function runPlayerAdministration(state: GameState): void {
   const rulerAbility = (court.traits.politics + court.traits.wisdom + court.traits.decisiveness) / 3;
   const usesChancellor = state.courtModel === 'chief-minister'
     || (state.courtModel === 'auto' && (state.currentYear < 1466 || state.campaignEra === 1428 && state.currentYear < 1466));
-  court.governmentModel = usesChancellor ? 'chancellor' : 'six-ministries';
+  court.governmentModel = usesChancellor ? 'chancellor' : 'six-ministries';\n  if (state.mode === 'historical' && state.playerNation === 'daiviet') {\n    state.administrativeReform = state.currentYear >= 1471 ? 'thirteen-circuits' : state.currentYear >= 1466 ? 'twelve-circuits' : 'five-circuits';\n  }
 
   const chancellor = court.chiefMinister;
   const delegatedToChancellor = usesChancellor && Boolean(chancellor)
