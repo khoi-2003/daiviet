@@ -29,7 +29,7 @@ interface Props {
 }
 
 type LeftTab = 'nation' | 'court' | 'technology' | 'diplomacy' | 'log';
-type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; attackerCommandCapacity: number; defenderCommandCapacity: number; fortLevel: number; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number; attackerTemperament?: string; defenderTemperament?: string };
+type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; attackerCommandCapacity: number; defenderCommandCapacity: number; fortLevel: number; settlementSize: 'small' | 'medium' | 'large'; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number; attackerTemperament?: string; defenderTemperament?: string };
 
 export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const defenderSkill = defenderGeneral?.skill ?? state.localGovernors?.[pending.provinceId]?.militarySkill ?? 50;
     const attackerCapacity = commandCapacity(state, attackerSkill, pending.attacker);
     const defenderCapacity = commandCapacity(state, defenderSkill, pending.defender) + (province?.fortLevel ?? 0) * 4;
-    setActiveBattle({ provinceId: pending.provinceId, fromProvinceId: pending.fromProvinceId, attacker: pending.attacker, defender: pending.defender, attackerForce: state.provinceArmies[pending.fromProvinceId] ?? 0, defenderForce: state.provinceArmies[pending.provinceId] ?? 0, attackerCommandCapacity: attackerCapacity, defenderCommandCapacity: defenderCapacity, fortLevel: (province?.fortLevel ?? 0) + fortress, attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân địch', attackerSkill, defenderGeneral: defenderGeneral?.name ?? state.localGovernors?.[pending.provinceId]?.name ?? 'Tướng trấn thủ', defenderSkill, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament });
+    setActiveBattle({ provinceId: pending.provinceId, fromProvinceId: pending.fromProvinceId, attacker: pending.attacker, defender: pending.defender, attackerForce: state.provinceArmies[pending.fromProvinceId] ?? 0, defenderForce: state.provinceArmies[pending.provinceId] ?? 0, attackerCommandCapacity: attackerCapacity, defenderCommandCapacity: defenderCapacity, fortLevel: (province?.fortLevel ?? 0) + fortress, settlementSize: SETTLEMENTS_BY_PROVINCE[pending.provinceId]?.find(item => item.kind === 'citadel')?.scale ?? 'small', attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân địch', attackerSkill, defenderGeneral: defenderGeneral?.name ?? state.localGovernors?.[pending.provinceId]?.name ?? 'Tướng trấn thủ', defenderSkill, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament });
   }, [state.pendingBattle, activeBattle, state]);
 
   const player = state.nations[state.playerNation];
@@ -285,7 +285,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const defenderCapacity = commandCapacity(state, defenderSkill, defender) + (province?.fortLevel ?? 0) * 4;
     setActiveBattle({
       provinceId: selectedProvinceId, fromProvinceId, attacker: state.playerNation, defender,
-      attackerForce, defenderForce, attackerCommandCapacity: attackerCapacity, defenderCommandCapacity: defenderCapacity, fortLevel: (province?.fortLevel ?? 0) + fortress,
+      attackerForce, defenderForce, attackerCommandCapacity: attackerCapacity, defenderCommandCapacity: defenderCapacity, fortLevel: (province?.fortLevel ?? 0) + fortress, settlementSize: SETTLEMENTS_BY_PROVINCE[selectedProvinceId]?.find(item => item.kind === 'citadel')?.scale ?? 'small',
       attackerGeneral: attackerGeneral?.name ?? 'Chủ tướng quân ta', attackerSkill,
       defenderGeneral: defenderGeneral?.name ?? state.localGovernors?.[selectedProvinceId]?.name ?? 'Tướng trấn thủ', defenderSkill, attackerTemperament: attackerGeneral?.social?.temperament, defenderTemperament: defenderGeneral?.social?.temperament,
     });
@@ -1115,6 +1115,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           playerForce={Math.min(state.playerNation === activeBattle.attacker ? activeBattle.attackerForce : activeBattle.defenderForce, state.playerNation === activeBattle.attacker ? activeBattle.attackerCommandCapacity : activeBattle.defenderCommandCapacity)}
           enemyForce={Math.min(state.playerNation === activeBattle.attacker ? activeBattle.defenderForce : activeBattle.attackerForce, state.playerNation === activeBattle.attacker ? activeBattle.defenderCommandCapacity : activeBattle.attackerCommandCapacity)}
           fortLevel={activeBattle.fortLevel}
+          settlementSize={activeBattle.settlementSize}
           playerIsAttacker={state.playerNation === activeBattle.attacker}
           playerGeneral={state.playerNation === activeBattle.attacker ? activeBattle.attackerGeneral : activeBattle.defenderGeneral}
           playerSkill={state.playerNation === activeBattle.attacker ? activeBattle.attackerSkill : activeBattle.defenderSkill}
