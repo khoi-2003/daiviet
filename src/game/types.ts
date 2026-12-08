@@ -4,6 +4,10 @@ export type TerrainType = 'plains' | 'hills' | 'mountains' | 'coast' | 'river_de
 
 export type NationRelation = 'peace' | 'war' | 'truce' | 'vassal';
 export type GameMode = 'historical' | 'sandbox';
+export type CampaignEra = 1428 | 1460;
+export type GameDifficulty = 'easy' | 'normal' | 'hard';
+export type RulerTravelPurpose = 'inspection' | 'pilgrimage' | 'campaign';
+export interface RulerJourney { destinationProvinceId: string; purpose: RulerTravelPurpose; monthsRemaining: number; }
 export type CourtModel = 'auto' | 'chief-minister' | 'six-ministries';
 
 export interface ResourceState {
@@ -134,6 +138,10 @@ export interface GameState {
   version: number;
   savedAt: number;
   mode: GameMode;
+  campaignEra: CampaignEra;
+  difficulty: GameDifficulty;
+  rulerJourney?: RulerJourney;
+  rulerStatus?: 'healthy' | 'wounded' | 'assassinated';
   triggeredEvents: string[];
   courtModel: CourtModel;
   currentYear: number;
