@@ -19,6 +19,8 @@ export function advanceMonth(state: GameState): TickResult {
   for (const nation of NATIONS) {
     applyMonthlyEconomy(state, nation.id);
   }
+  completeRulerActivity(state);
+  runSocialSimulation(state);
 
   if (state.currentMonth > 12) {
     state.currentMonth = 1;
