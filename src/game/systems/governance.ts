@@ -1,4 +1,7 @@
-import { PROVINCE_BY_ID } from '../data/nations';\nimport { provincesOf } from './state';\nimport { computeStrength, declareWar, makePeace } from './military';\nimport { listRelations } from './diplomacy';
+import { PROVINCE_BY_ID } from '../data/nations';
+import { provincesOf } from './state';
+import { computeStrength, declareWar, makePeace } from './military';
+import { listRelations } from './diplomacy';
 import { getCouncilAdvice, enactCouncilPolicy } from './ai';
 import type { GameState, NationId, MinisterRole, ExamCandidate } from '../types';
 
@@ -127,8 +130,8 @@ export function runPlayerAdministration(state: GameState): void {
     if (state.provinceOwners[provinceId] !== nation) continue;
     const admin = state.provinceAdministration?.[provinceId];
     if (!admin) continue;
-    const civilCapacity = governor.civilSkill * 0.55 + governor.integrity * 0.3 + governor.loyalty * 0.15;
-    const militaryCapacity = governor.militarySkill * 0.55 + governor.loyalty * 0.25 + governor.integrity * 0.2;
+    const civilCapacity = governor.civilSkill * 0.35 + (governor.threeTy?.thuaTuyen.skill ?? governor.civilSkill) * 0.2 + (governor.threeTy?.hienSat.skill ?? governor.integrity) * 0.15 + governor.integrity * 0.2 + governor.loyalty * 0.1;
+    const militaryCapacity = governor.militarySkill * 0.45 + (governor.threeTy?.doTongBinh.skill ?? governor.militarySkill) * 0.3 + governor.loyalty * 0.15 + governor.integrity * 0.1;
     const province = PROVINCE_BY_ID[provinceId];
     const frontier = province?.terrain === 'mountains' || province?.terrain === 'coast';
     admin.order = clamp(admin.order + (civilCapacity - 60) * 0.035 + (frontier ? (militaryCapacity - 55) * 0.018 : 0) - governor.ambition * 0.006);
