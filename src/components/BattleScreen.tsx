@@ -58,7 +58,7 @@ function makeBoard(width: number, height: number, fort: number, terrainType: Pro
     return { terrain };
   }));
 }
-function makeArmy(side: Side, force: number, isDefender: boolean, width: number, height: number, hasWater: boolean): Unit[] {
+function makeArmy(side: Side, force: number, isDefender: boolean, width: number, height: number, hasWater: boolean, moraleBonus: number): Unit[] {
   const groupCount = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(8, Math.ceil(force / 5)));
   const kinds: UnitKind[] = ['infantry', 'archer', 'infantry', 'cavalry', ...(force >= 12 ? ['elephant' as const] : []), ...(force >= 16 && hasWater ? ['navy' as const] : [])];
   return Array.from({ length: groupCount }, (_, i) => {
@@ -68,7 +68,7 @@ function makeArmy(side: Side, force: number, isDefender: boolean, width: number,
     const row = isDefender ? 1 : height - 2;
     const x = kind === 'navy' ? Math.floor(width / 2) : 1 + (i % Math.max(1, width - 2));
     const y = kind === 'navy' ? Math.floor(height / 2) + (isDefender ? -1 : 1) : row + Math.floor(i / Math.max(1, width - 2)) * (isDefender ? 1 : -1);
-    return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 + Math.min(15, (props.technologies?.military_rites ?? 0) * 5) };
+    return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, soldiers, moved: false, attacked: false, morale: 70 + moraleBonus };
   });
 }
 function troopCount(units: Unit[], side: Side) {
@@ -80,8 +80,8 @@ export default function BattleScreen(props: Props) {
   const hasWater = props.provinceTerrain === 'coast' || props.provinceTerrain === 'river_delta';
   const [board] = useState(() => makeBoard(width, height, props.fortLevel, props.provinceTerrain));
   const [units, setUnits] = useState<Unit[]>(() => [
-    ...makeArmy('player', props.playerForce, !props.playerIsAttacker, width, height, hasWater),
-    ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater),
+    ...makeArmy('player', props.playerForce, !props.playerIsAttacker, width, height, hasWater, Math.min(15, (props.technologies?.military_rites ?? 0) * 5)),
+    ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater, 0),
   ]);
   const [structures, setStructures] = useState<Record<string, FieldStructure>>({});
   const [selected, setSelected] = useState<string | null>(null);
