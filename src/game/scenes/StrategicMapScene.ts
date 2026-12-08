@@ -31,7 +31,8 @@ export class StrategicMapScene extends Phaser.Scene {
   private provinceShapes: Record<string, Phaser.GameObjects.Zone> = {};
   private selectedId: string | null = null;
   private hoveredId: string | null = null;
-  private labelPool: Phaser.GameObjects.Text[] = [];\n  private detailPool: { label: Phaser.GameObjects.Text; minZoom: number }[] = [];
+  private labelPool: Phaser.GameObjects.Text[] = [];
+  private detailPool: { label: Phaser.GameObjects.Text; minZoom: number }[] = [];
   private paperTextureKey = 'parchment';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
@@ -49,7 +50,8 @@ export class StrategicMapScene extends Phaser.Scene {
     this.provinceShapes = {};
     this.selectedId = null;
     this.hoveredId = null;
-    this.labelPool = [];\n    this.detailPool = [];
+    this.labelPool = [];
+    this.detailPool = [];
   }
 
   preload(): void {
@@ -186,7 +188,8 @@ export class StrategicMapScene extends Phaser.Scene {
     }
 
     // Labels + borders drawn last so they sit on top
-    this.addProvinceLabels(world);\n    this.addSettlementLabels(world);
+    this.addProvinceLabels(world);
+    this.addSettlementLabels(world);
     this.drawBorders(world);
 
     this.setupCamera();
@@ -366,7 +369,8 @@ export class StrategicMapScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBackgroundColor('#cdbf9a');
     cam.setBounds(WORLD_BOUNDS.x, WORLD_BOUNDS.y, WORLD_BOUNDS.width, WORLD_BOUNDS.height);
-    cam.setZoom(1);\n    this.refreshMapDetail(cam.zoom);
+    cam.setZoom(1);
+    this.refreshMapDetail(cam.zoom);
 
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       const next = Phaser.Math.Clamp(cam.zoom - dy * 0.0015, MIN_ZOOM, MAX_ZOOM);
