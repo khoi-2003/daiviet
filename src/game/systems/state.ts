@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { CourtProfile, DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 8;
+export const GAME_STATE_VERSION = 9;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -12,9 +12,9 @@ export function createCourtProfile(id: NationId): CourtProfile {
       rulerName: 'Lê Lợi', rulerTitle: 'Hoàng đế',
       traits: { military: 88, politics: 82, economy: 66, wisdom: 86, ambition: 76, benevolence: 72, suspicion: 48, decisiveness: 84 },
       ministers: [
-        { id: 'dv-marshal', name: 'Đại tướng quân', role: 'military', skill: 88, loyalty: 82, ambition: 58, integrity: 78 },
+        { id: 'dv-marshal', name: 'Nguyễn Xí', role: 'military', skill: 88, loyalty: 82, ambition: 58, integrity: 78, historical: true },
         { id: 'dv-finance', name: 'Thượng thư Hộ bộ', role: 'finance', skill: 76, loyalty: 86, ambition: 42, integrity: 84 },
-        { id: 'dv-interior', name: 'Thượng thư Lại bộ', role: 'interior', skill: 80, loyalty: 78, ambition: 52, integrity: 72 },
+        { id: 'dv-interior', name: 'Nguyễn Trãi', role: 'interior', skill: 92, loyalty: 94, ambition: 28, integrity: 96, historical: true },
         { id: 'dv-envoy', name: 'Quan Đại hành nhân', role: 'diplomacy', skill: 74, loyalty: 88, ambition: 46, integrity: 82 },
       ], longTermGoal: 'stability',
     },
@@ -69,14 +69,14 @@ export function createCourtProfile(id: NationId): CourtProfile {
     loyalty: 82,
     ambition: 62,
     integrity: 74,
-    office: id === 'daiviet' ? 'Tả tướng quốc / Tể tướng' : 'Tể tướng / Đại thần phụ chính',
+    office: id === 'daiviet' ? 'Tả tướng quốc / Tể tướng' : 'Tể tướng / Đại thần phụ chính',\n    historical: id === 'daiviet',
     branch: 'civil',
   };
   profile.ministers = [
     { id: id + '-personnel', name: 'Quan phụ trách nhân sự', role: 'personnel', skill: 72, loyalty: 76, ambition: 48, integrity: 74, office: 'Thượng thư Lại bộ', branch: 'civil' },
     { id: id + '-finance', name: 'Quan coi quốc khố', role: 'finance', skill: 76, loyalty: 82, ambition: 42, integrity: 84, office: 'Thượng thư Hộ bộ', branch: 'civil' },
     { id: id + '-rites', name: 'Quan coi lễ nghi', role: 'rites', skill: 74, loyalty: 80, ambition: 40, integrity: 82, office: 'Thượng thư Lễ bộ', branch: 'civil' },
-    { id: id + '-military', name: 'Đại tướng quân', role: 'military', skill: 82, loyalty: 82, ambition: 58, integrity: 76, office: 'Thượng thư Binh bộ', branch: 'military' },
+    { id: id + '-military', name: 'Nguyễn Xí', role: 'military', skill: 82, loyalty: 82, ambition: 58, integrity: 76, historical: true, office: 'Thượng thư Binh bộ', branch: 'military' },
     { id: id + '-justice', name: 'Quan coi hình luật', role: 'justice', skill: 72, loyalty: 78, ambition: 44, integrity: 80, office: 'Thượng thư Hình bộ', branch: 'civil' },
     { id: id + '-works', name: 'Quan coi công trình', role: 'works', skill: 70, loyalty: 80, ambition: 42, integrity: 78, office: 'Thượng thư Công bộ', branch: 'civil' },
     { id: id + '-interior', name: 'Quan nội chính', role: 'interior', skill: 78, loyalty: 78, ambition: 52, integrity: 72, office: 'Quan phụ trách nội chính', branch: 'civil' },
