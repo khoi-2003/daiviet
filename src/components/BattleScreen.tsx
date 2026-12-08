@@ -12,7 +12,7 @@ interface Unit {
 }
 interface BattleResult { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number; }
 interface Props {
-  provinceName: string; provinceTerrain: 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta'; playerName: string; enemyName: string;
+  provinceId: string; provinceName: string; provinceTerrain: 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta'; playerName: string; enemyName: string;
   playerForce: number; enemyForce: number; fortLevel: number; settlementSize: 'small' | 'medium' | 'large'; playerIsAttacker: boolean;
   playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; playerTemperament?: string; enemyTemperament?: string;
   playerCommandCapacity: number; enemyCommandCapacity: number;
@@ -38,32 +38,56 @@ const distance = (a: { x: number; y: number }, x: number, y: number) => Math.abs
 const keyOf = (x: number, y: number) => x + ':' + y;
 
 function dimensions(fort: number, settlementSize: Props['settlementSize'], totalForce: number) {
-  // Scale from both armies so each side has enough deployment space.
-  if (totalForce >= 70) return { width: 40, height: 30, size: 'Đại chiến' };
-  if (totalForce >= 40) return { width: 32, height: 24, size: 'Chiến trường lớn' };
-  if (totalForce >= 20) return { width: 24, height: 18, size: 'Chiến trường vừa' };
-  if (settlementSize === 'large' || fort >= 3) return { width: 20, height: 14, size: 'Đại thành' };
-  if (settlementSize === 'medium' || fort >= 1) return { width: 18, height: 12, size: 'Thành vừa' };
+  // Force values are in thousands. Very large historical battles need more frontage and depth.
+  if (totalForce >= 500) return { width: 72, height: 44, size: 'Đại chiến lịch sử' };
+  if (totalForce >= 250) return { width: 64, height: 40, size: 'Chiến trường cực lớn' };
+  if (totalForce >= 120) return { width: 52, height: 34, size: 'Chiến trường đại quân' };
+  if (totalForce >= 60) return { width: 40, height: 28, size: 'Chiến trường lớn' };
+  if (totalForce >= 25) return { width: 30, height: 22, size: 'Chiến trường vừa' };
+  if (settlementSize === 'large' || fort >= 3) return { width: 22, height: 16, size: 'Đại thành' };
+  if (settlementSize === 'medium' || fort >= 1) return { width: 18, height: 14, size: 'Thành vừa' };
   return { width: 16, height: 12, size: 'Đồn nhỏ / địa bàn mở' };
 }
-function makeBoard(width: number, height: number, fort: number, terrainType: Props['provinceTerrain']): Tile[][] {
-  const water = terrainType === 'coast' || terrainType === 'river_delta';
-  return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => {
+function seededNoise(x: number, y: number, seed: number) {
+  const value = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+  return value - Math.floor(value);
+}
+function makeBoard(width: number, height: number, fort: number, terrainType: Props['provinceTerrain'], provinceId: string): Tile[][] {
+  const seed = [...provinceId].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const midX = Math.floor(width / 2);
+  const midY = Math.floor(height / 2);
+  const riverRegion = ['thanglong', 'thanhhoa', 'hue', 'quangnam', 'tonle_sap', 'mekong_delta', 'angkor'].includes(provinceId);
+  const terrainAt = (x: number, y: number): Terrain => {
+    const noise = seededNoise(x, y, seed);
     let terrain: Terrain = 'plain';
-    if ((x * 7 + y * 11) % 17 === 0) terrain = 'forest';
-    if ((x * 5 + y * 3) % (terrainType === 'hills' || terrainType === 'mountains' ? 11 : 23) === 0) terrain = 'hill';
-    if (terrainType === 'mountains' && ((x === 2 && y > 1 && y < height - 2) || (x === width - 3 && y > 2 && y < height - 1))) terrain = 'mountain';
-    if (water && x === Math.floor(width / 2) && y >= 2 && y <= height - 3) terrain = 'river';
-    if (water && x >= 1 && x <= 2 && y === Math.floor(height / 2)) terrain = 'lake';
-    if ((terrainType === 'river_delta' && (x * 3 + y * 5) % 13 === 0) || (x === 1 && y === Math.floor(height / 2))) terrain = 'marsh';
-    if (fort > 0 && y === Math.floor(height / 2) && x >= 2 && x <= width - 3) terrain = x === Math.floor(width / 2) ? 'gate' : 'wall';
-    // Keep deployment rows traversable so both armies can enter the field.
-    if (y <= 1 || y >= height - 2) terrain = water && x === Math.floor(width / 2) ? 'river' : 'plain';
-    return { terrain };
-  }));
+    if (noise > (terrainType === 'mountains' ? 0.68 : terrainType === 'hills' ? 0.79 : 0.9)) terrain = 'forest';
+    if (terrainType === 'hills' && noise < 0.24) terrain = 'hill';
+    if (terrainType === 'mountains' && noise < 0.42) terrain = 'hill';
+    if (terrainType === 'mountains' && (Math.abs(x - (width * 0.28 + Math.sin(y / 4 + seed) * 3)) < 1.2 || Math.abs(x - (width * 0.72 + Math.sin(y / 5 + seed) * 3)) < 1.2)) terrain = 'mountain';
+    if (terrainType === 'coast' && (seed % 2 === 0 ? x < Math.max(2, width * 0.12) : x > width - Math.max(3, width * 0.12))) terrain = 'lake';
+    if (terrainType === 'river_delta') {
+      const mainChannel = Math.abs(x - (midX + Math.sin(y / 4 + seed) * Math.max(2, width * 0.08))) < 1.35;
+      const branchOne = Math.abs(y - (height * 0.34 + Math.sin(x / 5 + seed) * 2)) < 0.9 && x > width * 0.35;
+      const branchTwo = Math.abs(y - (height * 0.7 + Math.sin(x / 6 + seed) * 2)) < 0.9 && x < width * 0.7;
+      if (mainChannel || branchOne || branchTwo) terrain = 'river';
+      else if (noise > 0.58 && (x + y) % 4 === 0) terrain = 'marsh';
+    } else if (riverRegion || terrainType === 'coast') {
+      const channelX = midX + Math.sin(y / 5 + seed) * Math.max(2, width * 0.09);
+      if (Math.abs(x - channelX) < (width >= 50 ? 1.5 : 1)) terrain = 'river';
+      if (terrainType === 'coast' && y > height * 0.68 && Math.abs(x - (midX + Math.sin(y / 4 + seed) * 4)) < 1) terrain = 'river';
+    }
+    if (terrainType === 'plains' && noise > 0.94 && (x + y) % 3 === 0) terrain = 'marsh';
+    // Deployment zones remain passable; terrain obstacles begin behind the front rows.
+    if (y <= 1 || y >= height - 2) {
+      if (terrain === 'mountain' || terrain === 'forest' || terrain === 'hill' || terrain === 'marsh') terrain = 'plain';
+    }
+    if (fort > 0 && Math.abs(y - midY) <= 1 && x >= 2 && x <= width - 3 && terrain === 'plain') terrain = x === midX ? 'gate' : 'wall';
+    return terrain;
+  };
+  return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => ({ terrain: terrainAt(x, y) })));
 }
 function makeArmy(side: Side, force: number, isDefender: boolean, width: number, height: number, hasWater: boolean, moraleBonus: number): Unit[] {
-  const groupCount = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(16, Math.ceil(force / 2.5)));
+  // One formation represents a wing/regiment-sized body, not individual soldiers.\n  const groupCount = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(32, Math.ceil(force / 10)));
   const kinds: UnitKind[] = ['infantry', 'archer', 'infantry', 'cavalry', ...(force >= 12 ? ['elephant' as const] : []), ...(force >= 16 && hasWater ? ['navy' as const] : [])];
   return Array.from({ length: groupCount }, (_, i) => {
     const kind = kinds[i % kinds.length];
@@ -82,7 +106,7 @@ function troopCount(units: Unit[], side: Side) {
 export default function BattleScreen(props: Props) {
   const { width, height, size } = dimensions(props.fortLevel, props.settlementSize, props.playerForce + props.enemyForce);
   const hasWater = props.provinceTerrain === 'coast' || props.provinceTerrain === 'river_delta';
-  const [board] = useState(() => makeBoard(width, height, props.fortLevel, props.provinceTerrain));
+  const [board] = useState(() => makeBoard(width, height, props.fortLevel, props.provinceTerrain, props.provinceId));
   const [units, setUnits] = useState<Unit[]>(() => [
     ...makeArmy('player', props.playerForce, !props.playerIsAttacker, width, height, hasWater, Math.min(15, (props.technologies?.military_rites ?? 0) * 5)),
     ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater, 0),
@@ -308,7 +332,7 @@ export default function BattleScreen(props: Props) {
               }))}
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-[#c7b99c]">Mỗi ô thể hiện một đội quân; các đội được chia thành nhiều cánh. Bản đồ tự mở rộng theo tổng quân số hai bên. Bộ binh không lội qua sông sâu; thủy binh chở quân, di chuyển dọc sông rồi cập bờ.</p>
+          <p className="mt-2 text-[11px] text-[#c7b99c]">Mỗi đội hình đại diện cho hàng nghìn hoặc hàng chục nghìn quân. Địa hình được tạo theo loại địa bàn và mã tỉnh: sông ngòi, rừng, đồi, núi, đầm lầy và vùng ven biển. Bản đồ mở rộng theo tổng quân số hai bên.</p>
           {construction && <p className="mt-2 rounded bg-[#6a5135] p-2 text-xs">Đang chọn vị trí {construction === 'trap' ? 'đặt bẫy chông' : 'đắp lũy tạm'}: chọn ô trống cạnh đội quân đang chọn.</p>}
         </section>
         <aside className="space-y-3">
