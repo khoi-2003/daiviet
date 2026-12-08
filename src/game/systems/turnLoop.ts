@@ -29,6 +29,7 @@ export function advanceMonth(state: GameState): TickResult {
     for (const nation of NATIONS) {
       runAiTurn(state, nation.id as NationId);
     }
+    runPlayerAdministration(state);
   }
 
   return { monthsAdvanced: 1 };
