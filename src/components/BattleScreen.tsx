@@ -12,7 +12,7 @@ interface BattleResult { outcome: 'victory' | 'defeat' | 'retreat'; attackerLoss
 interface Props {
   provinceName: string; playerName: string; enemyName: string;
   playerForce: number; enemyForce: number; fortLevel: number; playerIsAttacker: boolean;
-  playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; enemyTemperament?: string;
+  playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; playerTemperament?: string; enemyTemperament?: string;
   onFinish: (result: BattleResult) => void;
 }
 const W = 10, H = 8;
@@ -165,6 +165,7 @@ export default function BattleScreen(props: Props) {
     }
     next = next.filter(u => u.hp > 0);
     setUnits(next);
+    if (commanderWarning) setEvent(commanderWarning);
     if (!next.some(u => u.side === 'player')) { finish('defeat', next); return; }
     if (!next.some(u => u.side === 'enemy')) { finish('victory', next); return; }
     setRound(r => r + 1);
@@ -173,20 +174,20 @@ export default function BattleScreen(props: Props) {
     if (Math.random() < 0.22) {
       const nextWeather = ['Trời quang', 'Mưa lớn', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 4)];
       setWeather(nextWeather);
-      setEvent('Thời tiết đổi thành ' + nextWeather + '. ' + (nextWeather === 'Mưa lớn' ? 'Cung binh giảm tầm bắn, đường hành quân lầy lội.' : nextWeather === 'Sương mù' ? 'Tầm nhìn bị hạn chế, khó xác định mục tiêu.' : 'Quân sĩ phải điều chỉnh đội hình.'));
+      if (!commanderWarning) setEvent('Thời tiết đổi thành ' + nextWeather + '. ' + (nextWeather === 'Mưa lớn' ? 'Cung binh giảm tầm bắn, đường hành quân lầy lội.' : nextWeather === 'Sương mù' ? 'Tầm nhìn bị hạn chế, khó xác định mục tiêu.' : 'Quân sĩ phải điều chỉnh đội hình.'));
     }
     if (Math.random() < 0.25) {
       const incident = Math.floor(Math.random() * 3);
       if (incident === 0) {
         setUnits(old => old.map(u => u.side === 'player' ? { ...u, morale: clamp(u.morale + 10, 0, 100) } : u));
-        setEvent('Sự kiện: Trống trận vang lên, sĩ khí quân ta được khích lệ.');
+        if (!commanderWarning) setEvent('Sự kiện: Trống trận vang lên, sĩ khí quân ta được khích lệ.');
       } else if (incident === 1) {
         setUnits(old => old.map(u => u.side === 'player' && u.hp < u.maxHp ? { ...u, hp: Math.min(u.maxHp, u.hp + 1) } : u));
-        setEvent('Sự kiện: Đội quân dự bị tiếp ứng, một cánh quân được bổ sung lực lượng.');
+        if (!commanderWarning) setEvent('Sự kiện: Đội quân dự bị tiếp ứng, một cánh quân được bổ sung lực lượng.');
       } else {
         const exposed = next.find(u => u.side === 'player');
         if (exposed) setUnits(old => old.map(u => u.id === exposed.id ? { ...u, morale: Math.max(0, u.morale - 12) } : u));
-        setEvent('Sự kiện: Tin dữ lan trong doanh trại, một cánh quân dao động sĩ khí.');
+        if (!commanderWarning) setEvent('Sự kiện: Tin dữ lan trong doanh trại, một cánh quân dao động sĩ khí.');
       }
     }
   };
