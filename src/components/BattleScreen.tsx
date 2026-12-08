@@ -87,7 +87,7 @@ export default function BattleScreen(props: Props) {
   };
   const occupied = (x: number, y: number, except?: string) => units.some(u => u.id !== except && u.x === x && u.y === y);
   const canMove = (u: Unit, x: number, y: number) => {
-    if (u.moved || false || occupied(x, y, u.id) || x < 0 || x >= W || y < 0 || y >= H) return false;
+    if (u.moved || occupied(x, y, u.id) || x < 0 || x >= W || y < 0 || y >= H) return false;
     const tile = board[y][x].terrain;
     if (tile === 'wall' || tile === 'mountain') return false;
     if (u.kind === 'navy' ? tile !== 'river' : tile === 'river') return false;
@@ -201,7 +201,7 @@ export default function BattleScreen(props: Props) {
               const selectedHere = active?.x === x && active?.y === y;
               const bg: Record<Terrain, string> = { plain: 'bg-[#b6a777]', forest: 'bg-[#426044]', hill: 'bg-[#897b55]', mountain: 'bg-[#696b69]', river: 'bg-[#326b88]', marsh: 'bg-[#637c62]', wall: 'bg-[#77716a]', gate: 'bg-[#a17a48]' };
               return <button key={x + '-' + y} onClick={() => {
-                if (unit?.side === 'player' && true) { setSelected(unit.id === selected ? null : unit.id); return; }
+                if (unit?.side === 'player') { setSelected(unit.id === selected ? null : unit.id); return; }
                 if (unit?.side === 'enemy' && active?.side === 'player') { attack(active, unit); return; }
                 if (active && canMove(active, x, y)) moveSelected(x, y);
               }} title={TERRAIN[tile.terrain].label} className={`relative flex aspect-square min-w-0 items-center justify-center rounded-[3px] text-base sm:text-xl ${bg[tile.terrain]} ${selectedHere ? 'ring-2 ring-yellow-300' : ''} ${canSelectTile(x, y) ? 'outline outline-2 outline-yellow-200' : ''} `}>
