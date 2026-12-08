@@ -1,4 +1,4 @@
-import { GAME_STATE_VERSION, SAVE_KEY } from './state';
+import { createCourtProfile, GAME_STATE_VERSION, SAVE_KEY } from './state';
 import { CAPITAL_PROVINCE, PROVINCES } from '../data/nations';
 import type { GameState, NationId } from '../types';
 
@@ -57,7 +57,7 @@ export function loadGame(slotId: string): GameState | undefined {
   if (slot.data.version === GAME_STATE_VERSION) return slot.data;
 
   // Migrate older saves to the current currency and province-building schema.
-  if (slot.data.version === 1 || slot.data.version === 2 || slot.data.version === 3) {
+  if (slot.data.version >= 1 && slot.data.version < GAME_STATE_VERSION) {
     const legacy = slot.data as unknown as Omit<GameState, 'nations' | 'provinceArmies' | 'provinceBuildings'> & {
       nations: Record<string, {
         army: number;
