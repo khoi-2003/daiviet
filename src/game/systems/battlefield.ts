@@ -1,4 +1,4 @@
-export type BattlefieldFeatureKind = 'bridge' | 'ford' | 'pass' | 'camp' | 'ambush' | 'defensive_line';
+export type BattlefieldFeatureKind = 'bridge' | 'ford' | 'pass' | 'camp' | 'ambush' | 'defensive_line' | 'approach';
 
 export interface BattlefieldFeature {
   id: string;
@@ -73,7 +73,7 @@ export function createBattlefieldPlan(
   month: number,
   forceThousands: number,
 ): BattlefieldPlan {
-  const profile = REGIONS[provinceId] ?? {
+  const profile: RegionProfile = REGIONS[provinceId] ?? {
     regionName: terrain === 'mountains' ? 'Miền núi' : terrain === 'coast' ? 'Duyên hải' : terrain === 'river_delta' ? 'Vùng sông nước' : 'Đồng bằng',
     terrain: terrain === 'mountains' ? 'mountain' as const : terrain === 'coast' ? 'coast' as const : terrain === 'river_delta' ? 'delta' as const : 'open' as const,
     approaches: ['Chính diện', 'Cánh trái', 'Cánh phải'],
@@ -107,6 +107,12 @@ export function createBattlefieldPlan(
   add('camp', Math.round(width * 0.82), campYEnemy, 'Doanh trại đối phương', 'enemy');
   add('ambush', Math.round(width * 0.22), Math.round(height * 0.34), 'Vị trí mai phục', 'player');
   add('ambush', Math.round(width * 0.78), Math.round(height * 0.64), 'Vị trí mai phục', 'enemy');
+  add('approach', Math.round(width * 0.2), height - 3, 'Cánh trái tiến theo ' + (profile.approaches[1] ?? 'đường vòng'), 'player');
+  add('approach', Math.round(width * 0.5), height - 3, 'Trung quân tiến theo ' + (profile.approaches[0] ?? 'chính diện'), 'player');
+  add('approach', Math.round(width * 0.8), height - 3, 'Cánh phải tiến theo ' + (profile.approaches[2] ?? 'đường vòng'), 'player');
+  add('approach', Math.round(width * 0.2), 2, 'Cánh trái địch', 'enemy');
+  add('approach', Math.round(width * 0.5), 2, 'Trung quân địch', 'enemy');
+  add('approach', Math.round(width * 0.8), 2, 'Cánh phải địch', 'enemy');
   if (forceThousands >= 60) {
     add('defensive_line', Math.round(width * 0.5), Math.round(height * 0.82), 'Tuyến phòng thủ hậu quân', 'player');
     add('defensive_line', Math.round(width * 0.5), Math.round(height * 0.18), 'Tuyến phòng thủ tiền quân', 'enemy');
