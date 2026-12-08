@@ -58,7 +58,7 @@ export function loadGame(slotId: string): GameState | undefined {
 
   // Migrate older saves to the current currency and province-building schema.
   if (slot.data.version >= 1 && slot.data.version < GAME_STATE_VERSION) {
-    const legacy = slot.data as unknown as Omit<GameState, 'nations' | 'provinceArmies' | 'provinceBuildings' | 'mode' | 'triggeredEvents' | 'courtModel'> & {
+    const legacy = slot.data as unknown as Omit<GameState, 'nations' | 'provinceArmies' | 'provinceBuildings' | 'mode' | 'triggeredEvents' | 'courtModel' | 'campaignEra' | 'difficulty' | 'rulerJourney' | 'rulerStatus'> & {
       nations: Record<string, {
         army: number;
         resources: { gold?: number; copperCash: number; silver: number };
@@ -69,6 +69,10 @@ export function loadGame(slotId: string): GameState | undefined {
       mode?: GameState['mode'];
       triggeredEvents?: string[];
       courtModel?: GameState['courtModel'];
+      campaignEra?: GameState['campaignEra'];
+      difficulty?: GameState['difficulty'];
+      rulerJourney?: GameState['rulerJourney'];
+      rulerStatus?: GameState['rulerStatus'];
     };
 
     if (slot.data.version === 1) {
@@ -129,6 +133,9 @@ export function loadGame(slotId: string): GameState | undefined {
     legacy.mode = legacy.mode ?? 'historical';
     legacy.triggeredEvents = legacy.triggeredEvents ?? [];
     legacy.courtModel = legacy.courtModel ?? 'auto';
+    legacy.campaignEra = legacy.campaignEra ?? 1428;
+    legacy.difficulty = legacy.difficulty ?? 'normal';
+    legacy.rulerStatus = legacy.rulerStatus ?? 'healthy';
     legacy.version = GAME_STATE_VERSION;
     return legacy as GameState;
   }
