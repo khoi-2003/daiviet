@@ -36,7 +36,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const [activeEvent, setActiveEvent] = useState<GameEvent | null>(null);
   const [movementAmount, setMovementAmount] = useState('5');
-  const [journeyDestination, setJourneyDestination] = useState('');\n  const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
+  const [journeyDestination, setJourneyDestination] = useState('');
+  const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
 
   const player = state.nations[state.playerNation];
