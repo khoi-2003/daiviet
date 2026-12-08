@@ -27,7 +27,7 @@ export function runSocialSimulation(state: GameState): void {
   const nation = state.nations[state.playerNation];
   const court = nation.court;
   if (!court) return;
-  court.ministers.forEach((minister, index) => {
+  const chancellor = court.chiefMinister;\n  if (chancellor) chancellor.social ??= createNpcSocialProfile(chancellor.skill + chancellor.ambition, 'chancellor');\n  court.ministers.forEach((minister, index) => {
     minister.social ??= createNpcSocialProfile(index + state.currentYear, minister.role);
     const social = minister.social;
     if (minister.loyalty < 30 && social.temperament === 'upright' && Math.random() < 0.12) {
@@ -58,7 +58,7 @@ export function runSocialSimulation(state: GameState): void {
     social.happiness = clamp(social.happiness + (governor.loyalty - 55) * 0.002);
   }
 
-  state.socialEventCooldown = Math.max(0, (state.socialEventCooldown ?? 0) - 1);
+  const conspirators = court.ministers.filter((minister) => minister.ambition > 78 && minister.loyalty < 28 && minister.social?.temperament === 'scheming');\n  if (conspirators.length >= 2 && Math.random() < 0.035) {\n    nation.stability = clamp(nation.stability - 3);\n    state.history.push({ year: state.currentYear, text: 'Phát hiện một nhóm quan lại kết bè, âm mưu lũng đoạn triều chính. Hoàng đế cần điều tra hoặc thu phục họ.' });\n  }\n  state.socialEventCooldown = Math.max(0, (state.socialEventCooldown ?? 0) - 1);
   if (state.pendingCrisis || state.socialEventCooldown > 0 || Math.random() > 0.035) return;
   const owned = Object.keys(state.provinceOwners).filter((id) => state.provinceOwners[id] === state.playerNation);
   if (!owned.length) return;
@@ -276,26 +276,30 @@ export function interactWithMinister(state: GameState, ministerId: string, actio
   const social = minister.social;
   if (action === 'audience') {
     court.selectedAudienceNpcId = minister.id;
-    social.happiness = clamp(social.happiness + 3);\n    social.affinity = clamp(social.affinity + 4);
+    social.happiness = clamp(social.happiness + 3);
+    social.affinity = clamp(social.affinity + 4);
     state.history.push({ year: state.currentYear, text: `Nhà vua triệu kiến ${minister.name}, nghe trình bày về công việc ${minister.office ?? minister.role}.` });
   } else if (action === 'reward') {
     const nation = state.nations[state.playerNation];
     if (nation.resources.copperCash < 40) return false;
     nation.resources.copperCash -= 40;
     minister.loyalty = clamp(minister.loyalty + 7);
-    social.happiness = clamp(social.happiness + 9);\n    social.affinity = clamp(social.affinity + 8);
+    social.happiness = clamp(social.happiness + 9);
+    social.affinity = clamp(social.affinity + 8);
     social.reputation = clamp(social.reputation + 2);
     state.history.push({ year: state.currentYear, text: `Nhà vua ban thưởng 40 tiền đồng cho ${minister.name}; lòng trung thành tăng lên.` });
   } else if (action === 'reprimand') {
     minister.loyalty = clamp(minister.loyalty - (social.temperament === 'upright' ? 1 : 6));
-    social.happiness = clamp(social.happiness - 8);\n    social.affinity = clamp(social.affinity - 6);
+    social.happiness = clamp(social.happiness - 8);
+    social.affinity = clamp(social.affinity - 6);
     social.fear = clamp(social.fear + 5);
     if (social.temperament === 'hot_blooded' || social.temperament === 'scheming') minister.ambition = clamp(minister.ambition + 3);
     state.history.push({ year: state.currentYear, text: `Nhà vua khiển trách ${minister.name}; phản ứng của quan tùy thuộc tính cách.` });
   } else {
     minister.office = 'Đã bãi chức';
     minister.loyalty = clamp(minister.loyalty - 15);
-    social.happiness = clamp(social.happiness - 20);\n    social.affinity = clamp(social.affinity - 15);
+    social.happiness = clamp(social.happiness - 20);
+    social.affinity = clamp(social.affinity - 15);
     state.history.push({ year: state.currentYear, text: `Nhà vua bãi chức ${minister.name}. Quan này có thể cáo lui, ôm hận hoặc tìm phe phái khác.` });
   }
   return true;
