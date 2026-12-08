@@ -1,5 +1,6 @@
 import { GAME_STATE_VERSION, SAVE_KEY } from './state';
-import type { GameState } from '../types';
+import { CAPITAL_PROVINCE, PROVINCES } from '../data/nations';
+import type { GameState, NationId } from '../types';
 
 export interface SaveSlot {
   id: string;
@@ -56,11 +57,13 @@ export function loadGame(slotId: string): GameState | undefined {
   if (slot.data.version === GAME_STATE_VERSION) return slot.data;
 
   // Migrate older saves to the current currency and province-building schema.
-  if (slot.data.version === 1 || slot.data.version === 2) {
+  if (slot.data.version === 1 || slot.data.version === 2 || slot.data.version === 3) {
     const legacy = slot.data as GameState & {
       nations: Record<string, GameState['nations'][keyof GameState['nations']] & {
         resources: GameState['nations'][keyof GameState['nations']]['resources'] & { gold?: number };
       }>;
+      provinceArmies?: Record<string, number>;
+      provinceBuildings?: GameState['provinceBuildings'];
     };
 
     if (slot.data.version === 1) {
@@ -72,9 +75,35 @@ export function loadGame(slotId: string): GameState | undefined {
       }
     }
 
-    legacy.provinceBuildings = Object.fromEntries(
+    legacy.provinceBuildings = legacy.provinceBuildings ?? Object.fromEntries(
       Object.keys(legacy.provinceOwners).map((provinceId) => [provinceId, []]),
     );
+
+    const provinceArmies: Record<string, number> = Object.fromEntries(
+      Object.keys(legacy.provinceOwners).map((provinceId) => [provinceId, 0]),
+    );
+    for (const nationId of Object.keys(legacy.nations) as NationId[]) {
+      const owned = PROVINCES.filter((province) => legacy.provinceOwners[province.id] === nationId);
+      if (owned.length === 0) continue;
+      const totalArmy = legacy.nations[nationId].army;
+      const capitalId = CAPITAL_PROVINCE[nationId];
+      if (owned.length === 1) {
+        provinceArmies[owned[0].id] = totalArmy;
+        continue;
+      }
+      const capitalShare = Math.round(totalArmy * 0.6 * 10) / 10;
+      provinceArmies[capitalId] = capitalShare;
+      const otherProvinces = owned.filter((province) => province.id !== capitalId);
+      let remaining = totalArmy - capitalShare;
+      otherProvinces.forEach((province, index) => {
+        const share = index === otherProvinces.length - 1
+          ? remaining
+          : Math.round((remaining / (otherProvinces.length - index)) * 10) / 10;
+        provinceArmies[province.id] = share;
+        remaining -= share;
+      });
+    }
+    legacy.provinceArmies = legacy.provinceArmies ?? provinceArmies;
     legacy.version = GAME_STATE_VERSION;
     return legacy;
   }
