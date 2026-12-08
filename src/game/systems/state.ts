@@ -6,7 +6,7 @@ export const GAME_STATE_VERSION = 5;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
-function createCourtProfile(id: NationId): CourtProfile {
+export function createCourtProfile(id: NationId): CourtProfile {
   const profiles: Record<NationId, CourtProfile> = {
     daiviet: {
       rulerName: 'Lê Lợi', rulerTitle: 'Hoàng đế',
