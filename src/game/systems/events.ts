@@ -18,9 +18,9 @@ export const EVENTS: GameEvent[] = [
     description: 'Hoàng đế Lê Thái Tổ qua đời. Triều đình đứng trước thử thách kế vị, quyền lực của các đại thần phụ chính và sự ổn định của vương triều.',
     targetNations: ['daiviet'],
     choices: [
-      { id: 'lap-thai-tong', label: 'Tôn lập Lê Nguyên Long, củng cố chính thống', effects: { stability: 8, prestige: 8 }, courtModel: 'chief-minister' },
-      { id: 'hoi-dong-phu-chinh', label: 'Lập hội đồng phụ chính, chia quyền để tránh chuyên quyền', effects: { stability: 3, copperCash: -40 } },
-      { id: 'trao-quyen-tuong-quoc', label: 'Trao quyền lớn cho Tể tướng để giữ triều cục', effects: { stability: 5, prestige: -4 }, courtModel: 'chief-minister' },
+      { id: 'lap-thai-tong', label: 'Tôn lập Lê Nguyên Long, củng cố chính thống', effects: { stability: 8, prestige: 8 }, courtModel: 'chief-minister', rulerChange: { name: 'Lê Thái Tông', title: 'Hoàng đế', traits: { military: 62, politics: 70, wisdom: 66, ambition: 68, decisiveness: 64 } } },
+      { id: 'hoi-dong-phu-chinh', label: 'Lập hội đồng phụ chính, chia quyền để tránh chuyên quyền', effects: { stability: 3, copperCash: -40 }, rulerChange: { name: 'Lê Thái Tông', title: 'Hoàng đế', traits: { military: 62, politics: 70, wisdom: 66, ambition: 68, decisiveness: 64 } } },
+      { id: 'trao-quyen-tuong-quoc', label: 'Trao quyền lớn cho Tể tướng để giữ triều cục', effects: { stability: 5, prestige: -4 }, courtModel: 'chief-minister', rulerChange: { name: 'Lê Thái Tông', title: 'Hoàng đế', traits: { military: 62, politics: 70, wisdom: 66, ambition: 68, decisiveness: 64 } } },
     ],
   },
   {
@@ -29,9 +29,9 @@ export const EVENTS: GameEvent[] = [
     description: 'Một đại án chấn động triều đình xảy ra sau chuyến tuần du của nhà vua. Vụ việc đe dọa sinh mạng các công thần, uy tín triều đình và sự ổn định của triều Lê.',
     targetNations: ['daiviet'],
     choices: [
-      { id: 'dieu-tra-cong-khai', label: 'Mở cuộc điều tra công khai, bảo vệ phép nước', effects: { stability: -4, prestige: 8, copperCash: -60 } },
-      { id: 'de-dai-than-xu-ly', label: 'Giao cho đại thần xử lý kín để tránh rối loạn', effects: { stability: 3, prestige: -8 } },
-      { id: 'dung-lai-dai-an', label: 'Rà soát án lệnh, xem xét lại trách nhiệm các quan', effects: { stability: 6, copperCash: -90 } },
+      { id: 'dieu-tra-cong-khai', label: 'Mở cuộc điều tra công khai, bảo vệ phép nước', effects: { stability: -4, prestige: 8, copperCash: -60 }, rulerChange: { name: 'Lê Nhân Tông', title: 'Hoàng đế', traits: { military: 35, politics: 58, wisdom: 62, ambition: 42, benevolence: 78, decisiveness: 38 } } },
+      { id: 'de-dai-than-xu-ly', label: 'Giao cho đại thần xử lý kín để tránh rối loạn', effects: { stability: 3, prestige: -8 }, rulerChange: { name: 'Lê Nhân Tông', title: 'Hoàng đế', traits: { military: 35, politics: 58, wisdom: 62, ambition: 42, benevolence: 78, decisiveness: 38 } } },
+      { id: 'dung-lai-dai-an', label: 'Rà soát án lệnh, xem xét lại trách nhiệm các quan', effects: { stability: 6, copperCash: -90 }, rulerChange: { name: 'Lê Nhân Tông', title: 'Hoàng đế', traits: { military: 35, politics: 58, wisdom: 62, ambition: 42, benevolence: 78, decisiveness: 38 } } },
     ],
   },
   {
@@ -40,20 +40,30 @@ export const EVENTS: GameEvent[] = [
     description: 'Hoàng tử Lê Nghi Dân phát động chính biến, triều đình bị chia rẽ. Quân cấm vệ, quan văn và võ tướng phải lựa chọn đứng về phe nào.',
     targetNations: ['daiviet'],
     choices: [
-      { id: 'ung-ho-nghi-dan', label: 'Chấp nhận chính quyền mới để tránh nội chiến', effects: { stability: -12, prestige: -6, army: -4 } },
-      { id: 'bao-ve-trieu-dinh', label: 'Ủng hộ phe trung hưng, khôi phục dòng chính', effects: { stability: -6, army: -8, prestige: 10 } },
-      { id: 'thuong-luong-hoang-toc', label: 'Buộc hoàng tộc thương lượng để lập chính phủ hòa giải', effects: { stability: 2, copperCash: -120, prestige: -3 } },
+      { id: 'ung-ho-nghi-dan', label: 'Chấp nhận chính quyền mới để tránh nội chiến', effects: { stability: -12, prestige: -6, army: -4 }, rulerChange: { name: 'Lê Nghi Dân', title: 'Hoàng đế', traits: { military: 72, politics: 48, wisdom: 45, ambition: 92, benevolence: 30, suspicion: 82, decisiveness: 90 } } },
+      { id: 'bao-ve-trieu-dinh', label: 'Ủng hộ phe trung hưng, khôi phục dòng chính', effects: { stability: -6, army: -8, prestige: 10 }, rulerChange: { name: 'Lê Nghi Dân', title: 'Hoàng đế', traits: { military: 72, politics: 48, wisdom: 45, ambition: 92, benevolence: 30, suspicion: 82, decisiveness: 90 } } },
+      { id: 'thuong-luong-hoang-toc', label: 'Buộc hoàng tộc thương lượng để lập chính phủ hòa giải', effects: { stability: 2, copperCash: -120, prestige: -3 }, rulerChange: { name: 'Lê Nghi Dân', title: 'Hoàng đế', traits: { military: 72, politics: 48, wisdom: 45, ambition: 92, benevolence: 30, suspicion: 82, decisiveness: 90 } } },
     ],
   },
   {
     id: 'le-thanh-tong-1460', yearStart: 1460, yearEnd: 1460, scheduledYear: 1460, historical: true,
-    title: 'Lê Thánh Tông lên ngôi – cải tổ triều chính',
-    description: 'Lê Thánh Tông được tôn lập. Nhà vua đứng trước lựa chọn tiếp tục dựa vào một đại thần quyền lớn hay xây dựng cơ cấu Lục bộ, phân định rõ quyền hành văn trị và quân sự.',
+    title: 'Lê Thánh Tông lên ngôi',
+    description: 'Sau biến loạn, Lê Tư Thành được tôn lập, mở ra giai đoạn trị vì mới. Nhà vua cần củng cố hoàng quyền, ổn định triều thần và khôi phục kỷ cương.',
     targetNations: ['daiviet'],
     choices: [
-      { id: 'cai-to-luc-bo', label: 'Cải tổ theo mô hình Lục bộ, tăng quyền điều hành trực tiếp của vua', effects: { stability: 6, prestige: 10, copperCash: -100 }, courtModel: 'six-ministries' },
-      { id: 'giu-te-tuong', label: 'Tiếp tục duy trì Tể tướng dưới quyền vua', effects: { stability: 4, prestige: -2 }, courtModel: 'chief-minister' },
-      { id: 'can-bang-quyen-luc', label: 'Phân quyền cho Lục bộ nhưng giữ cơ chế phụ chính', effects: { stability: 8, copperCash: -70 }, courtModel: 'six-ministries' },
+      { id: 'cuong-hoa-hoang-quyen', label: 'Củng cố hoàng quyền và kỷ luật triều đình', effects: { stability: 8, prestige: 10 }, rulerChange: { name: 'Lê Thánh Tông', title: 'Hoàng đế', traits: { military: 76, politics: 94, economy: 88, wisdom: 96, ambition: 82, benevolence: 70, suspicion: 42, decisiveness: 90 } } },
+      { id: 'hoa-giai-quan-than', label: 'Hòa giải các phe phái, thu phục nhân tâm', effects: { stability: 12, copperCash: -80 }, rulerChange: { name: 'Lê Thánh Tông', title: 'Hoàng đế', traits: { military: 72, politics: 90, economy: 86, wisdom: 94, ambition: 76, benevolence: 82, suspicion: 35, decisiveness: 78 } } },
+    ],
+  },
+  {
+    id: 'cai-cach-luc-bo-1466', yearStart: 1466, yearEnd: 1466, scheduledYear: 1466, historical: true,
+    title: 'Cải cách hành chính – hoàn thiện Lục bộ',
+    description: 'Triều đình tiến hành cải cách bộ máy trung ương. Sáu bộ Lại, Hộ, Lễ, Binh, Hình, Công được kiện toàn, giúp nhà vua trực tiếp kiểm soát việc bổ nhiệm, tài chính, nghi lễ, quân sự, tư pháp và xây dựng.',
+    targetNations: ['daiviet'],
+    choices: [
+      { id: 'cai-to-luc-bo', label: 'Kiện toàn Lục bộ, phân định rõ chức trách', effects: { stability: 7, prestige: 12, copperCash: -120 }, courtModel: 'six-ministries' },
+      { id: 'giu-te-tuong', label: 'Giữ Tể tướng đứng đầu bá quan, cải tổ từng bước', effects: { stability: 5, prestige: 3 }, courtModel: 'chief-minister' },
+      { id: 'luc-bo-co-giam-sat', label: 'Kiện toàn Lục bộ và tăng quyền giám sát quan lại', effects: { stability: 10, copperCash: -150, prestige: 8 }, courtModel: 'six-ministries' },
     ],
   },
   {
@@ -142,6 +152,11 @@ export function applyEventEffects(state: GameState, nation: NationId, event: Gam
   if (choice.effects.army) ns.army = Math.max(5, ns.army + choice.effects.army);
   if (choice.effects.navy) ns.navy = Math.max(0, ns.navy + choice.effects.navy);
   if (choice.courtModel) state.courtModel = choice.courtModel;
+  if (choice.rulerChange && ns.court) {
+    ns.court.rulerName = choice.rulerChange.name;
+    ns.court.rulerTitle = choice.rulerChange.title;
+    if (choice.rulerChange.traits) ns.court.traits = { ...ns.court.traits, ...choice.rulerChange.traits };
+  }
   state.history.push({ year: state.currentYear, text: 'Sự kiện "' + event.title + '": ' + ns.name + ' chọn "' + choice.label + '".' });
   markEventResolved(state, event);
 }
