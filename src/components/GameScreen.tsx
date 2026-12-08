@@ -153,7 +153,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     flash(success ? 'Triều đình đã thi hành quyết sách.' : 'Không thể thi hành quyết sách này với tình hình hiện tại.');
   };
 
-  const handleRoyalExam = () => {
+  const handleAppointChancellor = (ministerId: string) => {\n    const nextState = JSON.parse(JSON.stringify(state)) as GameState;\n    const nextCourt = nextState.nations[nextState.playerNation].court;\n    const chosen = nextCourt?.ministers.find((minister) => minister.id === ministerId);\n    if (!nextCourt || !chosen) return;\n    nextCourt.chiefMinister = { ...chosen, office: 'Tể tướng / Tả tướng quốc' };\n    nextCourt.chancellorId = chosen.id;\n    nextState.courtModel = 'chief-minister';\n    onStateChange(nextState);\n    flash(`Đã chọn ${chosen.name} làm Tể tướng.`);\n  };\n\n  const handleRoyalExam = () => {
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const candidates = conductRoyalExam(nextState);
     if (candidates.length) onStateChange(nextState);
@@ -471,7 +471,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 </section>
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
                   <p className="font-semibold">Bộ máy quản trị địa phương</p>
-                  <p className="mt-1 text-[11px] text-[#8a7355]">{state.currentYear < 1466 ? 'Mô hình đầu Lê: 5 đạo; lộ, phủ, trấn, châu; dưới nữa là huyện, xã và thôn.' : 'Mô hình cải cách: 13 đạo thừa tuyên và phủ Trung Đô; ba ty cùng phụ trách hành chính, quân sự và giám sát.'}</p>
+                  <p className="mt-1 text-[11px] text-[#8a7355]">{state.currentYear < 1466 ? 'Mô hình đầu Lê: 5 đạo; lộ, phủ, trấn, châu; dưới nữa là huyện, xã và thôn.' : state.currentYear < 1471 ? 'Từ 1466: 12 đạo thừa tuyên và phủ Trung Đô; ba ty cùng phụ trách hành chính, quân sự và giám sát.' : 'Từ 1471: 13 đạo thừa tuyên và phủ Trung Đô; ba ty cùng phụ trách hành chính, quân sự và giám sát.'}</p>
                   <p className="mt-1 text-[11px] text-[#6b543c]">Quan địa phương tự quản việc thường nhật theo năng lực và phẩm chất. Triều đình có thể thanh tra, thay quan hoặc điều chỉnh chính sách.</p>
                 </section>
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
@@ -746,7 +746,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <span>Tài chính trị {governor.civilSkill}</span><span>Quân sự {governor.militarySkill}</span>
                     <span>Liêm chính {governor.integrity}</span><span>Trung thành {governor.loyalty}</span>
                   </div>
-                  {admin && <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+                  {state.currentYear >= 1466 && governor.threeTy && <div className="mt-2 border-t border-[#d0bd96] pt-2 text-[10px]">\n                    <p className="font-semibold">Ba ty địa phương</p>\n                    <p>Thừa tuyên ty · {governor.threeTy.thuaTuyen.name} · năng lực {governor.threeTy.thuaTuyen.skill}</p>\n                    <p>Đô tổng binh sứ ty · {governor.threeTy.doTongBinh.name} · năng lực {governor.threeTy.doTongBinh.skill}</p>\n                    <p>Hiến sát ty · {governor.threeTy.hienSat.name} · năng lực {governor.threeTy.hienSat.skill}</p>\n                  </div>}\n                  {admin && <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
                     <span>Trật tự {admin.order.toFixed(0)}</span><span>Phồn vinh {admin.prosperity.toFixed(0)}</span>
                     <span>Tham nhũng {admin.corruption.toFixed(0)}</span><span>Thuế {admin.taxRate}%</span>
                   </div>}
