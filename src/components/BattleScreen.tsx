@@ -108,8 +108,8 @@ export default function BattleScreen(props: Props) {
     setEvent(attacker.kind === 'cavalry' ? 'Kỵ binh xung phong đánh thốc vào đội hình địch!' : attacker.kind === 'elephant' ? 'Tượng binh phá vỡ hàng ngũ đối phương!' : 'Quân ta đã khai hỏa.');
     if (!next.some(u => u.side === 'enemy')) finish('victory', next);
   };
-  const useSkill = (skill: 'inspire' | 'ambush' | 'charge') => {
-    if (skillUsed || phase !== 'player') return;
+  const useSkill = (skill: 'inspire' | 'ambush' | 'charge' | 'defence') => {
+    if (skillUsed) return;
     setSkillUsed(true);
     if (skill === 'inspire') {
       setMoraleBuff(true);
@@ -118,6 +118,9 @@ export default function BattleScreen(props: Props) {
     } else if (skill === 'ambush') {
       setTactic('ambush');
       setEvent('Chủ soái ra lệnh phục kích: quân ẩn trong rừng được tăng sức đánh.');
+    } else if (skill === 'defence') {
+      setTactic('defence');
+      setEvent('Chủ soái hạ lệnh giữ trận tuyến, củng cố thế phòng ngự.');
     } else if (skill === 'defence') {
       setTactic('defence');
       setEvent('Chủ soái hạ lệnh giữ trận tuyến, củng cố thế phòng ngự.');
