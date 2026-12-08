@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { NATIONS } from '@/game/data/nations';
 import { hexColor } from '@/game/selectors';
-import type { NationId } from '@/game/types';
+import type { GameMode, NationId } from '@/game/types';
 
 interface Props {
-  onStart: (nation: NationId) => void;
+  onStart: (nation: NationId, mode: GameMode) => void;
   onBack: () => void;
   hasSaves: boolean;
   onLoadGame: () => void;
@@ -12,6 +12,7 @@ interface Props {
 
 export default function NationSelect({ onStart, onBack, hasSaves, onLoadGame }: Props) {
   const [picked, setPicked] = useState<NationId>('daiviet');
+  const [mode, setMode] = useState<GameMode>('historical');
   const selected = NATIONS.find((n) => n.id === picked)!;
 
   return (
@@ -23,10 +24,24 @@ export default function NationSelect({ onStart, onBack, hasSaves, onLoadGame }: 
         >
           ← Về menu chính
         </button>
-        <h1 className="mt-4 text-4xl font-bold tracking-wide">Chọn quốc gia</h1>
+        <h1 className="mt-4 text-4xl font-bold tracking-wide">Thiết lập chiến dịch</h1>
         <p className="mt-2 text-[#6b543c]">Năm 1428 — bảng phương vị Đông Nam Á sau khi quân Minh rút.</p>
 
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section className="mt-6 rounded-lg border-2 border-[#c4ab7a] bg-[#eee3c8] p-4">
+          <h2 className="text-lg font-bold">Chọn chế độ chơi</h2>
+          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <button onClick={() => setMode('historical')} className={`rounded-lg border-2 p-4 text-left transition-all ${mode === 'historical' ? 'border-[#8b5a2b] bg-[#f7efd9] shadow' : 'border-[#c4ab7a] bg-[#e6d8b5]'}`}>
+              <span className="font-bold text-lg">📜 Theo lịch sử</span>
+              <p className="mt-1 text-sm text-[#6b543c]">Các mốc lớn diễn ra theo niên đại. Bạn vẫn được chọn quyết sách để tạo nhánh lịch sử khác.</p>
+            </button>
+            <button onClick={() => setMode('sandbox')} className={`rounded-lg border-2 p-4 text-left transition-all ${mode === 'sandbox' ? 'border-[#8b5a2b] bg-[#f7efd9] shadow' : 'border-[#c4ab7a] bg-[#e6d8b5]'}`}>
+              <span className="font-bold text-lg">🌏 Tự do</span>
+              <p className="mt-1 text-sm text-[#6b543c]">Không ép buộc sự kiện lịch sử. Các quốc gia tự phát triển, kết giao, tranh chấp và thay đổi cục diện.</p>
+            </button>
+          </div>
+        </section>
+        <h2 className="mt-8 text-2xl font-bold">Chọn quốc gia</h2>
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           {NATIONS.map((n) => {
             const active = n.id === picked;
             return (
@@ -64,10 +79,10 @@ export default function NationSelect({ onStart, onBack, hasSaves, onLoadGame }: 
 
         <div className="mt-8 flex items-center gap-4">
           <button
-            onClick={() => onStart(picked)}
+            onClick={() => onStart(picked, mode)}
             className="px-8 py-3 rounded bg-[#7d9b5e] text-white font-semibold tracking-wide hover:bg-[#6a8550] transition-colors shadow"
           >
-            Bắt đầu chiến dịch năm 1428
+            Bắt đầu chiến dịch năm 1428 ({mode === 'historical' ? 'Theo lịch sử' : 'Tự do'})
           </button>
           {hasSaves && (
             <button
