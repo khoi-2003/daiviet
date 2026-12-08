@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type Side = 'player' | 'enemy';
 type UnitKind = 'infantry' | 'archer' | 'cavalry' | 'elephant' | 'navy';
@@ -47,13 +47,13 @@ function makeBoard(fort: number): Tile[][] {
   }));
 }
 function makeArmy(side: Side, force: number, fort: number): Unit[] {
-  const base = Math.max(3, Math.min(6, Math.ceil(force / 4)));
+  const base = force <= 0 ? (fort > 0 ? 1 : 0) : Math.max(3, Math.min(6, Math.ceil(force / 4)));
   const kinds: UnitKind[] = ['infantry', 'archer', 'cavalry', ...(force >= 12 ? ['elephant' as const] : []), ...(force >= 16 ? ['navy' as const] : [])];
   return Array.from({ length: base }, (_, i) => {
     const kind = kinds[i % kinds.length];
     const hp = clamp(Math.round(force / base / 2), 2, 5);
     const x = kind === 'navy' ? 4 : 1 + i;
-    const y = kind === 'navy' ? (side === 'player' ? 5 : 2) : side === 'player' ? 6 : (fort > 0 ? 1 : 0);
+    const y = kind === 'navy' ? (fort > 0 ? 2 : 5) : fort > 0 ? 1 : 6;
     return { id: side + '-' + i, side, kind, x, y, hp, maxHp: hp, moved: false, attacked: false, morale: 70 };
   });
 }
@@ -73,6 +73,10 @@ export default function BattleScreen(props: Props) {
   const playerHp = playerAlive.reduce((n, u) => n + u.hp, 0);
   const enemyHp = enemyAlive.reduce((n, u) => n + u.hp, 0);
   const weatherHint = weather === 'Mưa lớn' ? 'Cung binh giảm tầm bắn; đường lầy khó cơ động.' : weather === 'Sương mù' ? 'Cung binh giảm tầm bắn, khó phát hiện quân mai phục.' : weather === 'Nắng gắt' ? 'Sĩ khí giảm nhẹ nếu kéo dài trận đánh.' : 'Không có bất lợi thời tiết đáng kể.';
+  useEffect(() => {
+    if (enemyAlive.length === 0) finish('victory');
+    else if (playerAlive.length === 0) finish('defeat');
+  }, [enemyAlive.length, playerAlive.length]);
   const finish = (outcome: BattleResult['outcome'], nextUnits = units) => {
     const lost = (side: Side) => {
       const original = side === 'player' ? Math.max(1, props.playerForce) : Math.max(1, props.enemyForce);
