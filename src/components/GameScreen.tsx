@@ -1063,6 +1063,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           playerSkill={state.playerNation === activeBattle.attacker ? activeBattle.attackerSkill : activeBattle.defenderSkill}
           enemyGeneral={state.playerNation === activeBattle.attacker ? activeBattle.defenderGeneral : activeBattle.attackerGeneral}
           enemySkill={state.playerNation === activeBattle.attacker ? activeBattle.defenderSkill : activeBattle.attackerSkill}
+          playerTemperament={state.playerNation === activeBattle.attacker ? activeBattle.attackerTemperament : activeBattle.defenderTemperament}
           enemyTemperament={state.playerNation === activeBattle.attacker ? activeBattle.defenderTemperament : activeBattle.attackerTemperament}
           onFinish={handleBattleFinish}
         />
