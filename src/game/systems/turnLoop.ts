@@ -3,6 +3,7 @@ import { tickDiplomacy } from './diplomacy';
 import { runAiTurn } from './ai';
 import { NATIONS } from '../data/nations';
 import type { GameState, NationId } from '../types';
+import { runPlayerAdministration, completeRulerActivity } from './governance';
 
 export interface TickResult {
   monthsAdvanced: number;

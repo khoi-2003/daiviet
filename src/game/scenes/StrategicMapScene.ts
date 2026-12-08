@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { MAP_HEIGHT, MAP_WIDTH, MOUNTAINS, PROVINCES, RIVERS, SEA_AREA } from '../data/nations';
 import { NATION_LABEL, PALETTE } from '../theme';
+import { SETTLEMENTS_BY_PROVINCE } from '../data/settlements';
 import type { GameState, NationId } from '../types';
 
 export interface MapSceneCallbacks {
@@ -31,6 +32,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private selectedId: string | null = null;
   private hoveredId: string | null = null;
   private labelPool: Phaser.GameObjects.Text[] = [];
+  private detailPool: { label: Phaser.GameObjects.Text; minZoom: number }[] = [];
   private paperTextureKey = 'parchment';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
@@ -49,6 +51,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.selectedId = null;
     this.hoveredId = null;
     this.labelPool = [];
+    this.detailPool = [];
   }
 
   preload(): void {
@@ -186,6 +189,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
     // Labels + borders drawn last so they sit on top
     this.addProvinceLabels(world);
+    this.addSettlementLabels(world);
     this.drawBorders(world);
 
     this.setupCamera();
@@ -308,6 +312,35 @@ export class StrategicMapScene extends Phaser.Scene {
     }
   }
 
+  private addSettlementLabels(world: Phaser.GameObjects.Container): void {
+    for (const province of PROVINCES) {
+      const settlements = SETTLEMENTS_BY_PROVINCE[province.id] ?? [];
+      settlements.forEach((settlement, index) => {
+        const local = settlement.kind === 'village';
+        const x = province.center.x + ((index % 2) ? 30 : -30);
+        const y = province.center.y + 22 + Math.floor(index / 2) * 13;
+        const label = this.add.text(x, y, settlement.name, {
+          fontFamily: 'Georgia, serif',
+          fontSize: local ? '8px' : '9px',
+          color: local ? '#6c5a3c' : '#5b321e',
+          backgroundColor: '#e6d8b5cc',
+          padding: { x: 2, y: 1 },
+          align: 'center',
+          wordWrap: { width: 90 },
+        }).setOrigin(0.5).setResolution(2);
+        label.setDepth(4);
+        label.setVisible(false);
+        world.add(label);
+        this.detailPool.push({ label, minZoom: local ? 2.15 : 1.45 });
+      });
+    }
+  }
+
+  private refreshMapDetail(zoom: number): void {
+    this.detailPool.forEach(({ label, minZoom }) => label.setVisible(zoom >= minZoom));
+    this.labelPool.forEach((label) => label.setVisible(this.layers.labels && zoom < 2.15));
+  }
+
   private drawBorders(world: Phaser.GameObjects.Container): void {
     const g = this.add.graphics();
     g.lineStyle(3, PALETTE.ink, 0.55);
@@ -327,7 +360,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
   setLayers(next: Partial<{ labels: boolean; borders: boolean; terrain: boolean }>): void {
     this.layers = { ...this.layers, ...next };
-    this.labelPool.forEach((l) => l.setVisible(this.layers.labels));
+    this.labelPool.forEach((l) => l.setVisible(this.layers.labels && this.cameras.main.zoom < 2.15));
     this.borderGraphics?.setVisible(this.layers.borders);
     this.terrainContainer?.setVisible(this.layers.terrain);
   }
@@ -337,6 +370,7 @@ export class StrategicMapScene extends Phaser.Scene {
     cam.setBackgroundColor('#cdbf9a');
     cam.setBounds(WORLD_BOUNDS.x, WORLD_BOUNDS.y, WORLD_BOUNDS.width, WORLD_BOUNDS.height);
     cam.setZoom(1);
+    this.refreshMapDetail(cam.zoom);
 
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       const next = Phaser.Math.Clamp(cam.zoom - dy * 0.0015, MIN_ZOOM, MAX_ZOOM);

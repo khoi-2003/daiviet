@@ -6,6 +6,7 @@ import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
 import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
+import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision } from '@/game/systems/governance';
 import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
@@ -150,6 +151,46 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     const success = enactCouncilPolicy(nextState, nextState.playerNation, policyId);
     if (success) onStateChange(nextState);
     flash(success ? 'Triều đình đã thi hành quyết sách.' : 'Không thể thi hành quyết sách này với tình hình hiện tại.');
+  };
+
+  const handleMajorDecision = (edictId: string, approve: boolean) => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const success = resolveMajorDecision(nextState, edictId, approve);
+    if (success) onStateChange(nextState);
+    flash(success ? (approve ? 'Đã chuẩn y quyết sách trọng đại.' : 'Đã bác tấu trình.') : 'Không thể thực hiện quyết định này.');
+  };
+
+  const handleAppointChancellor = (ministerId: string) => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const nextCourt = nextState.nations[nextState.playerNation].court;
+    const chosen = nextCourt?.ministers.find((minister) => minister.id === ministerId);
+    if (!nextCourt || !chosen) return;
+    nextCourt.chiefMinister = { ...chosen, office: 'Tể tướng / Tả tướng quốc' };
+    nextCourt.chancellorId = chosen.id;
+    nextState.courtModel = 'chief-minister';
+    onStateChange(nextState);
+    flash(`Đã chọn ${chosen.name} làm Tể tướng.`);
+  };
+
+  const handleRoyalExam = () => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const candidates = conductRoyalExam(nextState);
+    if (candidates.length) onStateChange(nextState);
+    flash(candidates.length ? 'Đã tổ chức khoa thi, có 5 sĩ tử vào danh sách chờ khảo xét.' : 'Không đủ kinh phí hoặc chưa thể mở khoa thi.');
+  };
+
+  const handleAppointCandidate = (candidateId: string) => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const success = appointExamCandidate(nextState, candidateId);
+    if (success) onStateChange(nextState);
+    flash(success ? 'Đã bổ nhiệm nhân tài vào triều đình.' : 'Không thể bổ nhiệm ứng viên này.');
+  };
+
+  const handleRulerActivity = (activity: 'retreat' | 'martial' | 'strategy' | 'statecraft') => {
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const success = performRulerActivity(nextState, activity);
+    if (success) onStateChange(nextState);
+    flash(success ? 'Nhà vua bắt đầu thời gian tu dưỡng.' : 'Nhà vua đang bận hoặc quốc khố không đủ chi phí.');
   };
 
   const handleRecruit = (kind: 'army' | 'navy') => {
@@ -419,6 +460,40 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   </div>
                 </section>
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="font-semibold">Sinh hoạt và tu dưỡng của nhà vua</p>
+                  <p className="mt-1 text-[11px] text-[#8a7355]">Mỗi hoạt động tiêu hao 60 tiền đồng. Kết quả hoàn tất sau 1–2 tháng; trong thời gian đó triều đình vẫn tự điều hành.</p>
+                  {court?.rulerActivity ? <p className="mt-2 rounded bg-[#f7efd9] p-2 text-xs">Đang thực hiện: {({retreat:'Tĩnh dưỡng',martial:'Luyện võ',strategy:'Học binh pháp',statecraft:'Nghiên cứu chính vụ'} as Record<string,string>)[court.rulerActivity.activity]} · còn {court.rulerActivity.monthsRemaining} tháng</p> : (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button onClick={() => handleRulerActivity('retreat')} className="rounded bg-[#7d9b5e] p-2 text-xs text-white">Nghỉ dưỡng tâm tính</button>
+                      <button onClick={() => handleRulerActivity('martial')} className="rounded bg-[#9b4938] p-2 text-xs text-white">Luyện võ</button>
+                      <button onClick={() => handleRulerActivity('strategy')} className="rounded bg-[#8b6b42] p-2 text-xs text-white">Học binh pháp</button>
+                      <button onClick={() => handleRulerActivity('statecraft')} className="rounded bg-[#536d83] p-2 text-xs text-white">Học trị quốc</button>
+                    </div>
+                  )}
+                </section>
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold">Khoa thi và tuyển chọn hiền tài</p>
+                    <button onClick={handleRoyalExam} disabled={player.resources.copperCash < 120} className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white disabled:opacity-40">Mở khoa thi · 120 đồng</button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#8a7355]">Ứng viên có tài năng, liêm chính, trung thành, tham vọng và sở trường riêng. Vua trực tiếp khảo xét rồi quyết định bổ nhiệm.</p>
+                  <div className="mt-2 space-y-2">
+                    {(court?.examCandidates ?? []).map((candidate) => (
+                      <div key={candidate.id} className="rounded bg-[#f7efd9] p-2">
+                        <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{candidate.name}</span><span className="text-[10px] text-[#8a7355]">Tài năng {candidate.talent}</span></div>
+                        <p className="text-[10px] text-[#6b543c]">Liêm chính {candidate.integrity} · Trung thành {candidate.loyalty} · Tham vọng {candidate.ambition} · Sở trường {candidate.specialty}</p>
+                        <button onClick={() => handleAppointCandidate(candidate.id)} className="mt-1 rounded border border-[#9b835e] px-2 py-1 text-[10px]">Khảo xét và bổ nhiệm</button>
+                      </div>
+                    ))}
+                    {!(court?.examCandidates?.length) && <p className="text-xs text-[#8a7355]">Chưa có sĩ tử chờ khảo xét.</p>}
+                  </div>
+                </section>
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="font-semibold">Bộ máy quản trị địa phương</p>
+                  <p className="mt-1 text-[11px] text-[#8a7355]">{state.currentYear < 1466 ? 'Mô hình đầu Lê: 5 đạo; lộ, phủ, trấn, châu; dưới nữa là huyện, xã và thôn.' : state.currentYear < 1471 ? 'Từ 1466: 12 đạo thừa tuyên và phủ Trung Đô; ba ty cùng phụ trách hành chính, quân sự và giám sát.' : 'Từ 1471: 13 đạo thừa tuyên và phủ Trung Đô; ba ty cùng phụ trách hành chính, quân sự và giám sát.'}</p>
+                  <p className="mt-1 text-[11px] text-[#6b543c]">Quan địa phương tự quản việc thường nhật theo năng lực và phẩm chất. Triều đình có thể thanh tra, thay quan hoặc điều chỉnh chính sách.</p>
+                </section>
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs text-[#8a7355]">Tư chất và mục tiêu của hoàng đế</p>
                     <span className="rounded bg-[#7d9b5e] px-2 py-0.5 text-[10px] text-white">{state.mode === 'historical' ? 'Lịch sử' : 'Tự do'}</span>
@@ -525,6 +600,24 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     </div>
                   )}
                   {state.rulerStatus === 'wounded' && <p className="mt-2 text-xs text-[#9b4938]">Nhà vua đang dưỡng thương sau biến cố.</p>}
+                </section>
+                <section className="rounded border-2 border-[#a77c43] bg-[#f1e5c8] p-3">
+                  <p className="font-semibold">Đại sự chờ hoàng đế chuẩn y</p>
+                  <p className="mt-1 text-[11px] text-[#8a7355]">NPC được tự quyết việc thường nhật. Chiến tranh, nghị hòa và cải cách lớn phải do người chơi phê chuẩn.</p>
+                  <div className="mt-2 space-y-2">
+                    {(court?.pendingEdicts ?? []).map((edict) => (
+                      <div key={edict.id} className="rounded border border-[#c4ab7a] bg-[#f7efd9] p-2">
+                        <p className="text-xs font-bold">{edict.title}</p>
+                        <p className="mt-1 text-[11px] text-[#6b543c]">{edict.description}</p>
+                        <p className="mt-1 text-[10px] text-[#8a7355]">Tấu trình: {edict.proposedBy} · Rủi ro {edict.risk}/100</p>
+                        <div className="mt-2 flex gap-2">
+                          <button onClick={() => handleMajorDecision(edict.id, true)} className="rounded bg-[#7d9b5e] px-2 py-1 text-[10px] text-white">Chuẩn y</button>
+                          <button onClick={() => handleMajorDecision(edict.id, false)} className="rounded border border-[#9b835e] px-2 py-1 text-[10px]">Bác bỏ</button>
+                        </div>
+                      </div>
+                    ))}
+                    {!(court?.pendingEdicts?.length) && <p className="text-xs text-[#8a7355]">Hiện không có đại sự chờ phê chuẩn.</p>}
+                  </div>
                 </section>
                 <section>
                   <p className="font-semibold mb-1">Tấu nghị và quyết sách</p>
@@ -680,6 +773,28 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   </div>
                 ))}
               </dl>
+              {state.localGovernors?.[provinceInfo.province.id] && (() => {
+                const governor = state.localGovernors[provinceInfo.province.id];
+                const admin = state.provinceAdministration?.[provinceInfo.province.id];
+                return <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="font-semibold">Quan cai quản địa phương</p>
+                  <p className="mt-1 text-sm font-semibold">{governor.office}: {governor.name}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+                    <span>Tài chính trị {governor.civilSkill}</span><span>Quân sự {governor.militarySkill}</span>
+                    <span>Liêm chính {governor.integrity}</span><span>Trung thành {governor.loyalty}</span>
+                  </div>
+                  {state.currentYear >= 1466 && governor.threeTy && <div className="mt-2 border-t border-[#d0bd96] pt-2 text-[10px]">
+                    <p className="font-semibold">Ba ty địa phương</p>
+                    <p>Thừa tuyên ty · {governor.threeTy.thuaTuyen.name} · năng lực {governor.threeTy.thuaTuyen.skill}</p>
+                    <p>Đô tổng binh sứ ty · {governor.threeTy.doTongBinh.name} · năng lực {governor.threeTy.doTongBinh.skill}</p>
+                    <p>Hiến sát ty · {governor.threeTy.hienSat.name} · năng lực {governor.threeTy.hienSat.skill}</p>
+                  </div>}
+                  {admin && <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+                    <span>Trật tự {admin.order.toFixed(0)}</span><span>Phồn vinh {admin.prosperity.toFixed(0)}</span>
+                    <span>Tham nhũng {admin.corruption.toFixed(0)}</span><span>Thuế {admin.taxRate}%</span>
+                  </div>}
+                </section>;
+              })()}
               <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
                 <p className="font-semibold mb-2">Thành, trấn và thôn</p>
                 <div className="space-y-2">

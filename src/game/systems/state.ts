@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { CourtProfile, DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 7;
+export const GAME_STATE_VERSION = 8;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -60,6 +60,7 @@ export function createCourtProfile(id: NationId): CourtProfile {
     },
   };
   const profile = JSON.parse(JSON.stringify(profiles[id])) as CourtProfile;
+  profile.governmentModel = 'chancellor';
   profile.chiefMinister = {
     id: id + '-chief',
     name: id === 'daiviet' ? 'Lê Sát' : 'Đại thần phụ chính',
@@ -145,6 +146,31 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     court.longTermGoal = 'stability';
   }
 
+  const localGovernors: NonNullable<GameState['localGovernors']> = {};
+  const provinceAdministration: NonNullable<GameState['provinceAdministration']> = {};
+  for (const [index, province] of PROVINCES.entries()) {
+    const governorName = provinceOwners[province.id] === 'daiviet'
+      ? ['Nguyễn Văn An', 'Trần Công', 'Lê Bá', 'Phạm Hữu', 'Đỗ Cảnh'][index % 5]
+      : ['Quan trấn thủ', 'Đại thần địa phương', 'Tướng giữ thành'][index % 3];
+    localGovernors[province.id] = {
+      id: 'governor-' + province.id,
+      provinceId: province.id,
+      name: governorName,
+      office: province.isCapital ? 'Quan coi kinh thành' : province.fortLevel > 0 ? 'Thành thủ úy / quan trấn thủ' : campaignEra < 1466 ? 'An phủ sứ / quan cai trị lộ' : 'Tri phủ / quan cai trị địa phương',
+      civilSkill: 55 + (index * 7 % 35),
+      militarySkill: 48 + (index * 11 % 42),
+      integrity: 55 + (index * 5 % 40),
+      loyalty: 60 + (index * 3 % 35),
+      ambition: 25 + (index * 9 % 55),
+      threeTy: {
+        thuaTuyen: { name: 'Thừa tuyên sứ ' + governorName, skill: 55 + (index * 7 % 35) },
+        doTongBinh: { name: 'Đô tổng binh ' + governorName, skill: 48 + (index * 11 % 42) },
+        hienSat: { name: 'Hiến sát ' + governorName, skill: 60 + (index * 5 % 35) },
+      },
+    };
+    provinceAdministration[province.id] = { taxRate: 10, order: 65, prosperity: 55, corruption: 20 };
+  }
+
   const diplomacy: Record<string, DiplomaticState> = {};
   for (let i = 0; i < OTHER_NATIONS.length; i++) {
     for (let j = i + 1; j < OTHER_NATIONS.length; j++) {
@@ -173,6 +199,10 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     provinceOwners,
     provinceArmies,
     provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),
+    localGovernors,
+    provinceAdministration,
+    administrativeReform: campaignEra >= 1471 ? 'thirteen-circuits' : campaignEra >= 1466 ? 'twelve-circuits' : 'five-circuits',
+    mapDetailLevel: 'regional',
     diplomacy,
     history: [
       {

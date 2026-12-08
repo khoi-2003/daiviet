@@ -73,6 +73,10 @@ export function loadGame(slotId: string): GameState | undefined {
       difficulty?: GameState['difficulty'];
       rulerJourney?: GameState['rulerJourney'];
       rulerStatus?: GameState['rulerStatus'];
+      localGovernors?: GameState['localGovernors'];
+      provinceAdministration?: GameState['provinceAdministration'];
+      administrativeReform?: GameState['administrativeReform'];
+      mapDetailLevel?: GameState['mapDetailLevel'];
     };
 
     if (slot.data.version === 1) {
@@ -136,6 +140,17 @@ export function loadGame(slotId: string): GameState | undefined {
     legacy.campaignEra = legacy.campaignEra ?? 1428;
     legacy.difficulty = legacy.difficulty ?? 'normal';
     legacy.rulerStatus = legacy.rulerStatus ?? 'healthy';
+    legacy.localGovernors = legacy.localGovernors ?? Object.fromEntries(PROVINCES.map((province, index) => [province.id, { id: 'governor-' + province.id, provinceId: province.id, name: ['Nguyễn Văn An', 'Trần Công', 'Lê Bá', 'Phạm Hữu', 'Đỗ Cảnh'][index % 5], office: province.isCapital ? 'Quan coi kinh thành' : 'Tri phủ / quan trấn thủ', civilSkill: 60, militarySkill: 55, integrity: 65, loyalty: 70, ambition: 40, threeTy: { thuaTuyen: { name: 'Thừa tuyên sứ', skill: 60 }, doTongBinh: { name: 'Đô tổng binh', skill: 55 }, hienSat: { name: 'Hiến sát', skill: 65 } } }]));
+    legacy.provinceAdministration = legacy.provinceAdministration ?? Object.fromEntries(PROVINCES.map((province) => [province.id, { taxRate: 10, order: 65, prosperity: 55, corruption: 20 }]));
+    legacy.administrativeReform = legacy.administrativeReform ?? (legacy.currentYear >= 1471 ? 'thirteen-circuits' : legacy.currentYear >= 1466 ? 'twelve-circuits' : 'five-circuits');
+    legacy.mapDetailLevel = legacy.mapDetailLevel ?? 'regional';
+    for (const nation of Object.values(legacy.nations)) {
+      if (nation.court) {
+        nation.court.examCandidates = nation.court.examCandidates ?? [];
+        nation.court.pendingEdicts = nation.court.pendingEdicts ?? [];
+        nation.court.governmentModel = nation.court.governmentModel ?? 'chancellor';
+      }
+    }
     legacy.version = GAME_STATE_VERSION;
     return legacy as GameState;
   }

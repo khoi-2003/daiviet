@@ -42,6 +42,47 @@ export interface CourtMinister {
   branch?: 'civil' | 'military';
 }
 
+export interface LocalGovernor {
+  id: string;
+  provinceId: string;
+  name: string;
+  office: string;
+  civilSkill: number;
+  militarySkill: number;
+  integrity: number;
+  loyalty: number;
+  ambition: number;
+  threeTy?: {
+    thuaTuyen: { name: string; skill: number };
+    doTongBinh: { name: string; skill: number };
+    hienSat: { name: string; skill: number };
+  };
+}
+
+export interface ExamCandidate {
+  id: string;
+  name: string;
+  talent: number;
+  integrity: number;
+  loyalty: number;
+  ambition: number;
+  specialty: MinisterRole;
+}
+
+export interface PendingEdict {
+  id: string;
+  title: string;
+  description: string;
+  category: 'war' | 'peace' | 'tax' | 'reform' | 'appointment';
+  proposedBy: string;
+  risk: number;
+}
+
+export interface RulerActivity {
+  activity: 'retreat' | 'martial' | 'strategy' | 'statecraft';
+  monthsRemaining: number;
+}
+
 export interface CourtProfile {
   rulerName: string;
   rulerTitle: string;
@@ -50,6 +91,11 @@ export interface CourtProfile {
   chiefMinister?: CourtMinister;
   longTermGoal: 'prosperity' | 'expansion' | 'security' | 'influence' | 'stability';
   lastDecision?: string;
+  examCandidates?: ExamCandidate[];
+  pendingEdicts?: PendingEdict[];
+  rulerActivity?: RulerActivity;
+  chancellorId?: string;
+  governmentModel?: 'chancellor' | 'six-ministries';
 }
 
 export interface NationState {
@@ -151,6 +197,10 @@ export interface GameState {
   provinceOwners: Record<string, NationId>;
   provinceArmies: Record<string, number>;
   provinceBuildings: Record<string, ProvinceBuilding[]>;
+  localGovernors?: Record<string, LocalGovernor>;
+  provinceAdministration?: Record<string, { taxRate: number; order: number; prosperity: number; corruption: number }>;
+  administrativeReform?: 'five-circuits' | 'twelve-circuits' | 'thirteen-circuits';
+  mapDetailLevel?: 'world' | 'regional' | 'local';
   diplomacy: Record<string, DiplomaticState>;
   history: LogEntry[];
 }
