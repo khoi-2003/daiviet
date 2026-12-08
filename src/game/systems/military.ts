@@ -122,14 +122,16 @@ export function resolveBattle(
 
   const defencePower = defendingGarrison * 1.2 + (province.fortLevel + fortressLevel) * 15 + 20;
   const attackPower = attackingGarrison * 1.1 + 15 + smithyLevels * 2;
-  const attackerLosses = Math.min(attackingGarrison, Math.max(1, Math.round(defendingGarrison * 0.12)));
+  const attackerLosses = defendingGarrison > 0
+    ? Math.min(attackingGarrison, Math.max(1, Math.round(defendingGarrison * 0.12)))
+    : 0;
   const defenderLosses = Math.min(defendingGarrison, Math.round(attackingGarrison * 0.1));
 
   state.provinceArmies[sourceId] = attackingGarrison - attackerLosses;
   state.provinceArmies[provinceId] = defendingGarrison - defenderLosses;
 
   if (attackPower > defencePower) {
-    const survivors = Math.max(1, state.provinceArmies[sourceId]);
+    const survivors = Math.max(0, state.provinceArmies[sourceId]);
     state.provinceArmies[sourceId] = 0;
     state.provinceOwners[provinceId] = attacker;
     state.provinceArmies[provinceId] = survivors;
