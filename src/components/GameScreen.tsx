@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight,
+  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight, BookOpen,
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import BattleScreen from './BattleScreen';
@@ -19,6 +19,7 @@ import { saveGame } from '@/game/systems/save';
 import { advanceMonth } from '@/game/systems/turnLoop';
 import { BUILDING_DEFINITIONS, buildProvinceBuilding } from '@/game/systems/buildings';
 import { getProvinceInfo, hexColor, NATION_LABEL, RELATION_LABEL, TERRAIN_LABEL } from '@/game/selectors';
+import { commandCapacity, MINISTRY_INFO, TECHNOLOGIES, researchTechnology, type MinistryTrack } from '@/game/systems/technology';
 import type { BuildingType, GameEvent, GameState, NationId } from '@/game/types';
 
 interface Props {
@@ -27,8 +28,8 @@ interface Props {
   onExit: () => void;
 }
 
-type LeftTab = 'nation' | 'court' | 'diplomacy' | 'log';
-type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; fortLevel: number; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number; attackerTemperament?: string; defenderTemperament?: string };
+type LeftTab = 'nation' | 'court' | 'technology' | 'diplomacy' | 'log';
+type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; attackerCommandCapacity: number; defenderCommandCapacity: number; fortLevel: number; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number; attackerTemperament?: string; defenderTemperament?: string };
 
 export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null);
@@ -441,6 +442,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               [
                 ['nation', 'Quốc gia', Crown],
                 ['court', 'Triều đình', Users],
+                ['technology', 'Công nghệ', BookOpen],
                 ['diplomacy', 'Ngoại giao', ScrollText],
                 ['log', 'Sử sách', MapIcon],
               ] as const
@@ -760,6 +762,48 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   </div>
                 </section>
               </div>
+            )}
+
+
+            {leftTab === 'technology' && (
+              <section className="space-y-3">
+                <div>
+                  <p className="font-semibold text-base">Bách khoa triều chính</p>
+                  <p className="mt-1 text-xs text-[#6b543c]">Sáu bộ phụ trách sáu nhánh nghiên cứu. Nghiên cứu tiêu tốn tiền đồng và lương thực; các cấp sau cần hoàn thành tiền đề.</p>
+                </div>
+                {(['personnel', 'finance', 'rites', 'military', 'justice', 'works'] as MinistryTrack[]).map((ministry) => (
+                  <section key={ministry} className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                    <h3 className="font-bold text-[#4a3826]">{MINISTRY_INFO[ministry].name}</h3>
+                    <p className="mb-2 text-[11px] text-[#8a7355]">{MINISTRY_INFO[ministry].focus}</p>
+                    <div className="space-y-2">
+                      {TECHNOLOGIES.filter(tech => tech.ministry === ministry).map(tech => {
+                        const level = state.technologies?.[tech.id] ?? 0;
+                        const copperCost = 180 + level * 140;
+                        const riceCost = 25 + level * 15;
+                        const locked = tech.prerequisites?.some(id => (state.technologies?.[id] ?? 0) < 1) ?? false;
+                        return <div key={tech.id} className="border-t border-[#d2c19a] pt-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold">{tech.name} · cấp {level}/{tech.maxLevel}</p>
+                              <p className="mt-0.5 text-[11px] text-[#6b543c]">{tech.description}</p>
+                              {locked && <p className="mt-1 text-[10px] text-[#9b5138]">Chưa đủ nghiên cứu tiền đề</p>}
+                            </div>
+                            <button disabled={level >= tech.maxLevel || locked || player.resources.copperCash < copperCost || player.resources.rice < riceCost} onClick={() => {
+                              const next = JSON.parse(JSON.stringify(state)) as GameState;
+                              const result = researchTechnology(next, tech.id);
+                              if (result.success) onStateChange(next);
+                              flash(result.message);
+                            }} className="shrink-0 rounded bg-[#6d7f4d] px-2 py-1 text-[10px] text-white disabled:cursor-not-allowed disabled:bg-[#b7aa8d]">
+                              {level >= tech.maxLevel ? 'Tối đa' : locked ? 'Khóa' : 'Nghiên cứu · ' + copperCost + 'đ / ' + riceCost + ' lúa'}
+                            </button>
+                          </div>
+                        </div>;
+                      })}
+                    </div>
+                  </section>
+                ))}
+                <p className="text-[10px] text-[#8a7355]">Hộ bộ tăng lúa, kho lương và thương thu; Binh bộ tăng hiệu quả quân; Lại bộ và một số nhánh Binh bộ tăng năng lực chỉ huy; Hình bộ và Công bộ mở chiến thuật dã chiến.</p>
+              </section>
             )}
 
             {leftTab === 'diplomacy' && (
