@@ -205,6 +205,20 @@ export function runPlayerAdministration(state: GameState): void {
   const nation = state.playerNation;
   const court = state.nations[nation].court;
   if (!court) return;
+  if (state.mode === 'historical' && nation === 'daiviet') {
+    const retired: Record<string, number> = { 'Lê Sát': 1437, 'Nguyễn Trãi': 1442, 'Nguyễn Xí': 1465, 'Đinh Liệt': 1471 };
+    court.ministers.forEach((minister) => {
+      const year = retired[minister.name];
+      if (year && state.currentYear > year && !minister.office?.startsWith('Đã ')) {
+        minister.office = `Đã rời triều (${year})`;
+        minister.historical = true;
+      }
+    });
+    if (state.currentYear >= 1465) {
+      const militaryMinister = court.ministers.find((minister) => minister.role === 'military' && !minister.office?.startsWith('Đã '));
+      if (militaryMinister?.name === 'Nguyễn Xí') { militaryMinister.name = 'Đinh Liệt'; militaryMinister.office = 'Đại tướng quân (võ ban)'; militaryMinister.historical = true; }
+    }
+  }
   const rulerAway = Boolean(state.rulerJourney);
   const rulerAbility = (court.traits.politics + court.traits.wisdom + court.traits.decisiveness) / 3;
   const usesChancellor = state.courtModel === 'chief-minister'
