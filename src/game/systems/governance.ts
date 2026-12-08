@@ -3,7 +3,117 @@ import { provincesOf } from './state';
 import { computeStrength, declareWar, makePeace } from './military';
 import { listRelations } from './diplomacy';
 import { getCouncilAdvice, enactCouncilPolicy } from './ai';
-import type { GameState, NationId, MinisterRole, ExamCandidate } from '../types';
+import type { GameState, NationId, MinisterRole, ExamCandidate, NpcSocialProfile, SocialCrisis, SocialCrisisChoice } from '../types';
+
+
+const TEMPERAMENTS: NpcSocialProfile['temperament'][] = ['upright', 'ambitious', 'cautious', 'hot_blooded', 'benevolent', 'scheming', 'diligent'];
+const LIFESTYLES: NpcSocialProfile['lifestyle'][] = ['frugal', 'scholarly', 'martial', 'luxurious', 'religious', 'social'];
+
+export function createNpcSocialProfile(seed: number, role: string): NpcSocialProfile {
+  const temperament = TEMPERAMENTS[Math.abs(seed * 7 + role.length * 3) % TEMPERAMENTS.length];
+  const lifestyle = LIFESTYLES[Math.abs(seed * 11 + role.length) % LIFESTYLES.length];
+  return {
+    temperament, lifestyle, age: 28 + Math.abs(seed * 13) % 42,
+    health: 58 + Math.abs(seed * 5) % 40, reputation: 45 + Math.abs(seed * 9) % 50,
+    familyInfluence: 15 + Math.abs(seed * 17) % 65,
+    faction: temperament === 'ambitious' || temperament === 'scheming' ? 'Phe chủ trương cải cách' : temperament === 'upright' ? 'Phe thanh liêm' : 'Phe trung dung',
+    happiness: 55 + Math.abs(seed * 3) % 40, ambition: 20 + Math.abs(seed * 19) % 75,
+    fear: 10 + Math.abs(seed * 23) % 60, experience: 20 + Math.abs(seed * 29) % 75,
+    canResign: true,
+  };
+}
+
+export function runSocialSimulation(state: GameState): void {
+  const nation = state.nations[state.playerNation];
+  const court = nation.court;
+  if (!court) return;
+  court.ministers.forEach((minister, index) => {
+    minister.social ??= createNpcSocialProfile(index + state.currentYear, minister.role);
+    const social = minister.social;
+    if (minister.loyalty < 30 && social.temperament === 'upright' && Math.random() < 0.12) {
+      social.happiness = clamp(social.happiness - 2);
+      if (Math.random() < 0.04) {
+        state.history.push({ year: state.currentYear, text: `${minister.name} dâng sớ xin cáo quan vì bất đồng với triều đình; chức vụ cần được bổ khuyết.` });
+        minister.office = 'Đã xin cáo quan';
+        minister.loyalty = clamp(minister.loyalty + 8);
+      }
+    }
+    if (social.temperament === 'scheming' && minister.ambition > 70 && minister.loyalty < 45) {
+      social.faction = 'Phe quyền thần';
+      if (Math.random() < 0.025) state.history.push({ year: state.currentYear, text: `${minister.name} bí mật kết giao với các quan cùng chí hướng, làm triều đình thêm chia rẽ.` });
+    }
+    social.health = clamp(social.health - (social.lifestyle === 'luxurious' ? 0.08 : 0.025));
+    social.experience = clamp(social.experience + 0.05);
+  });
+  for (const [provinceId, governor] of Object.entries(state.localGovernors ?? {})) {
+    if (state.provinceOwners[provinceId] !== state.playerNation) continue;
+    governor.social ??= createNpcSocialProfile(provinceId.length + state.currentYear, governor.office);
+    const social = governor.social;
+    const admin = state.provinceAdministration?.[provinceId];
+    if (!admin) continue;
+    if (governor.loyalty < 25 && social.temperament === 'ambitious' && Math.random() < 0.025) {
+      admin.order = clamp(admin.order - 1.5);
+      admin.corruption = clamp(admin.corruption + 1);
+    }
+    social.happiness = clamp(social.happiness + (governor.loyalty - 55) * 0.002);
+  }
+
+  state.socialEventCooldown = Math.max(0, (state.socialEventCooldown ?? 0) - 1);
+  if (state.pendingCrisis || state.socialEventCooldown > 0 || Math.random() > 0.035) return;
+  const owned = Object.keys(state.provinceOwners).filter((id) => state.provinceOwners[id] === state.playerNation);
+  if (!owned.length) return;
+  const provinceId = owned[Math.floor(Math.random() * owned.length)];
+  const province = PROVINCE_BY_ID[provinceId];
+  const admin = state.provinceAdministration?.[provinceId];
+  if (!province || !admin) return;
+  const roll = Math.random();
+  const kind: SocialCrisis['kind'] = admin.order < 32 && roll < 0.55 ? 'revolt'
+    : roll < 0.18 ? 'drought' : roll < 0.34 ? 'flood' : roll < 0.48 ? 'locusts'
+      : roll < 0.64 ? 'banditry' : roll < 0.78 ? 'corruption' : roll < 0.9 ? 'plague' : 'fire';
+  const labels: Record<SocialCrisis['kind'], [string,string]> = {
+    drought: ['Hạn hán và thiếu nước', 'Mưa ít kéo dài, ruộng đồng thiếu nước, giá gạo có nguy cơ tăng.'],
+    flood: ['Lũ lụt ven sông', 'Nước sông dâng cao, đê điều và mùa màng tại địa phương bị đe dọa.'],
+    locusts: ['Sâu keo và châu chấu', 'Sâu bọ phá hoại hoa màu, dân chúng lo thiếu lương thực.'],
+    banditry: ['Thổ phỉ quấy nhiễu đường vận lương', 'Các toán cướp chặn đường, gây bất an cho dân cư và thương nhân.'],
+    revolt: ['Dân biến tại địa phương', 'Sưu dịch, đói kém hoặc quan lại hà khắc khiến dân chúng tụ tập phản kháng.'],
+    corruption: ['Đơn kiện quan lại nhũng nhiễu', 'Hương lão và dân đinh gửi đơn tố cáo việc thu thuế sai lệch, sách nhiễu.'],
+    plague: ['Dịch bệnh trong dân', 'Dịch bệnh lan trong một số thôn xóm, cần cứu chữa và hạn chế đi lại.'],
+    fire: ['Hỏa hoạn tại phố chợ', 'Một vụ hỏa hoạn thiêu rụi nhà cửa và hàng quán trong khu dân cư.'],
+  };
+  const [title, description] = labels[kind];
+  const choices: Record<SocialCrisis['kind'], SocialCrisisChoice[]> = {
+    drought: [{id:'relief',label:'Phát chẩn, mở kho lương',effects:{rice:-35,stability:3,order:7,prosperity:2}},{id:'tax',label:'Giảm thuế và hoãn sưu dịch',effects:{copperCash:-35,stability:2,order:5,prosperity:3}},{id:'ignore',label:'Chờ mưa, không can thiệp',effects:{stability:-5,order:-8,prosperity:-6}}],
+    flood: [{id:'dyke',label:'Huy động dân phu hộ đê',effects:{copperCash:-35,order:5,prosperity:-2}},{id:'relief',label:'Cứu tế vùng ngập',effects:{rice:-30,stability:3,order:3}},{id:'ignore',label:'Để địa phương tự xoay xở',effects:{stability:-4,order:-7,prosperity:-5}}],
+    locusts: [{id:'grain',label:'Phát lương cứu đói',effects:{rice:-30,stability:3,order:3}},{id:'tax',label:'Miễn giảm tô thuế',effects:{copperCash:-25,stability:2,prosperity:2}},{id:'ignore',label:'Không cứu trợ',effects:{stability:-4,prosperity:-6}}],
+    banditry: [{id:'patrol',label:'Phái quân tuần tiễu',effects:{copperCash:-25,order:7,stability:2}},{id:'amnesty',label:'Chiêu an, xét nguyên nhân',effects:{copperCash:-15,order:3,stability:3}},{id:'ignore',label:'Bỏ mặc',effects:{order:-8,prosperity:-3}}],
+    revolt: [{id:'reform',label:'Tra xét quan lại, giảm sưu dịch',effects:{copperCash:-30,stability:5,order:8,corruption:-8}},{id:'force',label:'Điều quân trấn áp',effects:{stability:-3,order:5,prosperity:-4}},{id:'ignore',label:'Không xử lý',effects:{stability:-10,order:-12}}],
+    corruption: [{id:'purge',label:'Sai Ngự sử điều tra',effects:{stability:3,order:5,corruption:-12}},{id:'fine',label:'Phạt tiền và bồi hoàn',effects:{copperCash:30,order:2,corruption:-5}},{id:'cover',label:'Bao che quan địa phương',effects:{stability:-4,order:-5,corruption:10}}],
+    plague: [{id:'care',label:'Lập nơi cứu chữa, phát thuốc',effects:{copperCash:-30,rice:-10,stability:3,order:3}},{id:'isolate',label:'Khoanh vùng dịch bệnh',effects:{prosperity:-2,order:4,stability:1}},{id:'ignore',label:'Không can thiệp',effects:{stability:-6,order:-5}}],
+    fire: [{id:'rebuild',label:'Cấp gỗ, tiền dựng lại nhà cửa',effects:{copperCash:-30,stability:2,prosperity:4}},{id:'relief',label:'Phát chẩn cho hộ bị nạn',effects:{rice:-15,stability:3,order:2}},{id:'ignore',label:'Để dân tự khắc phục',effects:{stability:-3,prosperity:-4}}],
+  };
+  state.pendingCrisis = { id: `${kind}-${state.currentYear}-${state.currentMonth}-${provinceId}`, kind, title, description, provinceId, severity: Math.round(25 + (100 - admin.order) * 0.65), choices: choices[kind] };
+}
+
+export function resolveSocialCrisis(state: GameState, choiceId: string): boolean {
+  const crisis = state.pendingCrisis;
+  if (!crisis) return false;
+  const choice = crisis.choices.find((item) => item.id === choiceId);
+  if (!choice) return false;
+  const nation = state.nations[state.playerNation];
+  const admin = state.provinceAdministration?.[crisis.provinceId];
+  if (!admin) return false;
+  const effects = choice.effects;
+  if (effects.copperCash) nation.resources.copperCash = Math.max(0, nation.resources.copperCash + effects.copperCash);
+  if (effects.rice) nation.resources.rice = Math.max(0, nation.resources.rice + effects.rice);
+  if (effects.stability) nation.stability = clamp(nation.stability + effects.stability);
+  if (effects.order) admin.order = clamp(admin.order + effects.order);
+  if (effects.prosperity) admin.prosperity = clamp(admin.prosperity + effects.prosperity);
+  if (effects.corruption) admin.corruption = clamp(admin.corruption + effects.corruption);
+  state.history.push({ year: state.currentYear, text: `Triều đình xử lý “${crisis.title}” tại ${PROVINCE_BY_ID[crisis.provinceId]?.name}: ${choice.label}.` });
+  state.pendingCrisis = undefined;
+  state.socialEventCooldown = 3;
+  return true;
+}
 
 const SIX_ROLES: MinisterRole[] = ['personnel', 'finance', 'rites', 'military', 'justice', 'works'];
 
