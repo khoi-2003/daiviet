@@ -152,7 +152,7 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
       const b = OTHER_NATIONS[j];
       diplomacy[`${a}|${b}`] = {
         relation: a === 'daiviet' && b === 'minh' ? 'truce' : 'peace',
-        truceUntilYear: a === 'daiviet' && b === 'minh' ? START_YEAR + 5 : undefined,
+        truceUntilYear: a === 'daiviet' && b === 'minh' ? campaignEra + 5 : undefined,
       };
     }
   }
