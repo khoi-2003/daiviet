@@ -89,7 +89,10 @@ export function runPlayerAdministration(state: GameState): void {
   const rulerAbility = (court.traits.politics + court.traits.wisdom + court.traits.decisiveness) / 3;
   const usesChancellor = state.courtModel === 'chief-minister'
     || (state.courtModel === 'auto' && (state.currentYear < 1466 || state.campaignEra === 1428 && state.currentYear < 1466));
-  court.governmentModel = usesChancellor ? 'chancellor' : 'six-ministries';\n  if (state.mode === 'historical' && state.playerNation === 'daiviet') {\n    state.administrativeReform = state.currentYear >= 1471 ? 'thirteen-circuits' : state.currentYear >= 1466 ? 'twelve-circuits' : 'five-circuits';\n  }
+  court.governmentModel = usesChancellor ? 'chancellor' : 'six-ministries';
+  if (state.mode === 'historical' && state.playerNation === 'daiviet') {
+    state.administrativeReform = state.currentYear >= 1471 ? 'thirteen-circuits' : state.currentYear >= 1466 ? 'twelve-circuits' : 'five-circuits';
+  }
 
   const chancellor = court.chiefMinister;
   const delegatedToChancellor = usesChancellor && Boolean(chancellor)
@@ -99,7 +102,8 @@ export function runPlayerAdministration(state: GameState): void {
     : SIX_ROLES;
 
   // Six ministries (or the chancellor's council) make one routine decision each year.
-  proposeMajorDecisions(state);\n  const advice = getCouncilAdvice(state, nation);
+  proposeMajorDecisions(state);
+  const advice = getCouncilAdvice(state, nation);
   const best = advice[0];
   const leadRole = best?.id === 'farm' || best?.id === 'market' ? 'finance'
     : best?.id === 'fortress' || best?.id === 'recruit' ? 'military'
