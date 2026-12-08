@@ -136,8 +136,10 @@ export class StrategicMapScene extends Phaser.Scene {
         province.polygon.map((p) => new Phaser.Geom.Point(p.x - minX, p.y - minY))
       );
       const shape = this.add
-        .zone(minX + width / 2, minY + height / 2, width, height)
-        .setInteractive(hitArea, Phaser.Geom.Polygon.Contains, { useHandCursor: true });
+        .zone(minX, minY, width, height)
+        .setOrigin(0)
+        .setInteractive(hitArea, Phaser.Geom.Polygon.Contains);
+      if (shape.input) shape.input.cursor = 'pointer';
       shape.on('pointerup', (pointer: Phaser.Input.Pointer) => {
         if (!this.dragState.dragged && pointer.leftButtonReleased()) {
           this.cfg.callbacks.onProvinceClick(province.id);
