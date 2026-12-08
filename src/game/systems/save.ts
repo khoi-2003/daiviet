@@ -55,15 +55,26 @@ export function loadGame(slotId: string): GameState | undefined {
   if (!slot) return undefined;
   if (slot.data.version === GAME_STATE_VERSION) return slot.data;
 
-  // Migrate version 1 saves: the old generic gold balance becomes copper cash.
-  if (slot.data.version === 1) {
-    const legacy = slot.data as GameState & { nations: Record<string, GameState['nations'][keyof GameState['nations']] & { resources: GameState['nations'][keyof GameState['nations']]['resources'] & { gold?: number } }> };
-    for (const nation of Object.values(legacy.nations)) {
-      const oldGold = nation.resources.gold ?? 0;
-      nation.resources.copperCash = oldGold * 10;
-      nation.resources.silver = nation.resources.silver ?? Math.max(5, Math.round(oldGold * 0.05));
-      delete nation.resources.gold;
+  // Migrate older saves to the current currency and province-building schema.
+  if (slot.data.version === 1 || slot.data.version === 2) {
+    const legacy = slot.data as GameState & {
+      nations: Record<string, GameState['nations'][keyof GameState['nations']] & {
+        resources: GameState['nations'][keyof GameState['nations']]['resources'] & { gold?: number };
+      }>;
+    };
+
+    if (slot.data.version === 1) {
+      for (const nation of Object.values(legacy.nations)) {
+        const oldGold = nation.resources.gold ?? 0;
+        nation.resources.copperCash = oldGold * 10;
+        nation.resources.silver = nation.resources.silver ?? Math.max(5, Math.round(oldGold * 0.05));
+        delete nation.resources.gold;
+      }
     }
+
+    legacy.provinceBuildings = Object.fromEntries(
+      Object.keys(legacy.provinceOwners).map((provinceId) => [provinceId, []]),
+    );
     legacy.version = GAME_STATE_VERSION;
     return legacy;
   }
