@@ -6,7 +6,7 @@ import { recruitArmy } from './recruitment';
 import { computeEconomy } from './economy';
 import type { BuildingType, CourtMinister, CourtProfile, GameState, NationId, MinisterRole } from '../types';
 
-type PolicyId = 'farm' | 'market' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
+export type PolicyId = 'farm' | 'market' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
 
 interface PolicyOption {
   id: PolicyId;
@@ -17,6 +17,7 @@ interface PolicyOption {
 }
 
 export interface CouncilAdvice {
+  id: PolicyId;
   title: string;
   reason: string;
   minister: string;
@@ -50,12 +51,13 @@ function scorePolicy(
   minister: CourtMinister,
   urgency: number,
   goalBonus: number,
+  randomize = true,
 ): number {
   const courtAgreement = minister.loyalty * 0.08 + minister.integrity * 0.04 - minister.ambition * 0.035;
-  return rulerTrait * 0.55 + minister.skill * 0.45 + urgency + goalBonus + courtAgreement + (Math.random() * 16 - 8);
+  return rulerTrait * 0.55 + minister.skill * 0.45 + urgency + goalBonus + courtAgreement + (randomize ? Math.random() * 16 - 8 : 0);
 }
 
-function getPolicyOptions(state: GameState, nation: NationId): PolicyOption[] {
+function getPolicyOptions(state: GameState, nation: NationId, randomize = true): PolicyOption[] {
   const ns = state.nations[nation];
   const profile = profileFor(state, nation);
   const traits = profile.traits;
@@ -79,28 +81,28 @@ function getPolicyOptions(state: GameState, nation: NationId): PolicyOption[] {
     options.push({
       id: 'farm', title: 'Mở rộng ruộng đất và thủy lợi',
       reason: ns.resources.rice < 180 || economy.netRice < 0 ? 'Kho lương thiếu hụt, cần bảo đảm nguồn lương thực.' : 'Tăng sản lượng để củng cố nền tảng quốc gia.',
-      cost: 180, score: scorePolicy(traits.economy, finance, ns.resources.rice < 180 ? 24 : 4, goal === 'prosperity' ? 15 : 0),
+      cost: 180, score: scorePolicy(traits.economy, finance, ns.resources.rice < 180 ? 24 : 4, goal === 'prosperity' ? 15 : 0, randomize),
     });
   }
   if (ns.resources.copperCash >= 250) {
     options.push({
       id: 'market', title: 'Khuyến khích thương nghiệp và chợ phiên',
       reason: ns.resources.copperCash < 500 || economy.netCopper < 0 ? 'Quốc khố cần thêm nguồn thu ổn định.' : 'Mở rộng trao đổi hàng hóa và tăng nguồn thu lâu dài.',
-      cost: 250, score: scorePolicy(traits.economy, finance, ns.resources.copperCash < 500 || economy.netCopper < 0 ? 22 : 6, goal === 'prosperity' ? 18 : 0),
+      cost: 250, score: scorePolicy(traits.economy, finance, ns.resources.copperCash < 500 || economy.netCopper < 0 ? 22 : 6, goal === 'prosperity' ? 18 : 0, randomize),
     });
   }
   if (ns.resources.copperCash >= 400 && borderThreat) {
     options.push({
       id: 'fortress', title: 'Củng cố thành lũy biên giới',
       reason: 'Biên giới đang có chiến sự, cần tăng khả năng phòng thủ.',
-      cost: 400, score: scorePolicy(traits.military, general, 24, goal === 'security' ? 20 : 0),
+      cost: 400, score: scorePolicy(traits.military, general, 24, goal === 'security' ? 20 : 0, randomize),
     });
   }
   if (ns.resources.copperCash >= 100 && ns.stability < 72) {
     options.push({
       id: 'relief', title: 'Giảm sưu thuế và cứu tế dân chúng',
       reason: 'Lòng dân và sự ổn định đang suy giảm.',
-      cost: 100, score: scorePolicy(traits.benevolence, interior, (72 - ns.stability) * 0.8, goal === 'stability' ? 18 : 0),
+      cost: 100, score: scorePolicy(traits.benevolence, interior, (72 - ns.stability) * 0.8, goal === 'stability' ? 18 : 0, randomize),
     });
   }
   if (ns.resources.copperCash >= 150 && ns.resources.rice >= 30 && ns.resources.manpower >= 10) {
@@ -108,7 +110,7 @@ function getPolicyOptions(state: GameState, nation: NationId): PolicyOption[] {
     options.push({
       id: 'recruit', title: 'Tuyển thêm quân và bổ sung quân ngũ',
       reason: borderThreat ? 'Cần tăng quân để giữ vững biên cương.' : 'Bổ sung lực lượng dự bị để phòng tình huống bất ngờ.',
-      cost: 150, score: scorePolicy(traits.military, general, borderThreat ? 18 : Math.max(0, 18 - relativeArmy), goal === 'security' || goal === 'expansion' ? 12 : 0),
+      cost: 150, score: scorePolicy(traits.military, general, borderThreat ? 18 : Math.max(0, 18 - relativeArmy), goal === 'security' || goal === 'expansion' ? 12 : 0, randomize),
     });
   }
   const diplomaticTarget = listRelations(state, nation).find((entry) => entry.relation === 'peace');
@@ -116,7 +118,7 @@ function getPolicyOptions(state: GameState, nation: NationId): PolicyOption[] {
     options.push({
       id: 'diplomacy', title: 'Cử sứ thần thăm dò và củng cố bang giao',
       reason: 'Duy trì đối thoại để giảm nguy cơ xung đột và mở rộng ảnh hưởng.',
-      cost: 5, score: scorePolicy(traits.politics, envoy, 8, goal === 'influence' ? 20 : 0),
+      cost: 5, score: scorePolicy(traits.politics, envoy, 8, goal === 'influence' ? 20 : 0, randomize),
     });
   }
   return options.sort((a, b) => b.score - a.score);
@@ -124,11 +126,11 @@ function getPolicyOptions(state: GameState, nation: NationId): PolicyOption[] {
 
 export function getCouncilAdvice(state: GameState, nation: NationId): CouncilAdvice[] {
   const profile = profileFor(state, nation);
-  return getPolicyOptions(state, nation).slice(0, 3).map((option) => {
+  return getPolicyOptions(state, nation, false).slice(0, 3).map((option) => {
     const role: MinisterRole = option.id === 'farm' || option.id === 'market' ? 'finance'
       : option.id === 'fortress' || option.id === 'recruit' ? 'military'
         : option.id === 'relief' ? 'interior' : 'diplomacy';
-    return { title: option.title, reason: option.reason, minister: ministerFor(profile, role).name, score: Math.round(option.score) };
+    return { id: option.id, title: option.title, reason: option.reason, minister: ministerFor(profile, role).name, score: Math.round(option.score) };
   });
 }
 
@@ -145,24 +147,20 @@ function buildForNation(state: GameState, nation: NationId, provinceId: string, 
   return true;
 }
 
-function enactBestPolicy(state: GameState, nation: NationId): void {
-  const options = getPolicyOptions(state, nation);
-  const selected = options[0];
-  if (!selected) return;
+export function enactCouncilPolicy(state: GameState, nation: NationId, policyId: PolicyId): boolean {
+  const selected = getPolicyOptions(state, nation).find((option) => option.id === policyId);
+  if (!selected) return false;
   const profile = profileFor(state, nation);
   const ns = state.nations[nation];
-  const capital = provincesOf(state, nation).find((id) => PROVINCE_BY_ID[id]?.isCapital) ?? provincesOf(state, nation)[0];
+  const owned = provincesOf(state, nation);
+  const capital = owned.find((id) => PROVINCE_BY_ID[id]?.isCapital) ?? owned[0];
   let enacted = false;
 
-  if (selected.id === 'farm' && capital) {
-    const level = (state.provinceBuildings[capital] ?? []).find((building) => building.type === 'farm')?.level ?? 0;
-    enacted = buildForNation(state, nation, capital, 'farm', 180 * (level + 1));
-  } else if (selected.id === 'market' && capital) {
-    const level = (state.provinceBuildings[capital] ?? []).find((building) => building.type === 'market')?.level ?? 0;
-    enacted = buildForNation(state, nation, capital, 'market', 250 * (level + 1));
-  } else if (selected.id === 'fortress' && capital) {
-    const level = (state.provinceBuildings[capital] ?? []).find((building) => building.type === 'fortress')?.level ?? 0;
-    enacted = buildForNation(state, nation, capital, 'fortress', 400 * (level + 1));
+  if ((selected.id === 'farm' || selected.id === 'market' || selected.id === 'fortress') && capital) {
+    const type: BuildingType = selected.id;
+    const level = (state.provinceBuildings[capital] ?? []).find((building) => building.type === type)?.level ?? 0;
+    const baseCost = selected.id === 'farm' ? 180 : selected.id === 'market' ? 250 : 400;
+    enacted = buildForNation(state, nation, capital, type, baseCost * (level + 1));
   } else if (selected.id === 'relief' && ns.resources.copperCash >= 100) {
     ns.resources.copperCash -= 100;
     ns.stability = Math.min(100, ns.stability + 6 + profile.traits.benevolence * 0.025);
@@ -178,9 +176,15 @@ function enactBestPolicy(state: GameState, nation: NationId): void {
     profile.lastDecision = selected.title;
     state.history.push({
       year: state.currentYear,
-      text: `${profile.rulerTitle} ${profile.rulerName} cùng triều thần ${state.nations[nation].name} quyết định: ${selected.title}. Lý do: ${selected.reason}`,
+      text: `${profile.rulerTitle} ${profile.rulerName} cùng triều thần ${ns.name} quyết định: ${selected.title}. Lý do: ${selected.reason}`,
     });
   }
+  return enacted;
+}
+
+function enactBestPolicy(state: GameState, nation: NationId): void {
+  const best = getPolicyOptions(state, nation)[0];
+  if (best) enactCouncilPolicy(state, nation, best.id);
 }
 
 interface WarDecision {
