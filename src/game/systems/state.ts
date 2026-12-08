@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { CourtProfile, DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 5;
+export const GAME_STATE_VERSION = 6;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -59,7 +59,29 @@ export function createCourtProfile(id: NationId): CourtProfile {
       ], longTermGoal: 'expansion',
     },
   };
-  return JSON.parse(JSON.stringify(profiles[id]));
+  const profile = JSON.parse(JSON.stringify(profiles[id])) as CourtProfile;
+  profile.chiefMinister = {
+    id: id + '-chief',
+    name: id === 'daiviet' ? 'Lê Sát' : 'Đại thần phụ chính',
+    role: 'interior',
+    skill: id === 'daiviet' ? 86 : 72,
+    loyalty: 82,
+    ambition: 62,
+    integrity: 74,
+    office: id === 'daiviet' ? 'Tả tướng quốc / Tể tướng' : 'Tể tướng / Đại thần phụ chính',
+    branch: 'civil',
+  };
+  profile.ministers = [
+    { id: id + '-personnel', name: 'Quan phụ trách nhân sự', role: 'personnel', skill: 72, loyalty: 76, ambition: 48, integrity: 74, office: 'Thượng thư Lại bộ', branch: 'civil' },
+    { id: id + '-finance', name: 'Quan coi quốc khố', role: 'finance', skill: 76, loyalty: 82, ambition: 42, integrity: 84, office: 'Thượng thư Hộ bộ', branch: 'civil' },
+    { id: id + '-rites', name: 'Quan coi lễ nghi', role: 'rites', skill: 74, loyalty: 80, ambition: 40, integrity: 82, office: 'Thượng thư Lễ bộ', branch: 'civil' },
+    { id: id + '-military', name: 'Đại tướng quân', role: 'military', skill: 82, loyalty: 82, ambition: 58, integrity: 76, office: 'Thượng thư Binh bộ', branch: 'military' },
+    { id: id + '-justice', name: 'Quan coi hình luật', role: 'justice', skill: 72, loyalty: 78, ambition: 44, integrity: 80, office: 'Thượng thư Hình bộ', branch: 'civil' },
+    { id: id + '-works', name: 'Quan coi công trình', role: 'works', skill: 70, loyalty: 80, ambition: 42, integrity: 78, office: 'Thượng thư Công bộ', branch: 'civil' },
+    { id: id + '-interior', name: 'Quan nội chính', role: 'interior', skill: 78, loyalty: 78, ambition: 52, integrity: 72, office: 'Quan phụ trách nội chính', branch: 'civil' },
+    { id: id + '-envoy', name: 'Sứ thần trưởng', role: 'diplomacy', skill: 74, loyalty: 88, ambition: 46, integrity: 82, office: 'Quan phụ trách bang giao', branch: 'civil' },
+  ];
+  return profile;
 }
 
 function buildNationState(id: NationId): NationState {
@@ -84,7 +106,7 @@ function buildNationState(id: NationId): NationState {
   };
 }
 
-export function createNewGame(playerNation: NationId): GameState {
+export function createNewGame(playerNation: NationId, mode: 'historical' | 'sandbox' = 'historical'): GameState {
   const nations = {} as Record<NationId, NationState>;
   for (const id of OTHER_NATIONS) nations[id] = buildNationState(id);
 
@@ -130,6 +152,9 @@ export function createNewGame(playerNation: NationId): GameState {
   return {
     version: GAME_STATE_VERSION,
     savedAt: Date.now(),
+    mode,
+    triggeredEvents: [],
+    courtModel: 'auto',
     currentYear: START_YEAR,
     currentMonth: 1,
     playerNation,
