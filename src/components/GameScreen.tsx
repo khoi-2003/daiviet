@@ -43,6 +43,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const relations = useMemo(() => listRelations(state, state.playerNation), [state]);
   const councilAdvice = useMemo(() => getCouncilAdvice(state, state.playerNation), [state]);
   const court = player.court;
+  const rulerAuthority = court ? (court.traits.politics + court.traits.wisdom + court.traits.decisiveness) / 3 : 50;
+  const rulerCanDecide = rulerAuthority >= 45;
   const rulerPortrait = getRulerPortrait(state, state.playerNation);
   const usesSixMinistries = state.courtModel === 'six-ministries' || (state.courtModel === 'auto' && state.mode === 'historical' && state.playerNation === 'daiviet' && state.currentYear >= 1466);
   const courtMinisters = court?.ministers ?? [];
@@ -127,6 +129,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleCourtModelChange = (model: 'chief-minister' | 'six-ministries') => {
+    if (!rulerCanDecide) {
+      flash(`Nhà vua thiếu tư chất tự quyết. Tể tướng ${court?.chiefMinister?.name ?? 'đại thần phụ chính'} đang nắm quyền điều hành.`);
+      return;
+    }
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     nextState.courtModel = model;
     nextState.history.push({
@@ -417,6 +423,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <p className="text-xs text-[#8a7355]">Tư chất và mục tiêu của hoàng đế</p>
                     <span className="rounded bg-[#7d9b5e] px-2 py-0.5 text-[10px] text-white">{state.mode === 'historical' ? 'Lịch sử' : 'Tự do'}</span>
                   </div>
+                  {!rulerCanDecide && <p className="mt-2 rounded bg-[#f1d9c9] p-2 text-xs text-[#8b3f2d]">Vua không đủ năng lực tự quyết (điểm {rulerAuthority.toFixed(0)}/100). Tể tướng và hội đồng đại thần thay mặt triều đình định đoạt quốc sự.</p>}
                   <p className="mt-1 text-sm font-semibold">Mục tiêu: {{
                     prosperity: 'Phồn vinh kinh tế', expansion: 'Mở rộng bờ cõi', security: 'An ninh quốc gia',
                     influence: 'Mở rộng ảnh hưởng', stability: 'Ổn định trong nước',
