@@ -161,8 +161,7 @@ export default function BattleScreen(props: Props) {
       if (distance(foe, target.x, target.y) <= INFO[foe.kind].range) {
         const fortBonus = props.fortLevel > 0 && !props.playerIsAttacker && target.y === 1 ? 1 : 0;
         const moraleBonus = foe.morale >= 80 ? 1 : foe.morale < 30 ? -1 : 0;
-        const heatPenalty = weather === 'Nắng gắt' ? 1 : 0;
-        const damage = Math.max(1, INFO[foe.kind].power + moraleBonus + Math.floor((props.enemySkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - fortBonus - (tactic === 'defence' ? 1 : 0) + heatPenalty);
+        const damage = Math.max(1, INFO[foe.kind].power + moraleBonus + Math.floor((props.enemySkill - 50) / 40) - TERRAIN[board[target.y][target.x].terrain].defence - fortBonus - (tactic === 'defence' ? 1 : 0));
         next = next.map(u => u.id === target.id ? { ...u, hp: u.hp - damage, morale: u.morale - 15 } : u);
       } else {
         const candidates = [[foe.x + 1, foe.y], [foe.x - 1, foe.y], [foe.x, foe.y + 1], [foe.x, foe.y - 1], ...(INFO[foe.kind].move > 1 ? [[foe.x + 2, foe.y], [foe.x - 2, foe.y], [foe.x, foe.y + 2], [foe.x, foe.y - 2]] : [])];
