@@ -16,6 +16,7 @@ export const TECHNOLOGIES: TechnologyDefinition[] = [
   { id: 'military_exam', ministry: 'personnel', ministryName: 'Lại bộ', name: 'Khảo tuyển võ quan', description: 'Chọn võ quan có năng lực tốt hơn; tăng sức chỉ huy tối đa.', maxLevel: 3, prerequisites: ['merit_office'] },
   { id: 'irrigation', ministry: 'finance', ministryName: 'Hộ bộ', name: 'Thủy lợi và đê điều', description: 'Tăng hiệu quả nông nghiệp, giảm thiệt hại do lũ và hạn.', maxLevel: 3 },
   { id: 'granary_network', ministry: 'finance', ministryName: 'Hộ bộ', name: 'Mạng lưới kho lương', description: 'Cải thiện dự trữ lương thực và khả năng tiếp tế quân đội.', maxLevel: 3, prerequisites: ['irrigation'] },
+  { id: 'market_routes', ministry: 'finance', ministryName: 'Hộ bộ', name: 'Thương lộ và chợ phiên', description: 'Tăng thu nhập từ trao đổi nông sản, thủ công và các tuyến thương mại.', maxLevel: 3, prerequisites: ['granary_network'] },
   { id: 'military_rites', ministry: 'rites', ministryName: 'Lễ bộ', name: 'Quân lễ và hiệu lệnh', description: 'Chuẩn hóa cờ hiệu, trống lệnh, tăng sĩ khí và khả năng phối hợp.', maxLevel: 3 },
   { id: 'military_academy', ministry: 'rites', ministryName: 'Lễ bộ', name: 'Giảng võ đường', description: 'Đào luyện sĩ quan, tăng kinh nghiệm và hiệu quả chiến thuật.', maxLevel: 3, prerequisites: ['military_rites'] },
   { id: 'formation_drill', ministry: 'military', ministryName: 'Binh bộ', name: 'Luyện trận bộ binh', description: 'Tăng sức chống chịu của bộ binh và khả năng giữ trận.', maxLevel: 3 },
