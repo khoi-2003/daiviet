@@ -10,7 +10,7 @@ interface Unit {
 }
 interface BattleResult { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number; }
 interface Props {
-  provinceName: string; playerName: string; enemyName: string;
+  provinceName: string; provinceTerrain: 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta'; playerName: string; enemyName: string;
   playerForce: number; enemyForce: number; fortLevel: number; playerIsAttacker: boolean;
   playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; playerTemperament?: string; enemyTemperament?: string;
   onFinish: (result: BattleResult) => void;
@@ -35,20 +35,22 @@ const TERRAIN: Record<Terrain, { label: string; icon: string; cost: number; defe
 };
 const distance = (a: Unit, x: number, y: number) => Math.abs(a.x - x) + Math.abs(a.y - y);
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-function makeBoard(fort: number): Tile[][] {
+function makeBoard(fort: number, provinceTerrain: Props['provinceTerrain']): Tile[][] {
+  const hasWater = provinceTerrain === 'coast' || provinceTerrain === 'river_delta';
   return Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => {
     let terrain: Terrain = 'plain';
     if ((x * 7 + y * 11) % 17 === 0) terrain = 'forest';
-    if ((x * 5 + y * 3) % 23 === 0) terrain = 'hill';
-    if (x === 4 && y >= 2 && y <= 5) terrain = 'river';
+    if ((x * 5 + y * 3) % (provinceTerrain === 'hills' || provinceTerrain === 'mountains' ? 13 : 23) === 0) terrain = 'hill';
+    if (provinceTerrain === 'mountains' && ((x === 2 && y >= 2 && y <= 4) || (x === 7 && y >= 3 && y <= 5))) terrain = 'mountain';
+    if (hasWater && x === 4 && y >= 3 && y <= 5) terrain = 'river';
     if ((x === 1 && y === 3) || (x === 8 && y === 4)) terrain = 'marsh';
     if (fort > 0 && y === 2 && x >= 2 && x <= 7) terrain = x === 4 || x === 5 ? 'gate' : 'wall';
     return { terrain };
   }));
 }
-function makeArmy(side: Side, force: number, isDefender: boolean): Unit[] {
+function makeArmy(side: Side, force: number, isDefender: boolean, hasWater: boolean): Unit[] {
   const base = force <= 0 ? (isDefender ? 1 : 0) : Math.max(3, Math.min(6, Math.ceil(force / 4)));
-  const kinds: UnitKind[] = ['infantry', 'archer', 'cavalry', ...(force >= 12 ? ['elephant' as const] : []), ...(force >= 16 ? ['navy' as const] : [])];
+  const kinds: UnitKind[] = ['infantry', 'archer', 'cavalry', ...(force >= 12 ? ['elephant' as const] : []), ...(force >= 16 && hasWater ? ['navy' as const] : [])];
   return Array.from({ length: base }, (_, i) => {
     const kind = kinds[i % kinds.length];
     const hp = clamp(Math.round(force / base / 2), 2, 5);
@@ -58,8 +60,9 @@ function makeArmy(side: Side, force: number, isDefender: boolean): Unit[] {
   });
 }
 export default function BattleScreen(props: Props) {
-  const [board] = useState(() => makeBoard(props.fortLevel));
-  const [units, setUnits] = useState<Unit[]>(() => [...makeArmy('player', props.playerForce, !props.playerIsAttacker), ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker)]);
+  const hasWater = props.provinceTerrain === 'coast' || props.provinceTerrain === 'river_delta';
+  const [board] = useState(() => makeBoard(props.fortLevel, props.provinceTerrain));
+  const [units, setUnits] = useState<Unit[]>(() => [...makeArmy('player', props.playerForce, !props.playerIsAttacker, hasWater), ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, hasWater)]);
   const [selected, setSelected] = useState<string | null>(null);
   const [round, setRound] = useState(1);
   const [weather, setWeather] = useState(() => ['Trời quang', 'Mưa lớn', 'Sương mù', 'Nắng gắt'][Math.floor(Math.random() * 4)]);
