@@ -1,42 +1,1229 @@
 {
-  "mapWidth": 1600,
-  "mapHeight": 1000,
+  "mapWidth": 900,
+  "mapHeight": 1500,
   "sea": {
-    "polygon": [[1180, 0], [1600, 0], [1600, 1000], [1010, 1000], [1080, 860], [1030, 700], [1090, 560], [1160, 430], [1120, 300], [1160, 160]]
+    "polygon": [
+      [
+        663.8,
+        0
+      ],
+      [
+        900,
+        0
+      ],
+      [
+        900,
+        1500
+      ],
+      [
+        568.1,
+        1500
+      ],
+      [
+        607.5,
+        1290
+      ],
+      [
+        579.4,
+        1050
+      ],
+      [
+        613.1,
+        840
+      ],
+      [
+        652.5,
+        645
+      ],
+      [
+        630,
+        450
+      ],
+      [
+        652.5,
+        240
+      ]
+    ]
   },
   "provinces": [
-    { "id": "dienlac", "name": "Diên Lạc", "owner": "minh", "terrain": "mountains", "center": [620, 210], "baseTax": 3, "baseManpower": 2, "fortLevel": 1, "isCapital": false, "neighbors": ["qinhou", "thanglong", "cao_bang"], "polygon": [[560, 140], [700, 120], [760, 190], [730, 280], [640, 300], [560, 250]] },
-    { "id": "qinhou", "name": "Khâm Châu", "owner": "minh", "terrain": "coast", "center": [740, 260], "baseTax": 5, "baseManpower": 3, "fortLevel": 1, "isCapital": false, "neighbors": ["dienlac", "thanglong", "cao_bang"], "polygon": [[760, 190], [860, 170], [900, 260], [840, 320], [730, 280]] },
-    { "id": "cao_bang", "name": "Cao Bằng", "owner": "minh", "terrain": "mountains", "center": [700, 100], "baseTax": 2, "baseManpower": 2, "fortLevel": 0, "isCapital": false, "neighbors": ["dienlac", "qinhou", "thanglong"], "polygon": [[620, 40], [780, 40], [820, 120], [760, 190], [700, 120], [560, 140], [560, 100]] },
-    { "id": "thanglong", "name": "Thăng Long", "owner": "daiviet", "terrain": "river_delta", "center": [800, 360], "baseTax": 10, "baseManpower": 6, "fortLevel": 3, "isCapital": true, "neighbors": ["dienlac", "qinhou", "thanhhoa", "thainguyen"], "polygon": [[730, 280], [840, 320], [890, 380], [850, 440], [760, 430], [720, 350]] },
-    { "id": "thainguyen", "name": "Thái Nguyên", "owner": "daiviet", "terrain": "hills", "center": [880, 300], "baseTax": 4, "baseManpower": 3, "fortLevel": 1, "isCapital": false, "neighbors": ["thanglong", "thanhhoa", "cao_bang"], "polygon": [[840, 320], [960, 300], [1000, 370], [890, 380]] },
-    { "id": "thanhhoa", "name": "Thanh Hoá", "owner": "daiviet", "terrain": "coast", "center": [820, 480], "baseTax": 6, "baseManpower": 4, "fortLevel": 2, "isCapital": false, "neighbors": ["thanglong", "thainguyen", "hue"], "polygon": [[760, 430], [850, 440], [900, 470], [880, 540], [790, 540], [740, 490]] },
-    { "id": "hue", "name": "Hoá Châu", "owner": "daiviet", "terrain": "coast", "center": [900, 570], "baseTax": 6, "baseManpower": 4, "fortLevel": 2, "isCapital": false, "neighbors": ["thanhhoa", "quangnam"], "polygon": [[790, 540], [880, 540], [960, 540], [980, 610], [880, 630], [820, 590]] },
-    { "id": "quangnam", "name": "Quảng Nam", "owner": "daiviet", "terrain": "coast", "center": [930, 660], "baseTax": 7, "baseManpower": 4, "fortLevel": 2, "isCapital": false, "neighbors": ["hue", "ai_lao", "vijaya"], "polygon": [[820, 590], [880, 630], [980, 610], [1030, 660], [1000, 720], [900, 720], [860, 660]] },
-    { "id": "ai_lao", "name": "Ai Lao", "owner": "daiviet", "terrain": "mountains", "center": [790, 640], "baseTax": 3, "baseManpower": 3, "fortLevel": 1, "isCapital": false, "neighbors": ["quangnam", "thanhhoa", "hue", "lanxang_highlands"], "polygon": [[700, 560], [790, 540], [820, 590], [860, 660], [780, 700], [690, 660]] },
-    { "id": "vijaya", "name": "Đồ Bàn", "owner": "champa", "terrain": "coast", "center": [1010, 740], "baseTax": 6, "baseManpower": 3, "fortLevel": 2, "isCapital": true, "neighbors": ["quangnam", "kauthara"], "polygon": [[900, 720], [1000, 720], [1030, 660], [1090, 700], [1080, 780], [980, 790]] },
-    { "id": "kauthara", "name": "Kauthara", "owner": "champa", "terrain": "coast", "center": [1030, 850], "baseTax": 5, "baseManpower": 2, "fortLevel": 1, "isCapital": false, "neighbors": ["vijaya", "panduranga"], "polygon": [[980, 790], [1080, 780], [1120, 830], [1090, 900], [990, 890]] },
-    { "id": "panduranga", "name": "Panduranga", "owner": "champa", "terrain": "coast", "center": [990, 950], "baseTax": 4, "baseManpower": 2, "fortLevel": 1, "isCapital": false, "neighbors": ["kauthara", "mekong_delta"], "polygon": [[900, 900], [990, 890], [1090, 900], [1060, 970], [940, 980]] },
-    { "id": "angkor", "name": "Angkor", "owner": "khmer", "terrain": "plains", "center": [720, 850], "baseTax": 8, "baseManpower": 4, "fortLevel": 2, "isCapital": true, "neighbors": ["tonle_sap", "mekong_delta", "luangprabang"], "polygon": [[620, 790], [760, 780], [820, 830], [800, 910], [680, 920], [600, 860]] },
-    { "id": "tonle_sap", "name": "Tôn Lê Sap", "owner": "khmer", "terrain": "river_delta", "center": [850, 800], "baseTax": 6, "baseManpower": 3, "fortLevel": 1, "isCapital": false, "neighbors": ["angkor", "mekong_delta", "vijaya"], "polygon": [[760, 780], [860, 760], [910, 820], [870, 870], [800, 910], [820, 830]] },
-    { "id": "mekong_delta", "name": "Hạ Mê Kông", "owner": "khmer", "terrain": "river_delta", "center": [890, 930], "baseTax": 7, "baseManpower": 3, "fortLevel": 1, "isCapital": false, "neighbors": ["angkor", "tonle_sap", "panduranga"], "polygon": [[800, 910], [870, 870], [910, 820], [990, 890], [940, 980], [820, 970]] },
-    { "id": "luangprabang", "name": "Lương Phrabang", "owner": "lanxang", "terrain": "mountains", "center": [540, 760], "baseTax": 5, "baseManpower": 4, "fortLevel": 2, "isCapital": true, "neighbors": ["angkor", "vientiane", "ai_lao"], "polygon": [[440, 690], [580, 680], [650, 730], [620, 790], [560, 810], [450, 770]] },
-    { "id": "vientiane", "name": "Viêng Chăn", "owner": "lanxang", "terrain": "plains", "center": [490, 880], "baseTax": 5, "baseManpower": 4, "fortLevel": 1, "isCapital": false, "neighbors": ["luangprabang", "angkor", "lanxang_highlands"], "polygon": [[380, 840], [520, 820], [560, 810], [620, 790], [600, 860], [680, 920], [540, 950], [400, 930]] },
-    { "id": "lanxang_highlands", "name": "Cao Nguyên Tran Xinhê", "owner": "lanxang", "terrain": "hills", "center": [660, 730], "baseTax": 3, "baseManpower": 3, "fortLevel": 0, "isCapital": false, "neighbors": ["vientiane", "luangprabang", "ai_lao"], "polygon": [[650, 730], [690, 660], [780, 700], [760, 780], [620, 790]] },
-    { "id": "yunnan", "name": "Vân Nam", "owner": "minh", "terrain": "mountains", "center": [380, 380], "baseTax": 5, "baseManpower": 4, "fortLevel": 2, "isCapital": false, "neighbors": ["guizhou"], "polygon": [[240, 280], [420, 260], [500, 340], [460, 440], [320, 470], [220, 400]] },
-    { "id": "guizhou", "name": "Quý Châu", "owner": "minh", "terrain": "mountains", "center": [480, 200], "baseTax": 4, "baseManpower": 3, "fortLevel": 1, "isCapital": false, "neighbors": ["yunnan", "dienlac"], "polygon": [[360, 120], [520, 100], [560, 140], [560, 250], [500, 340], [420, 260], [340, 200]] },
-    { "id": "beijing", "name": "Bắc Kinh", "owner": "minh", "terrain": "plains", "center": [240, 90], "baseTax": 12, "baseManpower": 8, "fortLevel": 4, "isCapital": true, "neighbors": ["guizhou", "yunnan"], "polygon": [[80, 20], [360, 20], [360, 120], [240, 170], [80, 140]] }
+    {
+      "id": "dienlac",
+      "name": "Diên Lạc",
+      "owner": "minh",
+      "terrain": "mountains",
+      "center": [
+        348.8,
+        315
+      ],
+      "baseTax": 3,
+      "baseManpower": 2,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "qinhou",
+        "thanglong",
+        "cao_bang"
+      ],
+      "polygon": [
+        [
+          315,
+          210
+        ],
+        [
+          393.8,
+          180
+        ],
+        [
+          427.5,
+          285
+        ],
+        [
+          410.6,
+          420
+        ],
+        [
+          360,
+          450
+        ],
+        [
+          315,
+          375
+        ]
+      ]
+    },
+    {
+      "id": "qinhou",
+      "name": "Khâm Châu",
+      "owner": "minh",
+      "terrain": "coast",
+      "center": [
+        416.3,
+        390
+      ],
+      "baseTax": 5,
+      "baseManpower": 3,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "dienlac",
+        "thanglong",
+        "cao_bang"
+      ],
+      "polygon": [
+        [
+          427.5,
+          285
+        ],
+        [
+          483.8,
+          255
+        ],
+        [
+          506.3,
+          390
+        ],
+        [
+          472.5,
+          480
+        ],
+        [
+          410.6,
+          420
+        ]
+      ]
+    },
+    {
+      "id": "cao_bang",
+      "name": "Cao Bằng",
+      "owner": "minh",
+      "terrain": "mountains",
+      "center": [
+        393.8,
+        150
+      ],
+      "baseTax": 2,
+      "baseManpower": 2,
+      "fortLevel": 0,
+      "isCapital": false,
+      "neighbors": [
+        "dienlac",
+        "qinhou",
+        "thanglong"
+      ],
+      "polygon": [
+        [
+          348.8,
+          60
+        ],
+        [
+          438.8,
+          60
+        ],
+        [
+          461.3,
+          180
+        ],
+        [
+          427.5,
+          285
+        ],
+        [
+          393.8,
+          180
+        ],
+        [
+          315,
+          210
+        ],
+        [
+          315,
+          150
+        ]
+      ]
+    },
+    {
+      "id": "thanglong",
+      "name": "Thăng Long",
+      "owner": "daiviet",
+      "terrain": "river_delta",
+      "center": [
+        450,
+        540
+      ],
+      "baseTax": 10,
+      "baseManpower": 6,
+      "fortLevel": 3,
+      "isCapital": true,
+      "neighbors": [
+        "dienlac",
+        "qinhou",
+        "thanhhoa",
+        "thainguyen"
+      ],
+      "polygon": [
+        [
+          410.6,
+          420
+        ],
+        [
+          472.5,
+          480
+        ],
+        [
+          500.6,
+          570
+        ],
+        [
+          478.1,
+          660
+        ],
+        [
+          427.5,
+          645
+        ],
+        [
+          405,
+          525
+        ]
+      ]
+    },
+    {
+      "id": "thainguyen",
+      "name": "Thái Nguyên",
+      "owner": "daiviet",
+      "terrain": "hills",
+      "center": [
+        495,
+        450
+      ],
+      "baseTax": 4,
+      "baseManpower": 3,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "thanglong",
+        "thanhhoa",
+        "cao_bang"
+      ],
+      "polygon": [
+        [
+          472.5,
+          480
+        ],
+        [
+          540,
+          450
+        ],
+        [
+          562.5,
+          555
+        ],
+        [
+          500.6,
+          570
+        ]
+      ]
+    },
+    {
+      "id": "thanhhoa",
+      "name": "Thanh Hoá",
+      "owner": "daiviet",
+      "terrain": "coast",
+      "center": [
+        461.3,
+        720
+      ],
+      "baseTax": 6,
+      "baseManpower": 4,
+      "fortLevel": 2,
+      "isCapital": false,
+      "neighbors": [
+        "thanglong",
+        "thainguyen",
+        "hue"
+      ],
+      "polygon": [
+        [
+          427.5,
+          645
+        ],
+        [
+          478.1,
+          660
+        ],
+        [
+          506.3,
+          705
+        ],
+        [
+          495,
+          810
+        ],
+        [
+          444.4,
+          810
+        ],
+        [
+          416.3,
+          735
+        ]
+      ]
+    },
+    {
+      "id": "hue",
+      "name": "Hoá Châu",
+      "owner": "daiviet",
+      "terrain": "coast",
+      "center": [
+        506.3,
+        855
+      ],
+      "baseTax": 6,
+      "baseManpower": 4,
+      "fortLevel": 2,
+      "isCapital": false,
+      "neighbors": [
+        "thanhhoa",
+        "quangnam"
+      ],
+      "polygon": [
+        [
+          444.4,
+          810
+        ],
+        [
+          495,
+          810
+        ],
+        [
+          540,
+          810
+        ],
+        [
+          551.3,
+          915
+        ],
+        [
+          495,
+          945
+        ],
+        [
+          461.3,
+          885
+        ]
+      ]
+    },
+    {
+      "id": "quangnam",
+      "name": "Quảng Nam",
+      "owner": "daiviet",
+      "terrain": "coast",
+      "center": [
+        523.1,
+        990
+      ],
+      "baseTax": 7,
+      "baseManpower": 4,
+      "fortLevel": 2,
+      "isCapital": false,
+      "neighbors": [
+        "hue",
+        "ai_lao",
+        "vijaya"
+      ],
+      "polygon": [
+        [
+          461.3,
+          885
+        ],
+        [
+          495,
+          945
+        ],
+        [
+          551.3,
+          915
+        ],
+        [
+          579.4,
+          990
+        ],
+        [
+          562.5,
+          1080
+        ],
+        [
+          506.3,
+          1080
+        ],
+        [
+          483.8,
+          990
+        ]
+      ]
+    },
+    {
+      "id": "ai_lao",
+      "name": "Ai Lao",
+      "owner": "daiviet",
+      "terrain": "mountains",
+      "center": [
+        444.4,
+        960
+      ],
+      "baseTax": 3,
+      "baseManpower": 3,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "quangnam",
+        "thanhhoa",
+        "hue",
+        "lanxang_highlands"
+      ],
+      "polygon": [
+        [
+          393.8,
+          840
+        ],
+        [
+          444.4,
+          810
+        ],
+        [
+          461.3,
+          885
+        ],
+        [
+          483.8,
+          990
+        ],
+        [
+          438.8,
+          1050
+        ],
+        [
+          388.1,
+          990
+        ]
+      ]
+    },
+    {
+      "id": "vijaya",
+      "name": "Đồ Bàn",
+      "owner": "champa",
+      "terrain": "coast",
+      "center": [
+        568.1,
+        1110
+      ],
+      "baseTax": 6,
+      "baseManpower": 3,
+      "fortLevel": 2,
+      "isCapital": true,
+      "neighbors": [
+        "quangnam",
+        "kauthara"
+      ],
+      "polygon": [
+        [
+          506.3,
+          1080
+        ],
+        [
+          562.5,
+          1080
+        ],
+        [
+          579.4,
+          990
+        ],
+        [
+          613.1,
+          1050
+        ],
+        [
+          607.5,
+          1170
+        ],
+        [
+          551.3,
+          1185
+        ]
+      ]
+    },
+    {
+      "id": "kauthara",
+      "name": "Kauthara",
+      "owner": "champa",
+      "terrain": "coast",
+      "center": [
+        579.4,
+        1275
+      ],
+      "baseTax": 5,
+      "baseManpower": 2,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "vijaya",
+        "panduranga"
+      ],
+      "polygon": [
+        [
+          551.3,
+          1185
+        ],
+        [
+          607.5,
+          1170
+        ],
+        [
+          630,
+          1245
+        ],
+        [
+          613.1,
+          1350
+        ],
+        [
+          556.9,
+          1335
+        ]
+      ]
+    },
+    {
+      "id": "panduranga",
+      "name": "Panduranga",
+      "owner": "champa",
+      "terrain": "coast",
+      "center": [
+        556.9,
+        1425
+      ],
+      "baseTax": 4,
+      "baseManpower": 2,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "kauthara",
+        "mekong_delta"
+      ],
+      "polygon": [
+        [
+          506.3,
+          1350
+        ],
+        [
+          556.9,
+          1335
+        ],
+        [
+          613.1,
+          1350
+        ],
+        [
+          596.3,
+          1455
+        ],
+        [
+          528.8,
+          1470
+        ]
+      ]
+    },
+    {
+      "id": "angkor",
+      "name": "Angkor",
+      "owner": "khmer",
+      "terrain": "plains",
+      "center": [
+        405,
+        1275
+      ],
+      "baseTax": 8,
+      "baseManpower": 4,
+      "fortLevel": 2,
+      "isCapital": true,
+      "neighbors": [
+        "tonle_sap",
+        "mekong_delta",
+        "luangprabang"
+      ],
+      "polygon": [
+        [
+          348.8,
+          1185
+        ],
+        [
+          427.5,
+          1170
+        ],
+        [
+          461.3,
+          1245
+        ],
+        [
+          450,
+          1365
+        ],
+        [
+          382.5,
+          1380
+        ],
+        [
+          337.5,
+          1290
+        ]
+      ]
+    },
+    {
+      "id": "tonle_sap",
+      "name": "Tôn Lê Sap",
+      "owner": "khmer",
+      "terrain": "river_delta",
+      "center": [
+        478.1,
+        1200
+      ],
+      "baseTax": 6,
+      "baseManpower": 3,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "angkor",
+        "mekong_delta",
+        "vijaya"
+      ],
+      "polygon": [
+        [
+          427.5,
+          1170
+        ],
+        [
+          483.8,
+          1140
+        ],
+        [
+          511.9,
+          1230
+        ],
+        [
+          489.4,
+          1305
+        ],
+        [
+          450,
+          1365
+        ],
+        [
+          461.3,
+          1245
+        ]
+      ]
+    },
+    {
+      "id": "mekong_delta",
+      "name": "Hạ Mê Kông",
+      "owner": "khmer",
+      "terrain": "river_delta",
+      "center": [
+        500.6,
+        1395
+      ],
+      "baseTax": 7,
+      "baseManpower": 3,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "angkor",
+        "tonle_sap",
+        "panduranga"
+      ],
+      "polygon": [
+        [
+          450,
+          1365
+        ],
+        [
+          489.4,
+          1305
+        ],
+        [
+          511.9,
+          1230
+        ],
+        [
+          556.9,
+          1335
+        ],
+        [
+          528.8,
+          1470
+        ],
+        [
+          461.3,
+          1455
+        ]
+      ]
+    },
+    {
+      "id": "luangprabang",
+      "name": "Lương Phrabang",
+      "owner": "lanxang",
+      "terrain": "mountains",
+      "center": [
+        303.8,
+        1140
+      ],
+      "baseTax": 5,
+      "baseManpower": 4,
+      "fortLevel": 2,
+      "isCapital": true,
+      "neighbors": [
+        "angkor",
+        "vientiane",
+        "ai_lao"
+      ],
+      "polygon": [
+        [
+          247.5,
+          1035
+        ],
+        [
+          326.3,
+          1020
+        ],
+        [
+          365.6,
+          1095
+        ],
+        [
+          348.8,
+          1185
+        ],
+        [
+          315,
+          1215
+        ],
+        [
+          253.1,
+          1155
+        ]
+      ]
+    },
+    {
+      "id": "vientiane",
+      "name": "Viêng Chăn",
+      "owner": "lanxang",
+      "terrain": "plains",
+      "center": [
+        275.6,
+        1320
+      ],
+      "baseTax": 5,
+      "baseManpower": 4,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "luangprabang",
+        "angkor",
+        "lanxang_highlands"
+      ],
+      "polygon": [
+        [
+          213.8,
+          1260
+        ],
+        [
+          292.5,
+          1230
+        ],
+        [
+          315,
+          1215
+        ],
+        [
+          348.8,
+          1185
+        ],
+        [
+          337.5,
+          1290
+        ],
+        [
+          382.5,
+          1380
+        ],
+        [
+          303.8,
+          1425
+        ],
+        [
+          225,
+          1395
+        ]
+      ]
+    },
+    {
+      "id": "lanxang_highlands",
+      "name": "Cao Nguyên Tran Xinhê",
+      "owner": "lanxang",
+      "terrain": "hills",
+      "center": [
+        371.3,
+        1095
+      ],
+      "baseTax": 3,
+      "baseManpower": 3,
+      "fortLevel": 0,
+      "isCapital": false,
+      "neighbors": [
+        "vientiane",
+        "luangprabang",
+        "ai_lao"
+      ],
+      "polygon": [
+        [
+          365.6,
+          1095
+        ],
+        [
+          388.1,
+          990
+        ],
+        [
+          438.8,
+          1050
+        ],
+        [
+          427.5,
+          1170
+        ],
+        [
+          348.8,
+          1185
+        ]
+      ]
+    },
+    {
+      "id": "yunnan",
+      "name": "Vân Nam",
+      "owner": "minh",
+      "terrain": "mountains",
+      "center": [
+        213.8,
+        570
+      ],
+      "baseTax": 5,
+      "baseManpower": 4,
+      "fortLevel": 2,
+      "isCapital": false,
+      "neighbors": [
+        "guizhou"
+      ],
+      "polygon": [
+        [
+          135,
+          420
+        ],
+        [
+          236.3,
+          390
+        ],
+        [
+          281.3,
+          510
+        ],
+        [
+          258.8,
+          660
+        ],
+        [
+          180,
+          705
+        ],
+        [
+          123.8,
+          600
+        ]
+      ]
+    },
+    {
+      "id": "guizhou",
+      "name": "Quý Châu",
+      "owner": "minh",
+      "terrain": "mountains",
+      "center": [
+        270,
+        300
+      ],
+      "baseTax": 4,
+      "baseManpower": 3,
+      "fortLevel": 1,
+      "isCapital": false,
+      "neighbors": [
+        "yunnan",
+        "dienlac"
+      ],
+      "polygon": [
+        [
+          202.5,
+          180
+        ],
+        [
+          292.5,
+          150
+        ],
+        [
+          315,
+          210
+        ],
+        [
+          315,
+          375
+        ],
+        [
+          281.3,
+          510
+        ],
+        [
+          236.3,
+          390
+        ],
+        [
+          191.3,
+          300
+        ]
+      ]
+    },
+    {
+      "id": "beijing",
+      "name": "Bắc Kinh",
+      "owner": "minh",
+      "terrain": "plains",
+      "center": [
+        135,
+        135
+      ],
+      "baseTax": 12,
+      "baseManpower": 8,
+      "fortLevel": 4,
+      "isCapital": true,
+      "neighbors": [
+        "guizhou",
+        "yunnan"
+      ],
+      "polygon": [
+        [
+          45,
+          30
+        ],
+        [
+          202.5,
+          30
+        ],
+        [
+          202.5,
+          180
+        ],
+        [
+          135,
+          255
+        ],
+        [
+          45,
+          210
+        ]
+      ]
+    }
   ],
   "rivers": [
-    { "id": "hong", "name": "Sông Hồng", "width": 6, "path": [[660, 180], [720, 260], [790, 330], [840, 370], [920, 360], [990, 330]] },
-    { "id": "ma", "name": "Sông Mã", "width": 4, "path": [[700, 480], [760, 500], [820, 500], [880, 490]] },
-    { "id": "mekong", "name": "Sông Mê Kông", "width": 8, "path": [[560, 620], [600, 700], [660, 740], [740, 790], [820, 840], [860, 900], [900, 950], [960, 970]] },
-    { "id": "tonlesap_river", "name": "Sông Tôn Lê Sap", "width": 5, "path": [[760, 840], [820, 820], [870, 830], [920, 840]] },
-    { "id": "huong", "name": "Sông Hương", "width": 3, "path": [[860, 580], [910, 590], [950, 610]] }
+    {
+      "id": "hong",
+      "name": "Sông Hồng",
+      "width": 6,
+      "path": [
+        [
+          371.3,
+          270
+        ],
+        [
+          405,
+          390
+        ],
+        [
+          444.4,
+          495
+        ],
+        [
+          472.5,
+          555
+        ],
+        [
+          517.5,
+          540
+        ],
+        [
+          556.9,
+          495
+        ]
+      ]
+    },
+    {
+      "id": "ma",
+      "name": "Sông Mã",
+      "width": 4,
+      "path": [
+        [
+          393.8,
+          720
+        ],
+        [
+          427.5,
+          750
+        ],
+        [
+          461.3,
+          750
+        ],
+        [
+          495,
+          735
+        ]
+      ]
+    },
+    {
+      "id": "mekong",
+      "name": "Sông Mê Kông",
+      "width": 8,
+      "path": [
+        [
+          315,
+          930
+        ],
+        [
+          337.5,
+          1050
+        ],
+        [
+          371.3,
+          1110
+        ],
+        [
+          416.3,
+          1185
+        ],
+        [
+          461.3,
+          1260
+        ],
+        [
+          483.8,
+          1350
+        ],
+        [
+          506.3,
+          1425
+        ],
+        [
+          540,
+          1455
+        ]
+      ]
+    },
+    {
+      "id": "tonlesap_river",
+      "name": "Sông Tôn Lê Sap",
+      "width": 5,
+      "path": [
+        [
+          427.5,
+          1260
+        ],
+        [
+          461.3,
+          1230
+        ],
+        [
+          489.4,
+          1245
+        ],
+        [
+          517.5,
+          1260
+        ]
+      ]
+    },
+    {
+      "id": "huong",
+      "name": "Sông Hương",
+      "width": 3,
+      "path": [
+        [
+          483.8,
+          870
+        ],
+        [
+          511.9,
+          885
+        ],
+        [
+          534.4,
+          915
+        ]
+      ]
+    }
   ],
   "mountains": [
-    { "id": "hoanglien", "name": "Hoàng Liên Sơn", "path": [[460, 560], [560, 620], [640, 690]], "peaks": [[500, 590, 5], [570, 630, 6], [630, 680, 7]] },
-    { "id": "truongson", "name": "Trường Sơn", "path": [[660, 560], [760, 640], [840, 720], [900, 800]], "peaks": [[690, 590, 6], [780, 670, 5], [860, 750, 4]] },
-    { "id": "annamite_north", "name": "Cao nguyên Vân Nam", "path": [[280, 300], [400, 340], [520, 420]], "peaks": [[320, 320, 7], [430, 370, 7], [500, 410, 7]] }
+    {
+      "id": "hoanglien",
+      "name": "Hoàng Liên Sơn",
+      "path": [
+        [
+          258.8,
+          840
+        ],
+        [
+          315,
+          930
+        ],
+        [
+          360,
+          1035
+        ]
+      ],
+      "peaks": [
+        [
+          281.3,
+          885,
+          5
+        ],
+        [
+          320.6,
+          945,
+          6
+        ],
+        [
+          354.4,
+          1020,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "truongson",
+      "name": "Trường Sơn",
+      "path": [
+        [
+          371.3,
+          840
+        ],
+        [
+          427.5,
+          960
+        ],
+        [
+          472.5,
+          1080
+        ],
+        [
+          506.3,
+          1200
+        ]
+      ],
+      "peaks": [
+        [
+          388.1,
+          885,
+          6
+        ],
+        [
+          438.8,
+          1005,
+          5
+        ],
+        [
+          483.8,
+          1125,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "annamite_north",
+      "name": "Cao nguyên Vân Nam",
+      "path": [
+        [
+          157.5,
+          450
+        ],
+        [
+          225,
+          510
+        ],
+        [
+          292.5,
+          630
+        ]
+      ],
+      "peaks": [
+        [
+          180,
+          480,
+          7
+        ],
+        [
+          241.9,
+          555,
+          7
+        ],
+        [
+          281.3,
+          615,
+          7
+        ]
+      ]
+    }
   ]
 }
