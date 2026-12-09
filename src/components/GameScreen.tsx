@@ -890,6 +890,12 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   <Icon size={13} /> {label}
                 </label>
               ))}
+              <div className="mt-1 border-t border-[#c9b58f] px-2 pt-2 text-[10px] leading-5 text-[#5b4931]">
+                <p>👑 Kinh đô · 🏯 Thành · 🛡️ Trấn</p>
+                <p>🏘️ Chợ · 🌾 Thôn/ruộng · ⚓ Bến/cảng</p>
+                <p>⛏️ Khoáng · 🌲 Lâm sản · 🐟 Thủy sản · 🛶 Đường thủy</p>
+                <p className="mt-1 italic text-[#8a7355]">Một số điểm kinh tế là mô phỏng để phục vụ gameplay.</p>
+              </div>
             </div>}
             <button
               onClick={() => setShowHistoricalAdminPanel((open) => !open)}
