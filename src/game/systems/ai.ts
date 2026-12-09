@@ -301,6 +301,8 @@ export function runAiTurn(state: GameState, nation: NationId): void {
     const relieved = resolveBattle(state, nation, siege.attacker, campId, reliefFrom);
     if (relieved) {
       state.provinceArmies[campId] = (state.provinceArmies[campId] ?? 0) + siege.force * 0.7;
+      state.nations[nation].army += siege.force * 0.7;
+      state.nations[siege.attacker].army = Math.max(0, state.nations[siege.attacker].army - siege.force);
       delete state.provinceSieges![besiegedId];
       state.history.push({ year: state.currentYear, text: 'Quân cứu viện ' + ns.name + ' đánh tan vòng vây tại ' + (PROVINCE_BY_ID[besiegedId]?.name ?? besiegedId) + ', giải cứu thành bị cô lập.' });
     } else {
