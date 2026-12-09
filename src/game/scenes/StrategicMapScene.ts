@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { MAP_HEIGHT, MAP_WIDTH, PROVINCES } from '../data/nations';
 import { NATION_LABEL, PALETTE } from '../theme';
-import { SETTLEMENTS_BY_PROVINCE } from '../data/settlements';
+import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '../data/settlements';
 import type { GameState, NationId } from '../types';
 
 export interface MapSceneCallbacks {
@@ -61,6 +61,8 @@ export class StrategicMapScene extends Phaser.Scene {
   private displayedYear = 1428;
   private geographicMapReady = false;
   private detailPool: { label: Phaser.GameObjects.Text; minZoom: number }[] = [];
+  private settlementIconPool: Phaser.GameObjects.Text[] = [];
+  private resourceIconPool: Phaser.GameObjects.Text[] = [];
   private paperTextureKey = 'parchment';
   private terrainBaseImage: Phaser.GameObjects.Image | null = null;
   private readonly terrainBaseKey = 'indochina-terrain-base';
@@ -91,6 +93,8 @@ export class StrategicMapScene extends Phaser.Scene {
     this.displayedYear = this.cfg.getState().currentYear;
     this.geographicMapReady = false;
     this.detailPool = [];
+    this.settlementIconPool = [];
+    this.resourceIconPool = [];
     this.adminBoundaryGraphics = null;
     this.terrainBaseImage = null;
   }
@@ -202,6 +206,7 @@ export class StrategicMapScene extends Phaser.Scene {
     // Labels + borders drawn last so they sit on top
     this.addProvinceLabels(world);
     this.addSettlementLabels(world);
+    this.drawSettlementResourceIcons(world);
     this.drawBorders(world);
     void this.loadModernAdminBoundaries(world);
 
@@ -713,6 +718,64 @@ export class StrategicMapScene extends Phaser.Scene {
     }
   }
 
+  /** Gameplay symbols for settlements, resources and ports. Only named provincial/capital seats
+   * are treated as historically grounded; local markets, villages, mines and ports are simulation markers. */
+  private drawSettlementResourceIcons(world: Phaser.GameObjects.Container): void {
+    const portProvinces = new Set(['qinhou', 'thanglong', 'thanhhoa', 'hue', 'quangnam', 'vijaya', 'kauthara', 'panduranga', 'mekong_delta', 'angkor']);
+    for (const province of PROVINCES) {
+      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      if (!anchor) continue;
+      const point = projectGeoPoint(anchor.lon, anchor.lat);
+      const settlements = SETTLEMENTS_BY_PROVINCE[province.id] ?? [];
+      settlements.forEach((settlement, index) => {
+        const icon = settlement.kind === 'citadel' ? (province.isCapital ? '👑' : '🏯')
+          : settlement.kind === 'fortified-town' ? '🛡️'
+          : settlement.kind === 'market-town' ? '🏘️' : '🌾';
+        const offset = settlement.kind === 'citadel' ? { x: 0, y: -20 }
+          : settlement.kind === 'market-town' ? { x: -19, y: 25 }
+          : settlement.kind === 'village' ? { x: 19, y: 27 } : { x: 0, y: 42 };
+        const marker = this.add.text(point.x + offset.x, point.y + offset.y, icon, {
+          fontFamily: 'Arial, sans-serif', fontSize: settlement.kind === 'citadel' ? '17px' : '13px',
+          backgroundColor: '#f5ead0cc', padding: { x: 2, y: 1 },
+          stroke: '#f7efd9', strokeThickness: 2,
+        }).setOrigin(0.5).setResolution(2);
+        marker.setDepth(8);
+        marker.setVisible(false);
+        world.add(marker);
+        this.settlementIconPool.push(marker);
+      });
+
+      const resources = RESOURCES_BY_PROVINCE[province.id] ?? [];
+      resources.forEach((resource, index) => {
+        const icon = resource.kind === 'mineral' ? '⛏️'
+          : resource.kind === 'forest' ? '🌲'
+          : resource.kind === 'agriculture' ? '🌾'
+          : resource.kind === 'fisheries' ? '🐟' : '🛶';
+        const marker = this.add.text(point.x + 31 + (index % 2) * 13, point.y - 8 + Math.floor(index / 2) * 15, icon, {
+          fontFamily: 'Arial, sans-serif', fontSize: '13px',
+          backgroundColor: '#f5ead0cc', padding: { x: 2, y: 1 },
+          stroke: '#f7efd9', strokeThickness: 2,
+        }).setOrigin(0.5).setResolution(2);
+        marker.setDepth(8);
+        marker.setVisible(false);
+        world.add(marker);
+        this.resourceIconPool.push(marker);
+      });
+
+      if (portProvinces.has(province.id)) {
+        const port = this.add.text(point.x - 31, point.y - 8, '⚓', {
+          fontFamily: 'Arial, sans-serif', fontSize: '14px',
+          backgroundColor: '#e2eee9dd', padding: { x: 2, y: 1 },
+          stroke: '#f7efd9', strokeThickness: 2,
+        }).setOrigin(0.5).setResolution(2);
+        port.setDepth(8);
+        port.setVisible(false);
+        world.add(port);
+        this.settlementIconPool.push(port);
+      }
+    }
+  }
+
   private addSettlementLabels(world: Phaser.GameObjects.Container): void {
     for (const province of PROVINCES) {
       const settlements = SETTLEMENTS_BY_PROVINCE[province.id] ?? [];
@@ -742,7 +805,9 @@ export class StrategicMapScene extends Phaser.Scene {
   }
 
   private refreshMapDetail(zoom: number): void {
-    this.detailPool.forEach(({ label, minZoom }) => label.setVisible(zoom >= minZoom));
+    this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && zoom >= minZoom));
+    this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && zoom >= 0.72));
+    this.resourceIconPool.forEach((icon) => icon.setVisible(this.layers.resources && zoom >= 0.72));
     const labelsVisible = this.layers.labels && zoom < 2.15;
     this.labelPool.forEach((label) => label.setVisible(labelsVisible));
     this.administrativeEraLabelPool.forEach((label) => label.setVisible(labelsVisible));
@@ -768,12 +833,14 @@ export class StrategicMapScene extends Phaser.Scene {
     world.add(g);
   }
 
-  setLayers(next: Partial<{ labels: boolean; borders: boolean; terrain: boolean }>): void {
+  setLayers(next: Partial<{ labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean }>): void {
     this.layers = { ...this.layers, ...next };
     const labelsVisible = this.layers.labels && this.cameras.main.zoom < 2.15;
     this.labelPool.forEach((label) => label.setVisible(labelsVisible));
     this.administrativeEraLabelPool.forEach((label) => label.setVisible(labelsVisible));
     this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && this.cameras.main.zoom >= minZoom));
+    this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && this.cameras.main.zoom >= 0.72));
+    this.resourceIconPool.forEach((icon) => icon.setVisible(this.layers.resources && this.cameras.main.zoom >= 0.72));
     this.borderGraphics?.setVisible(this.layers.borders);
     this.adminBoundaryGraphics?.setVisible(this.layers.borders);
     // Province fills are gameplay information, not decorative border lines.
