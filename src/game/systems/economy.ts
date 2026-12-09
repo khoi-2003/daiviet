@@ -57,19 +57,26 @@ function provinceProfile(state: GameState, provinceId: string): ProvinceEconomyS
 
 
 function tradeDistance(state: GameState, nation: NationId, startId: string, ownedSet: Set<string>): number | null {
-  const queue: Array<{ id: string; distance: number }> = [{ id: startId, distance: 0 }];
-  const visited = new Set<string>([startId]);
-  while (queue.length) {
-    const current = queue.shift()!;
-    const marketLevel = (state.provinceBuildings?.[current.id] ?? []).filter((building) => building.type === 'market').reduce((sum, building) => sum + building.level, 0);
-    const portLevel = (state.provinceBuildings?.[current.id] ?? []).filter((building) => building.type === 'port').reduce((sum, building) => sum + building.level, 0);
+  const frontier: Array<{ id: string; distance: number }> = [{ id: startId, distance: 0 }];
+  const best = new Map<string, number>([[startId, 0]]);
+  while (frontier.length) {
+    frontier.sort((a, b) => a.distance - b.distance);
+    const current = frontier.shift()!;
+    if (current.distance > (best.get(current.id) ?? Infinity)) continue;
+    const buildings = state.provinceBuildings?.[current.id] ?? [];
+    const marketLevel = buildings.filter((building) => building.type === 'market').reduce((sum, building) => sum + building.level, 0);
+    const portLevel = buildings.filter((building) => building.type === 'port').reduce((sum, building) => sum + building.level, 0);
     const hasTradeHub = marketLevel > 0 || portLevel > 0 || Boolean(PORTS_BY_PROVINCE[current.id]);
     if (hasTradeHub) return current.distance;
-    if (current.distance >= 4) continue;
     for (const neighborId of PROVINCE_BY_ID[current.id]?.neighbors ?? []) {
-      if (visited.has(neighborId) || !ownedSet.has(neighborId)) continue;
-      visited.add(neighborId);
-      queue.push({ id: neighborId, distance: current.distance + 1 });
+      if (!ownedSet.has(neighborId)) continue;
+      const roadHere = buildings.filter((building) => building.type === 'road').reduce((sum, building) => sum + building.level, 0);
+      const roadThere = (state.provinceBuildings?.[neighborId] ?? []).filter((building) => building.type === 'road').reduce((sum, building) => sum + building.level, 0);
+      const edgeCost = Math.max(0.45, 1 - Math.min(0.28, roadHere * 0.09) - Math.min(0.28, roadThere * 0.09));
+      const nextDistance = current.distance + edgeCost;
+      if (nextDistance >= (best.get(neighborId) ?? Infinity)) continue;
+      best.set(neighborId, nextDistance);
+      frontier.push({ id: neighborId, distance: nextDistance });
     }
   }
   return null;
@@ -128,7 +135,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
     const tradeResource = abundanceFactor(provinceId, 'trade');
     const portTradeIncome = hasPort ? (2.5 + market * 1.5 + port * 5) * prosperityFactor * tradeResource * (1 + trade * 0.04) : 0;
     const distance = tradeDistance(state, nation, provinceId, ownedSet);
-    const tradeAccess = distance === null ? 0 : Math.max(0.25, 1 - distance * 0.18);
+    const tradeAccess = distance === null ? 0 : Math.max(0.15, 1 - distance * 0.18);
     const tradeGoodsIncome = (riceProduction * 0.12 + woodProduction * 0.24 + ironProduction * 0.42 + clothProduction * 0.3 + fishProduction * 0.18) * tradeAccess * (1 + trade * 0.08) * prosperityFactor;
     return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, silverProduction, portTradeIncome, tradeGoodsIncome, tradeAccess, population: profile.population };
   });
