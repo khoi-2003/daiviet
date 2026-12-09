@@ -1210,8 +1210,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           enemyTemperament={state.playerNation === activeBattle.attacker ? activeBattle.defenderTemperament : activeBattle.attackerTemperament}
           playerCommandCapacity={state.playerNation === activeBattle.attacker ? activeBattle.attackerCommandCapacity : activeBattle.defenderCommandCapacity}
           enemyCommandCapacity={state.playerNation === activeBattle.attacker ? activeBattle.defenderCommandCapacity : activeBattle.attackerCommandCapacity}
-          playerSupply={getProvinceSupplyReadiness(state, activeBattle.fromProvinceId, activeBattle.attacker).score}
-          enemySupply={getProvinceSupplyReadiness(state, activeBattle.provinceId, activeBattle.defender).score}
+          playerSupply={getProvinceSupplyReadiness(state, state.playerNation === activeBattle.attacker ? activeBattle.fromProvinceId : activeBattle.provinceId, state.playerNation).score}
+          enemySupply={getProvinceSupplyReadiness(state, state.playerNation === activeBattle.attacker ? activeBattle.provinceId : activeBattle.fromProvinceId, state.playerNation === activeBattle.attacker ? activeBattle.defender : activeBattle.attacker).score}
           technologies={state.technologies}
           onFinish={handleBattleFinish}
         />
