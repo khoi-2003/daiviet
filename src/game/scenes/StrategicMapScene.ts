@@ -344,7 +344,33 @@ export class StrategicMapScene extends Phaser.Scene {
           strokeThickness: 2,
         }).setOrigin(0.5).setResolution(2);
         label.setDepth(7);
+        label.setVisible(this.layers.labels);
         world.add(label);
+        this.labelPool.push(label);
+      }
+
+      const realmLabels = [
+        { name: 'NHÀ MINH', x: 490, y: 165 },
+        { name: 'ĐẠI VIỆT', x: 820, y: 430 },
+        { name: 'LAN XANG', x: 535, y: 825 },
+        { name: 'CHÂN LẠP', x: 760, y: 900 },
+        { name: 'CHAMPA', x: 1030, y: 815 },
+      ];
+      for (const realm of realmLabels) {
+        const label = this.add.text(realm.x, realm.y, realm.name, {
+          fontFamily: 'Arial, Tahoma, sans-serif',
+          fontSize: '19px',
+          fontStyle: 'bold',
+          color: '#fff2d5',
+          backgroundColor: '#24372dcc',
+          padding: { x: 9, y: 5 },
+          stroke: '#17251e',
+          strokeThickness: 3,
+        }).setOrigin(0.5).setResolution(2);
+        label.setDepth(7);
+        label.setVisible(this.layers.labels);
+        world.add(label);
+        this.labelPool.push(label);
       }
     } catch (error) {
       graphics.destroy();
