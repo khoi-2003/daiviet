@@ -205,6 +205,7 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     provinceOwners,
     provinceArmies,
     provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),
+    provinceConstruction: {},
     provinceEconomy: Object.fromEntries(PROVINCES.map((province) => [province.id, {
       population: Math.round(province.baseManpower * 18 + province.baseTax * 35),
       arableLand: Math.round((province.baseTax + province.baseManpower * 0.7) * (province.terrain === 'river_delta' || province.terrain === 'plains' ? 1.25 : 0.65)),

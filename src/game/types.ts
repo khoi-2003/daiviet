@@ -217,6 +217,15 @@ export interface ProvinceBuilding {
   level: number;
 }
 
+export interface ConstructionProject {
+  type: BuildingType;
+  targetLevel: number;
+  monthsTotal: number;
+  monthsRemaining: number;
+  startedYear: number;
+  startedMonth: number;
+}
+
 export interface PendingBattle { attacker: NationId; defender: NationId; provinceId: string; fromProvinceId: string; }
 
 export interface GameState {
@@ -237,6 +246,7 @@ export interface GameState {
   provinceOwners: Record<string, NationId>;
   provinceArmies: Record<string, number>;
   provinceBuildings: Record<string, ProvinceBuilding[]>;
+  provinceConstruction?: Record<string, ConstructionProject>;
   provinceEconomy?: Record<string, ProvinceEconomyState>;
   /** Levels of the six-ministry technology tracks, keyed by technology id. */
   technologies?: Record<string, number>;
