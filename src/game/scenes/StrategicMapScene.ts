@@ -167,6 +167,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.addSettlementLabels(world);
     this.drawSettlementAndArmyMarkers(world);
     this.drawBorders(world);
+    void this.loadModernAdminBoundaries(world);
 
     this.setupCamera();
     this.redrawProvinces();
@@ -222,6 +223,77 @@ export class StrategicMapScene extends Phaser.Scene {
         troop.setDepth(5);
         world.add(troop);
       }
+    }
+  }
+
+  /**
+   * Modern ADM1 outlines are shown only as a geographic reference layer.
+   * They are not treated as authentic 1428 borders or as gameplay provinces.
+   */
+  private async loadModernAdminBoundaries(world: Phaser.GameObjects.Container): Promise<void> {
+    const query = new URLSearchParams({
+      where: '1=1',
+      outFields: 'NAME,COUNTRY,ISO_CC',
+      geometry: '91.5,4.5,114.5,27.5',
+      geometryType: 'esriGeometryEnvelope',
+      inSR: '4326',
+      spatialRel: 'esriSpatialRelIntersects',
+      outSR: '4326',
+      returnGeometry: 'true',
+      f: 'geojson',
+    });
+    const endpoint = 'https://services-eu1.arcgis.com/yoXhG0a1ytsGCGVw/ArcGIS/rest/services/World_Administrative_Divisions_VD_Outlines/FeatureServer/0/query?' + query.toString();
+
+    try {
+      const response = await fetch(endpoint);
+      if (!response.ok) throw new Error('Administrative boundary service unavailable');
+      const collection = await response.json() as {
+        features?: Array<{ geometry?: { type?: string; coordinates?: number[][][][] | number[][][] } }>;
+      };
+      const graphics = this.add.graphics();
+      graphics.lineStyle(1.15, 0x17251e, 0.72);
+
+      const minX = 10185733.4076;
+      const maxX = 12746081.6958;
+      const minY = 501453.5101;
+      const maxY = 3186080.2334;
+      const project = (longitude: number, latitude: number) => {
+        const x = longitude * 20037508.342789244 / 180;
+        const safeLatitude = Phaser.Math.Clamp(latitude, -85, 85);
+        const y = Math.log(Math.tan((90 + safeLatitude) * Math.PI / 360)) / (Math.PI / 180) * 20037508.342789244 / 180;
+        return {
+          x: ((x - minX) / (maxX - minX)) * MAP_WIDTH,
+          y: ((maxY - y) / (maxY - minY)) * MAP_HEIGHT,
+        };
+      };
+
+      const drawRing = (ring: number[][]) => {
+        if (ring.length < 2) return;
+        graphics.beginPath();
+        ring.forEach(([longitude, latitude], index) => {
+          const point = project(longitude, latitude);
+          if (index === 0) graphics.moveTo(point.x, point.y);
+          else graphics.lineTo(point.x, point.y);
+        });
+        graphics.strokePath();
+      };
+
+      for (const feature of collection.features ?? []) {
+        const geometry = feature.geometry;
+        if (!geometry?.coordinates) continue;
+        if (geometry.type === 'Polygon') {
+          for (const ring of geometry.coordinates as number[][][]) drawRing(ring);
+        } else if (geometry.type === 'MultiPolygon') {
+          for (const polygon of geometry.coordinates as number[][][][]) {
+            for (const ring of polygon) drawRing(ring);
+          }
+        }
+      }
+
+      graphics.setDepth(6);
+      world.add(graphics);
+    } catch (error) {
+      console.warn('[StrategicMap] Could not load modern reference boundaries:', error);
     }
   }
 
