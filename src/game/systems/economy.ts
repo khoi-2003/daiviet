@@ -18,6 +18,8 @@ export interface ProvinceEconomyReport {
   tradeAccess: number;
   waterwayAccess: number;
   waterTransportIncome: number;
+  riceReserve: number;
+  riceReserveCapacity: number;
   population: number;
 }
 
@@ -149,7 +151,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   const financeSkill = financeMinister?.skill ?? 55;
   const provinces: ProvinceEconomyReport[] = owned.map((provinceId) => {
     const province = PROVINCE_BY_ID[provinceId];
-    if (!province) return { provinceId, taxIncome: 0, riceProduction: 0, woodProduction: 0, ironProduction: 0, horseProduction: 0, clothProduction: 0, fishProduction: 0, silverProduction: 0, portTradeIncome: 0, tradeGoodsIncome: 0, tradeAccess: 0, waterwayAccess: 0, waterTransportIncome: 0, population: 0 };
+    if (!province) return { provinceId, taxIncome: 0, riceProduction: 0, woodProduction: 0, ironProduction: 0, horseProduction: 0, clothProduction: 0, fishProduction: 0, silverProduction: 0, portTradeIncome: 0, tradeGoodsIncome: 0, tradeAccess: 0, waterwayAccess: 0, waterTransportIncome: 0, riceReserve: 0, riceReserveCapacity: 0, population: 0 };
     const profile = provinceProfile(state, provinceId);
     const admin = state.provinceAdministration?.[provinceId] ?? { taxRate: 10, order: 65, prosperity: 55, corruption: 20 };
     const farm = levelAt(provinceId, 'farm');
@@ -158,6 +160,8 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
     const mine = levelAt(provinceId, 'mine');
     const port = levelAt(provinceId, 'port');
     const riverDock = levelAt(provinceId, 'river_dock');
+    const riceReserve = profile.riceReserve ?? 0;
+    const riceReserveCapacity = 30 + profile.population * 0.012 + levelAt(provinceId, 'granary') * 90;
     const orderFactor = 0.45 + admin.order / 180;
     const prosperityFactor = 0.55 + admin.prosperity / 220;
     const integrityFactor = Math.max(0.55, 1 - admin.corruption / 180);
@@ -181,7 +185,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
     const tradeAccess = Math.max(landTradeAccess, waterwayAccess * 0.92);
     const tradeGoodsIncome = (riceProduction * 0.12 + woodProduction * 0.24 + ironProduction * 0.42 + clothProduction * 0.3 + fishProduction * 0.18) * tradeAccess * (1 + trade * 0.08) * prosperityFactor;
     const waterTransportIncome = (riceProduction * 0.08 + woodProduction * 0.12 + clothProduction * 0.1 + fishProduction * 0.24) * waterwayAccess * (1 + trade * 0.1) * (1 + riverDock * 0.08);
-    return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, silverProduction, portTradeIncome, tradeGoodsIncome, tradeAccess, waterwayAccess, waterTransportIncome, population: profile.population };
+    return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, silverProduction, portTradeIncome, tradeGoodsIncome, tradeAccess, waterwayAccess, waterTransportIncome, riceReserve, riceReserveCapacity, population: profile.population };
   });
   const sum = (key: keyof ProvinceEconomyReport) => provinces.reduce((total, province) => total + (typeof province[key] === 'number' ? province[key] as number : 0), 0);
   const portTradeIncome = sum('portTradeIncome');
@@ -208,8 +212,24 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
 export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
   const report = computeEconomy(state, nation);
   const ns = state.nations[nation];
+  const owned = provincesOf(state, nation);
+  const granaryLevels = owned.reduce((sum, id) => sum + (state.provinceBuildings?.[id] ?? [])
+    .filter((building) => building.type === 'granary').reduce((level, building) => level + building.level, 0), 0);
+  const totalArmyConsumption = ns.army * 0.4 * Math.max(0.65, 1 - granaryLevels * 0.05 - (nation === state.playerNation ? (state.technologies?.granary_network ?? 0) * 0.03 : 0));
+  let reserveConsumed = 0;
+  for (const provinceId of owned) {
+    const profile = state.provinceEconomy?.[provinceId];
+    if (!profile) continue;
+    const garrison = state.provinceArmies[provinceId] ?? 0;
+    const localNeed = garrison * 0.4 * Math.max(0.65, 1 - (state.provinceBuildings?.[provinceId] ?? [])
+      .filter((building) => building.type === 'granary').reduce((sum, building) => sum + building.level, 0) * 0.05);
+    const used = Math.min(profile.riceReserve ?? 0, localNeed);
+    profile.riceReserve = Math.max(0, (profile.riceReserve ?? 0) - used);
+    reserveConsumed += used;
+  }
+  const effectiveRiceConsumption = Math.max(0, totalArmyConsumption + ns.navy * 0.08 - reserveConsumed);
   ns.resources.copperCash = Math.max(0, ns.resources.copperCash + report.netCopper);
-  ns.resources.rice = Math.max(0, ns.resources.rice + report.netRice);
+  ns.resources.rice = Math.max(0, ns.resources.rice + report.riceIncome - effectiveRiceConsumption);
   ns.resources.manpower += report.manpowerGrowth;
   ns.resources.wood = (ns.resources.wood ?? 35) + report.woodIncome;
   ns.resources.iron = (ns.resources.iron ?? 18) + report.ironIncome;
@@ -218,23 +238,32 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
   ns.resources.fish = (ns.resources.fish ?? 15) + report.fishIncome;
   ns.resources.silver = (ns.resources.silver ?? 0) + report.silverIncome;
 
-  // Keep every stored resource non-negative, including legacy saves and fractional monthly updates.
+  // Move a portion of the national grain stock into provincial depots; it is a transfer, not new production.
+  let grainBudget = Math.max(0, ns.resources.rice - 25) * 0.18;
+  const depots = owned.map((provinceId) => {
+    const profile = state.provinceEconomy?.[provinceId];
+    if (!profile) return null;
+    const granary = (state.provinceBuildings?.[provinceId] ?? []).filter((building) => building.type === 'granary')
+      .reduce((sum, building) => sum + building.level, 0);
+    const capacity = 30 + profile.population * 0.012 + granary * 90;
+    const garrison = state.provinceArmies[provinceId] ?? 0;
+    const priority = 1 + Math.min(3, garrison / 5) + granary * 1.5;
+    return { profile, capacity, priority, room: Math.max(0, capacity - (profile.riceReserve ?? 0)) };
+  }).filter((depot): depot is NonNullable<typeof depot> => Boolean(depot && depot.room > 0))
+    .sort((a, b) => b.priority - a.priority);
+  for (const depot of depots) {
+    if (grainBudget <= 0) break;
+    const stored = Math.min(depot.room, grainBudget * depot.priority / Math.max(1, depots.length));
+    depot.profile.riceReserve = (depot.profile.riceReserve ?? 0) + stored;
+    grainBudget -= stored;
+  }
+  ns.resources.rice = Math.max(0, ns.resources.rice - Math.max(0, ns.resources.rice - 25) * 0.0);
   for (const key of ['copperCash', 'silver', 'rice', 'manpower', 'prestige', 'wood', 'iron', 'horses', 'cloth', 'fish'] as const) {
     const value = ns.resources[key] ?? 0;
     if (!Number.isFinite(value)) ns.resources[key] = 0;
     else ns.resources[key] = Math.max(0, value);
   }
 
-  if (ns.resources.rice <= 0) {
-    ns.stability = Math.max(0, ns.stability - 2);
-    // A prolonged grain shortage damages local order and prosperity, not just the treasury.
-    for (const provinceId of provincesOf(state, nation)) {
-      const administration = state.provinceAdministration?.[provinceId];
-      if (!administration) continue;
-      administration.order = Math.max(0, administration.order - 0.35);
-      administration.prosperity = Math.max(0, administration.prosperity - 0.25);
-    }
-  }
   const policies = nation === state.playerNation ? state.ministryPolicies ?? {} : {};
   const stabilityPolicy = (policies.rites === 'village_education' ? 0.15 : 0) + (policies.justice === 'strict_law' ? 0.15 : 0);
   ns.stability = Math.min(100, ns.stability + stabilityPolicy);
