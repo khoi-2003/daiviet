@@ -8,6 +8,10 @@ import { BUILDING_DEFINITIONS, buildProvinceBuildingForNation, getBuildingRequir
 import type { BuildingType, CourtMinister, CourtProfile, GameState, NationId, MinisterRole } from '../types';
 import { TECHNOLOGIES } from './technology';
 
+function findSafeRouteForAi(state: GameState, nation: NationId, from: string, to: string): boolean {
+  return findProvinceRoute(state, nation, from, to) !== null;
+}
+
 export type PolicyId = 'farm' | 'granary' | 'market' | 'smithy' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
 
 interface PolicyOption {
@@ -343,6 +347,34 @@ export function runAiTurn(state: GameState, nation: NationId): void {
       ns.warExhaustion = Math.max(0, ns.warExhaustion * 0.55);
       state.history.push({ year: state.currentYear, text: `Triều đình ${ns.name} chủ trương đình chiến vì chiến phí và tổn thất đã quá lớn.` });
       return;
+    }
+  }
+
+  // Capital defense takes precedence over opportunistic expansion.
+  const capitalId = owned.find((id) => PROVINCE_BY_ID[id]?.isCapital);
+  if (capitalId) {
+    const capitalThreat = (PROVINCE_BY_ID[capitalId]?.neighbors ?? [])
+      .filter((id) => {
+        const owner = state.provinceOwners[id];
+        return owner && owner !== nation && areAtWar(state, nation, owner);
+      })
+      .reduce((strongest, id) => Math.max(strongest, state.provinceArmies[id] ?? 0), 0);
+    const capitalForce = state.provinceArmies[capitalId] ?? 0;
+    if (capitalThreat > 0 && capitalForce < capitalThreat * 1.2) {
+      const donors = owned
+        .filter((id) => id !== capitalId && !PROVINCE_BY_ID[id]?.isCapital)
+        .filter((id) => (state.provinceArmies[id] ?? 0) >= 7)
+        .filter((id) => findSafeRouteForAi(state, nation, id, capitalId))
+        .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
+      const donor = donors[0];
+      if (donor) {
+        const reinforcement = Math.min((state.provinceArmies[donor] ?? 0) - 3, Math.max(3, Math.min(10, capitalThreat * 0.35)));
+        const moved = moveArmy(state, nation, donor, capitalId, reinforcement);
+        if (moved.success) {
+          state.history.push({ year: state.currentYear, text: 'Triều đình ' + ns.name + ' điều quân về bảo vệ kinh đô trước nguy cơ bị uy hiếp.' });
+          return;
+        }
+      }
     }
   }
 
