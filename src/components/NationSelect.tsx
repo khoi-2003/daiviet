@@ -18,106 +18,95 @@ export default function NationSelect({ onStart, onBack, hasSaves, onLoadGame }: 
   const selected = NATIONS.find((n) => n.id === picked)!;
 
   return (
-    <div className="min-h-screen bg-[#e6d8b5] text-[#3b2d1c] font-serif">
-      <div className="max-w-5xl mx-auto px-6 py-10">
-        <button
-          onClick={onBack}
-          className="text-sm underline text-[#6b543c] hover:text-[#3b2d1c] transition-colors"
-        >
-          ← Về menu chính
-        </button>
-        <h1 className="mt-4 text-4xl font-bold tracking-wide">Thiết lập chiến dịch</h1>
-        <p className="mt-2 text-[#6b543c]">Chọn thời điểm lịch sử, luật chơi và độ khó trước khi bước vào chiến dịch.</p>
+    <main className="dv-screen">
+      <div className="dv-shell">
+        <button onClick={onBack} className="dv-back">← Về menu chính</button>
+        <header className="mt-7 border-b border-[#b9a681] pb-5">
+          <p className="dv-eyebrow">Thiết lập quốc gia và thời cuộc</p>
+          <h1 className="dv-heading mt-2">Thiết lập chiến dịch</h1>
+          <p className="dv-subtitle mt-2">Chọn niên đại, thể thức và quốc gia trước khi bước vào triều chính.</p>
+        </header>
 
-        <section className="mt-6 rounded-lg border-2 border-[#c4ab7a] bg-[#eee3c8] p-4">
-          <h2 className="text-lg font-bold">Chọn thời đại khởi đầu</h2>
-          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <button onClick={() => setEra(1428)} className={`rounded-lg border-2 p-4 text-left ${era === 1428 ? 'border-[#8b5a2b] bg-[#f7efd9] shadow' : 'border-[#c4ab7a] bg-[#e6d8b5]'}`}>
-              <span className="font-bold text-lg">1428 · Lê Thái Tổ</span><p className="mt-1 text-sm text-[#6b543c]">Đất nước vừa giành độc lập, triều đình đang gây dựng lại bộ máy và ổn định xã tắc.</p>
+        <section className="mt-6">
+          <h2 className="dv-panel-title">01 · Thời điểm khởi đầu</h2>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <button aria-pressed={era === 1428} onClick={() => setEra(1428)} className="dv-option">
+              <span className="dv-card-label">Khởi nghiệp vương triều</span>
+              <span className="mt-2 block font-serif text-2xl font-bold">1428 · Lê Thái Tổ</span>
+              <span className="mt-2 block text-sm leading-6 text-[#685943]">Đất nước vừa giành độc lập. Triều đình cần khôi phục sản xuất, ổn định dân cư và xây dựng lại bộ máy cai trị.</span>
             </button>
-            <button onClick={() => setEra(1460)} className={`rounded-lg border-2 p-4 text-left ${era === 1460 ? 'border-[#8b5a2b] bg-[#f7efd9] shadow' : 'border-[#c4ab7a] bg-[#e6d8b5]'}`}>
-              <span className="font-bold text-lg">1460 · Lê Thánh Tông</span><p className="mt-1 text-sm text-[#6b543c]">Bắt đầu khi Lê Thánh Tông lên ngôi; cải cách Lục bộ và bản đồ Hồng Đức sẽ đến theo tiến trình sau đó.</p>
+            <button aria-pressed={era === 1460} onClick={() => setEra(1460)} className="dv-option">
+              <span className="dv-card-label">Mở đầu thời kỳ cải cách</span>
+              <span className="mt-2 block font-serif text-2xl font-bold">1460 · Lê Thánh Tông</span>
+              <span className="mt-2 block text-sm leading-6 text-[#685943]">Bắt đầu từ khi Lê Thánh Tông lên ngôi; cải cách quan chế và hành chính sẽ tiến triển theo thời gian.</span>
             </button>
           </div>
         </section>
 
-        <section className="mt-6 rounded-lg border-2 border-[#c4ab7a] bg-[#eee3c8] p-4">
-          <h2 className="text-lg font-bold">Chọn chế độ chơi</h2>
-          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <button onClick={() => setMode('historical')} className={`rounded-lg border-2 p-4 text-left transition-all ${mode === 'historical' ? 'border-[#8b5a2b] bg-[#f7efd9] shadow' : 'border-[#c4ab7a] bg-[#e6d8b5]'}`}>
-              <span className="font-bold text-lg">📜 Theo lịch sử</span>
-              <p className="mt-1 text-sm text-[#6b543c]">Các mốc lớn diễn ra theo niên đại. Bạn vẫn được chọn quyết sách để tạo nhánh lịch sử khác.</p>
+        <section className="mt-8">
+          <h2 className="dv-panel-title">02 · Thể thức chiến dịch</h2>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <button aria-pressed={mode === 'historical'} onClick={() => setMode('historical')} className="dv-option">
+              <span className="text-2xl" aria-hidden="true">📜</span>
+              <span className="mt-2 block text-lg font-bold">Theo dòng lịch sử</span>
+              <span className="mt-1 block text-sm leading-6 text-[#685943]">Các mốc lịch sử xuất hiện theo niên đại. Quyết sách của bạn có thể tạo ra những nhánh diễn biến khác.</span>
             </button>
-            <button onClick={() => setMode('sandbox')} className={`rounded-lg border-2 p-4 text-left transition-all ${mode === 'sandbox' ? 'border-[#8b5a2b] bg-[#f7efd9] shadow' : 'border-[#c4ab7a] bg-[#e6d8b5]'}`}>
-              <span className="font-bold text-lg">🌏 Tự do</span>
-              <p className="mt-1 text-sm text-[#6b543c]">Không ép buộc sự kiện lịch sử. Các quốc gia tự phát triển, kết giao, tranh chấp và thay đổi cục diện.</p>
+            <button aria-pressed={mode === 'sandbox'} onClick={() => setMode('sandbox')} className="dv-option">
+              <span className="text-2xl" aria-hidden="true">🌏</span>
+              <span className="mt-2 block text-lg font-bold">Tự do kiến quốc</span>
+              <span className="mt-1 block text-sm leading-6 text-[#685943]">Không ép buộc sự kiện lịch sử. Các quốc gia tự phát triển, kết giao và tranh chấp.</span>
             </button>
           </div>
         </section>
-        <section className="mt-5 rounded-lg border-2 border-[#c4ab7a] bg-[#eee3c8] p-4">
-          <h2 className="text-lg font-bold">Độ khó chiến dịch</h2>
+
+        <section className="mt-8">
+          <h2 className="dv-panel-title">03 · Mức độ thử thách</h2>
           <div className="mt-3 flex flex-wrap gap-2">
-            {([['easy','Dễ · Kinh tế dễ thở'],['normal','Thường · Cân bằng'],['hard','Khó · AI quyết liệt']] as [GameDifficulty,string][]).map(([value,label]) => <button key={value} onClick={() => setDifficulty(value)} className={`rounded border px-4 py-2 text-sm ${difficulty === value ? 'border-[#8b5a2b] bg-[#7d9b5e] text-white' : 'border-[#c4ab7a] bg-[#f7efd9]'}`}>{label}</button>)}
+            {([['easy','Dễ · Kinh tế dễ thở'],['normal','Thường · Cân bằng'],['hard','Khó · AI quyết liệt']] as [GameDifficulty,string][]).map(([value,label]) => (
+              <button key={value} aria-pressed={difficulty === value} onClick={() => setDifficulty(value)} className={`dv-btn ${difficulty === value ? 'dv-btn-primary' : 'dv-btn-secondary'}`}>{label}</button>
+            ))}
           </div>
         </section>
-        <h2 className="mt-8 text-2xl font-bold">Chọn quốc gia</h2>
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-          {NATIONS.map((n) => {
-            const active = n.id === picked;
-            return (
-              <button
-                key={n.id}
-                onClick={() => setPicked(n.id)}
-                className={`text-left rounded-lg border-2 p-4 transition-all duration-200 ${
-                  active
-                    ? 'border-[#8b5a2b] shadow-lg bg-[#f0e6cf]'
-                    : 'border-[#c4ab7a] bg-[#eee3c8] hover:border-[#8b5a2b] hover:shadow'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className="inline-block w-4 h-4 rounded-sm border border-[#4a3826]"
-                    style={{ backgroundColor: hexColor(n.id) }}
-                  />
-                  <span className="text-lg font-semibold">{n.name}</span>
-                  {n.id === 'daiviet' && (
-                    <span className="ml-auto text-xs px-2 py-0.5 rounded bg-[#7d9b5e] text-white">
-                      Đề xuất
-                    </span>
-                  )}
-                </div>
-                <p className="mt-2 text-sm text-[#6b543c] leading-relaxed">{n.description}</p>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-[#6b543c]">
-                  <span>Quân: {n.base.army}</span>
-                  <span>Thuyền: {n.base.navy}</span>
-                  <span>Ổn định: {n.base.stability}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
 
-        <div className="mt-8 flex items-center gap-4">
-          <button
-            onClick={() => onStart(picked, mode, era, difficulty)}
-            className="px-8 py-3 rounded bg-[#7d9b5e] text-white font-semibold tracking-wide hover:bg-[#6a8550] transition-colors shadow"
-          >
-            Bắt đầu chiến dịch năm {era} ({mode === 'historical' ? 'Theo lịch sử' : 'Tự do'})
-          </button>
-          {hasSaves && (
-            <button
-              onClick={onLoadGame}
-              className="px-6 py-3 rounded border border-[#8b5a2b] text-[#6b543c] hover:bg-[#eee3c8] transition-colors"
-            >
-              Tải ván đã lưu
-            </button>
-          )}
-        </div>
+        <div className="dv-divider my-8" />
+        <section>
+          <h2 className="dv-panel-title">04 · Chọn quốc gia</h2>
+          <p className="dv-subtitle mt-1">Mỗi nước có vị thế, nguồn lực và thử thách riêng.</p>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {NATIONS.map((n) => {
+              const active = n.id === picked;
+              return (
+                <button key={n.id} aria-pressed={active} onClick={() => setPicked(n.id)} className="dv-option">
+                  <div className="flex items-center gap-3">
+                    <span className="h-4 w-4 rounded-sm border border-[#4a3826] shadow-inner" style={{ backgroundColor: hexColor(n.id) }} />
+                    <span className="font-serif text-xl font-bold">{n.name}</span>
+                    {n.id === 'daiviet' && <span className="ml-auto rounded bg-[#526d45] px-2 py-1 text-[10px] font-bold tracking-wider text-white">ĐỀ XUẤT</span>}
+                    {active && <span className="ml-auto text-xs font-bold text-[#526d45]">{n.id === 'daiviet' ? '' : 'ĐÃ CHỌN'}</span>}
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-[#685943]">{n.description}</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#d6c6a3] pt-3 text-xs text-[#685943]">
+                    <span><strong className="block text-[#332b20]">Quân lực</strong>{n.base.army}</span>
+                    <span><strong className="block text-[#332b20]">Thủy quân</strong>{n.base.navy}</span>
+                    <span><strong className="block text-[#332b20]">Ổn định</strong>{n.base.stability}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-        <p className="mt-4 text-xs text-[#8a7355]">
-          Đã chọn: <strong>{selected.name}</strong> — {selected.description}
-        </p>
+        <footer className="dv-panel mt-8 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="dv-card-label">Lựa chọn hiện tại</p>
+            <p className="mt-1 font-serif text-lg font-bold">{selected.name} · {era} · {mode === 'historical' ? 'Theo lịch sử' : 'Tự do'}</p>
+            <p className="text-xs text-[#685943]">Độ khó: {difficulty === 'easy' ? 'Dễ' : difficulty === 'normal' ? 'Thường' : 'Khó'}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hasSaves && <button onClick={onLoadGame} className="dv-btn dv-btn-secondary">Tải ván đã lưu</button>}
+            <button onClick={() => onStart(picked, mode, era, difficulty)} className="dv-btn dv-btn-primary">Bắt đầu năm {era}</button>
+          </div>
+        </footer>
       </div>
-    </div>
+    </main>
   );
 }
