@@ -1,4 +1,5 @@
 import { applyMonthlyEconomy } from './economy';
+import { advanceConstruction } from './buildings';
 import { tickDiplomacy } from './diplomacy';
 import { runAiTurn } from './ai';
 import { NATIONS } from '../data/nations';
@@ -19,6 +20,7 @@ export function advanceMonth(state: GameState): TickResult {
   for (const nation of NATIONS) {
     applyMonthlyEconomy(state, nation.id);
   }
+  advanceConstruction(state);
   completeRulerActivity(state);
   runSocialSimulation(state);
 
