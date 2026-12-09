@@ -663,7 +663,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           const positions = [{left:'13%',top:'62%'},{left:'22%',top:'69%'},{left:'31%',top:'74%'},{left:'69%',top:'74%'},{left:'78%',top:'69%'},{left:'87%',top:'62%'}];
           const pos = positions[index];
           return <button key={minister.id} title={minister.name + ' · ' + (minister.office ?? minister.role)} onClick={() => setSelectedCourtNpcId(minister.id)} style={pos} className={'absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-md border px-2 py-1 text-center shadow-lg transition hover:scale-105 ' + (selectedCourtNpcId === minister.id ? 'border-[#ffe28a] bg-[#7b4a24]/95 text-[#fff0c6] ring-2 ring-[#f1ce7a]' : 'border-[#e4c17a]/80 bg-[#2b1a12]/85 text-[#f7e5bd] hover:bg-[#6b4022]/95')}>
-            <span className="text-[10px] font-bold">{minister.name}</span><span className="max-w-20 truncate text-[9px] opacity-80">{minister.office ?? minister.role}</span>
+            <span className="text-[10px] font-bold">{minister.name}</span><span className="max-w-20 truncate text-[9px] opacity-80">{minister.office ?? minister.role}</span>{((court?.pendingEdicts ?? []).some(edict => edict.proposedBy === minister.name) || (state.pendingCrisis && ['interior','finance','works'].includes(minister.role))) && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-red-600 text-[10px] font-black text-white shadow">!</span>}
           </button>;
         })}
         <div className="absolute left-1/2 top-[55%] z-10 -translate-x-1/2 rounded border border-[#f1ce7a] bg-[#3b2115]/90 px-3 py-1 text-center text-[10px] text-[#ffedc4] shadow">NGỰ TIỀN · {court?.rulerName ?? 'Nhà vua'}</div>
@@ -892,6 +892,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   const fill = mapOverlay === "terrain" ? terrainColors[province.terrain] : mapOverlay === "order" ? (order >= 70 ? "#4f8b55" : order >= 45 ? "#c5a94d" : "#b85b49") : owner ? hexColor(owner) : "#b8a987";
                   return <polygon key={province.id} points={province.polygon.map(point => point.x+","+point.y).join(" ")} fill={fill} stroke={selectedProvinceId===province.id?"#fff4bf":"#5a4935"} strokeWidth={selectedProvinceId===province.id?7:2} onClick={() => {setSelectedProvinceId(province.id);setMapFocusProvinceId(province.id);setShowProvinceInspector(true);}} style={{cursor:"pointer"}} />;
                 })}
+              {PROVINCES.filter(province => province.isCapital).map(province => <text key={'capital-'+province.id} x={province.center.x} y={province.center.y} textAnchor="middle" fontSize="34" fill="#8b2f1d" stroke="#fff0c8" strokeWidth="5" paintOrder="stroke">♛</text>)}
+                {PROVINCES.filter(province => (state.provinceArmies[province.id] ?? 0) > 0).map(province => <circle key={'army-'+province.id} cx={province.center.x} cy={province.center.y} r="13" fill="#9b2f22" stroke="#fff0c8" strokeWidth="4" />)}
               </svg>
               <div className="mt-1 flex justify-between text-[9px] text-[#715536]"><span>{mapOverlay==="order"?"Xanh: yên ổn":"Màu theo lớp đang chọn"}</span><span>{PROVINCES.length} tỉnh</span></div>
             </div>
