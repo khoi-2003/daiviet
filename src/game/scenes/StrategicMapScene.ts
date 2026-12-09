@@ -20,14 +20,38 @@ interface ProvinceRender {
   fill: number;
 }
 
+interface GeographicProvinceRender { provinceId: string; graphics: Phaser.GameObjects.Graphics; }
+
 const WORLD_BOUNDS = { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT };
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 3.0;
+
+const GEO_ANCHORS: Array<{ id: string; lon: number; lat: number }> = [
+  { id: 'dienlac', lon: 106.55, lat: 22.35 }, { id: 'qinhou', lon: 107.95, lat: 21.45 },
+  { id: 'cao_bang', lon: 106.25, lat: 22.65 }, { id: 'thanglong', lon: 105.85, lat: 21.03 },
+  { id: 'thainguyen', lon: 105.85, lat: 21.6 }, { id: 'thanhhoa', lon: 105.5, lat: 19.8 },
+  { id: 'hue', lon: 107.6, lat: 16.47 }, { id: 'quangnam', lon: 108.2, lat: 15.9 },
+  { id: 'ai_lao', lon: 103.8, lat: 18.4 }, { id: 'vijaya', lon: 109.2, lat: 13.8 },
+  { id: 'kauthara', lon: 109.15, lat: 12.25 }, { id: 'panduranga', lon: 108.95, lat: 11.0 },
+  { id: 'angkor', lon: 103.86, lat: 13.36 }, { id: 'tonle_sap', lon: 104.0, lat: 12.9 },
+  { id: 'mekong_delta', lon: 105.8, lat: 10.0 }, { id: 'luangprabang', lon: 102.13, lat: 19.88 },
+  { id: 'vientiane', lon: 102.63, lat: 17.97 }, { id: 'lanxang_highlands', lon: 103.3, lat: 20.5 },
+  { id: 'yunnan', lon: 102.7, lat: 25.0 }, { id: 'guizhou', lon: 106.7, lat: 26.6 },
+  { id: 'beijing', lon: 116.4, lat: 39.9 },
+];
+const GEO_EXTENT = { minX: 10185733.4076, maxX: 12746081.6958, minY: 501453.5101, maxY: 3186080.2334 };
+const projectGeoPoint = (longitude: number, latitude: number) => {
+  const x = longitude * 20037508.342789244 / 180;
+  const safeLatitude = Phaser.Math.Clamp(latitude, -85, 85);
+  const y = Math.log(Math.tan((90 + safeLatitude) * Math.PI / 360)) / (Math.PI / 180) * 20037508.342789244 / 180;
+  return { x: ((x - GEO_EXTENT.minX) / (GEO_EXTENT.maxX - GEO_EXTENT.minX)) * MAP_WIDTH, y: ((GEO_EXTENT.maxY - y) / (GEO_EXTENT.maxY - GEO_EXTENT.minY)) * MAP_HEIGHT };
+};
 
 export class StrategicMapScene extends Phaser.Scene {
   private cfg!: MapSceneConfig;
   private worldContainer!: Phaser.GameObjects.Container;
   private provinceRenders: ProvinceRender[] = [];
+  private geographicProvinceRenders: GeographicProvinceRender[] = [];
   private provinceShapes: Record<string, Phaser.GameObjects.Zone> = {};
   private selectedId: string | null = null;
   private hoveredId: string | null = null;
@@ -53,6 +77,7 @@ export class StrategicMapScene extends Phaser.Scene {
   init(cfg?: MapSceneConfig): void {
     if (cfg) this.cfg = cfg;
     this.provinceRenders = [];
+    this.geographicProvinceRenders = [];
     this.provinceShapes = {};
     this.selectedId = null;
     this.hoveredId = null;
@@ -168,7 +193,6 @@ export class StrategicMapScene extends Phaser.Scene {
     // Labels + borders drawn last so they sit on top
     this.addProvinceLabels(world);
     this.addSettlementLabels(world);
-    this.drawSettlementAndArmyMarkers(world);
     this.drawBorders(world);
     void this.loadModernAdminBoundaries(world);
 
@@ -185,9 +209,12 @@ export class StrategicMapScene extends Phaser.Scene {
   private drawSettlementAndArmyMarkers(world: Phaser.GameObjects.Container): void {
     const state = this.cfg.getState();
     for (const province of PROVINCES) {
+      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      if (!anchor) continue;
+      const projected = projectGeoPoint(anchor.lon, anchor.lat);
+      const x = projected.x;
+      const y = projected.y - 18;
       const settlement = SETTLEMENTS_BY_PROVINCE[province.id]?.find((item) => item.kind === 'citadel');
-      const x = province.center.x;
-      const y = province.center.y - 18;
       const marker = this.add.graphics();
       const size = province.isCapital ? 12 : province.fortLevel >= 2 ? 9 : 7;
       marker.fillStyle(province.isCapital ? 0x9b3b25 : 0x6d5637, 1);
@@ -246,19 +273,8 @@ export class StrategicMapScene extends Phaser.Scene {
       { code: 'KHM', color: 0x594a32 },
     ];
     const graphics = this.add.graphics();
-    const strategicAnchors: Array<{ id: string; lon: number; lat: number }> = [
-      { id: 'dienlac', lon: 106.55, lat: 22.35 }, { id: 'qinhou', lon: 107.95, lat: 21.45 },
-      { id: 'cao_bang', lon: 106.25, lat: 22.65 }, { id: 'thanglong', lon: 105.85, lat: 21.03 },
-      { id: 'thainguyen', lon: 105.85, lat: 21.6 }, { id: 'thanhhoa', lon: 105.5, lat: 19.8 },
-      { id: 'hue', lon: 107.6, lat: 16.47 }, { id: 'quangnam', lon: 108.2, lat: 15.9 },
-      { id: 'ai_lao', lon: 103.8, lat: 18.4 }, { id: 'vijaya', lon: 109.2, lat: 13.8 },
-      { id: 'kauthara', lon: 109.15, lat: 12.25 }, { id: 'panduranga', lon: 108.95, lat: 11.0 },
-      { id: 'angkor', lon: 103.86, lat: 13.36 }, { id: 'tonle_sap', lon: 104.0, lat: 12.9 },
-      { id: 'mekong_delta', lon: 105.8, lat: 10.0 }, { id: 'luangprabang', lon: 102.13, lat: 19.88 },
-      { id: 'vientiane', lon: 102.63, lat: 17.97 }, { id: 'lanxang_highlands', lon: 103.3, lat: 20.5 },
-      { id: 'yunnan', lon: 102.7, lat: 25.0 }, { id: 'guizhou', lon: 106.7, lat: 26.6 },
-      { id: 'beijing', lon: 116.4, lat: 39.9 },
-    ];
+    const strategicAnchors = GEO_ANCHORS;
+
     const minX = 10185733.4076;
     const maxX = 12746081.6958;
     const minY = 501453.5101;
@@ -350,6 +366,7 @@ export class StrategicMapScene extends Phaser.Scene {
             projected.forEach((point,index) => index===0 ? shapeGraphics.moveTo(point.x,point.y) : shapeGraphics.lineTo(point.x,point.y));
             shapeGraphics.closePath(); shapeGraphics.fillPath(); shapeGraphics.strokePath();
             shapeGraphics.setDepth(4); world.add(shapeGraphics);
+            this.geographicProvinceRenders.push({ provinceId: province.id, graphics: shapeGraphics });
             const minX = Math.min(...projected.map(p=>p.x)), maxX = Math.max(...projected.map(p=>p.x));
             const minY = Math.min(...projected.map(p=>p.y)), maxY = Math.max(...projected.map(p=>p.y));
             const local = projected.map(p=>new Phaser.Geom.Point(p.x-minX,p.y-minY));
@@ -390,6 +407,9 @@ export class StrategicMapScene extends Phaser.Scene {
           }
         }
       }
+
+      // Markers now use the same geographic projection as the clickable polygons.
+      this.drawSettlementAndArmyMarkers(world);
 
       // Switch off the old schematic hit areas and fills only after real geometry loaded.
       for (const render of this.provinceRenders) render.graphics.setVisible(false);
@@ -735,6 +755,17 @@ export class StrategicMapScene extends Phaser.Scene {
         g.closePath();
         g.strokePath();
       }
+    }
+    for (const render of this.geographicProvinceRenders) {
+      const province = PROVINCES.find((item) => item.id === render.provinceId);
+      if (!province) continue;
+      const owner = state.provinceOwners[province.id] ?? province.owner;
+      const selected = this.selectedId === province.id;
+      const hovered = this.hoveredId === province.id;
+      const terrainColors: Record<string, number> = { plains: 0x8eaa69, hills: 0xb49a64, mountains: 0x88847b, coast: 0x6e9eaa, river_delta: 0x72a77d };
+      const tint = this.overlay === 'terrain' ? terrainColors[province.terrain] : this.overlay === 'order' ? 0x9b8654 : PALETTE.nation[owner as NationId] ?? 0x9a8d6e;
+      render.graphics.setTint(tint);
+      render.graphics.setAlpha(selected ? 1 : hovered ? 0.95 : 0.82);
     }
   }
 
