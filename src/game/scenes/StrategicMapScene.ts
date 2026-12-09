@@ -20,7 +20,7 @@ interface ProvinceRender {
   fill: number;
 }
 
-interface GeographicProvinceRender { provinceId: string; graphics: Phaser.GameObjects.Graphics; }
+interface GeographicProvinceRender { provinceId: string; graphics: Phaser.GameObjects.Graphics; points: { x: number; y: number }[]; borderColor: number; }
 
 const WORLD_BOUNDS = { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT };
 const MIN_ZOOM = 0.35;
@@ -370,7 +370,7 @@ export class StrategicMapScene extends Phaser.Scene {
             projected.forEach((point,index) => index===0 ? shapeGraphics.moveTo(point.x,point.y) : shapeGraphics.lineTo(point.x,point.y));
             shapeGraphics.closePath(); shapeGraphics.fillPath(); shapeGraphics.strokePath();
             shapeGraphics.setDepth(4); world.add(shapeGraphics);
-            this.geographicProvinceRenders.push({ provinceId: province.id, graphics: shapeGraphics });
+            this.geographicProvinceRenders.push({ provinceId: province.id, graphics: shapeGraphics, points: projected, borderColor: country.color });
             const minX = Math.min(...projected.map(p=>p.x)), maxX = Math.max(...projected.map(p=>p.x));
             const minY = Math.min(...projected.map(p=>p.y)), maxY = Math.max(...projected.map(p=>p.y));
             const local = projected.map(p=>new Phaser.Geom.Point(p.x-minX,p.y-minY));
@@ -793,9 +793,20 @@ export class StrategicMapScene extends Phaser.Scene {
       const selected = this.selectedId === province.id;
       const hovered = this.hoveredId === province.id;
       const terrainColors: Record<string, number> = { plains: 0x8eaa69, hills: 0xb49a64, mountains: 0x88847b, coast: 0x6e9eaa, river_delta: 0x72a77d };
-      const tint = this.overlay === 'terrain' ? terrainColors[province.terrain] : this.overlay === 'order' ? 0x9b8654 : PALETTE.nation[owner as NationId] ?? 0x9a8d6e;
-      render.graphics.setTint(tint);
-      render.graphics.setAlpha(selected ? 1 : hovered ? 0.95 : 0.82);
+      const tint = this.overlay === 'terrain'
+        ? terrainColors[province.terrain]
+        : this.overlay === 'order'
+          ? ((value: number) => value >= 70 ? 0x4f8b55 : value >= 45 ? 0xc5a94d : 0xb85b49)(state.provinceAdministration?.[province.id]?.order ?? 50)
+          : PALETTE.nation[owner as NationId] ?? 0x9a8d6e;
+      const graphics = render.graphics;
+      graphics.clear();
+      graphics.fillStyle(tint, selected ? 0.48 : hovered ? 0.3 : 0.14);
+      graphics.lineStyle(selected ? 3.5 : 1.25, selected ? PALETTE.selected : render.borderColor, selected ? 1 : 0.9);
+      graphics.beginPath();
+      render.points.forEach((point, index) => index === 0 ? graphics.moveTo(point.x, point.y) : graphics.lineTo(point.x, point.y));
+      graphics.closePath();
+      graphics.fillPath();
+      graphics.strokePath();
     }
   }
 
