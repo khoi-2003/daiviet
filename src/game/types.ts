@@ -238,7 +238,7 @@ export interface ConstructionProject {
   startedMonth: number;
 }
 
-export interface PendingBattle { attacker: NationId; defender: NationId; provinceId: string; fromProvinceId: string; }
+export interface PendingBattle { attacker: NationId; defender: NationId; provinceId: string; fromProvinceId: string; }\n\nexport interface ProvinceSiegeState { attacker: NationId; defender: NationId; fromProvinceId: string; force: number; months: number; progress: number; }
 
 export interface GameState {
   version: number;
@@ -248,7 +248,7 @@ export interface GameState {
   difficulty: GameDifficulty;
   rulerJourney?: RulerJourney;
   rulerStatus?: 'healthy' | 'wounded' | 'assassinated';
-  pendingBattle?: PendingBattle;
+  pendingBattle?: PendingBattle;\n  provinceSieges?: Record<string, ProvinceSiegeState>;
   triggeredEvents: string[];
   courtModel: CourtModel;
   currentYear: number;
