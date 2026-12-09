@@ -353,10 +353,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
 
   const handleSave = () => {
     const name = saveName.trim() || `Đại Việt năm ${state.currentYear}`;
-    saveGame(state, name);
-    setShowSaveInput(false);
-    setSaveName('');
-    flash(`Đã lưu ván "${name}".`);
+    try {
+      saveGame(state, name);
+      setShowSaveInput(false);
+      setSaveName('');
+      flash(`Đã lưu ván "${name}".`);
+    } catch (error) {
+      flash(error instanceof Error ? error.message : 'Không thể lưu game. Hãy thử lại.');
+    }
   };
 
   return (
