@@ -1,4 +1,5 @@
-import type { BuildingType, GameState } from '../types';
+import { PROVINCE_BY_ID } from '../data/nations';
+import type { BuildingType, ConstructionProject, GameState } from '../types';
 
 export const BUILDING_DEFINITIONS: Record<BuildingType, {
   name: string;
@@ -6,49 +7,54 @@ export const BUILDING_DEFINITIONS: Record<BuildingType, {
   baseCost: number;
   woodCost: number;
   ironCost: number;
+  baseMonths: number;
   icon: string;
 }> = {
   farm: {
     name: 'Ruộng lúa',
-    description: 'Tăng 20 lương thực mỗi tháng',
-    baseCost: 180,
-    woodCost: 8,
-    ironCost: 0,
-    icon: '🌾',
+    description: 'Tăng sản lượng lúa tại tỉnh; hiệu quả cao ở đồng bằng và châu thổ.',
+    baseCost: 180, woodCost: 8, ironCost: 0, baseMonths: 2, icon: '🌾',
   },
   granary: {
     name: 'Kho lương',
-    description: 'Giảm 5% lượng lương thực quân đội tiêu thụ',
-    baseCost: 160,
-    woodCost: 12,
-    ironCost: 0,
-    icon: '🏚️',
+    description: 'Giảm hao hụt quân lương và giúp quân đội tiết kiệm lương thực.',
+    baseCost: 160, woodCost: 12, ironCost: 0, baseMonths: 3, icon: '🏚️',
   },
   market: {
     name: 'Chợ',
-    description: 'Tăng 25 tiền đồng mỗi tháng',
-    baseCost: 250,
-    woodCost: 10,
-    ironCost: 0,
-    icon: '🏮',
+    description: 'Tăng nguồn thu trao đổi và sản lượng hàng thủ công.',
+    baseCost: 250, woodCost: 10, ironCost: 0, baseMonths: 3, icon: '🏮',
   },
   smithy: {
     name: 'Lò rèn',
-    description: 'Tăng sức mạnh quân đội khi giao chiến',
-    baseCost: 320,
-    woodCost: 8,
-    ironCost: 8,
-    icon: '⚒️',
+    description: 'Tăng sản lượng sắt, phục vụ chế tác nông cụ và trang bị.',
+    baseCost: 320, woodCost: 8, ironCost: 8, baseMonths: 4, icon: '⚒️',
   },
   fortress: {
     name: 'Thành lũy',
-    description: 'Tăng sức phòng thủ tỉnh',
-    baseCost: 400,
-    woodCost: 15,
-    ironCost: 10,
-    icon: '🏯',
+    description: 'Gia cố phòng thủ tỉnh, tăng lợi thế cho quân đồn trú khi bị công kích.',
+    baseCost: 400, woodCost: 15, ironCost: 10, baseMonths: 6, icon: '🏯',
   },
 };
+
+export function getBuildingRequirement(provinceId: string, type: BuildingType): string | null {
+  const province = PROVINCE_BY_ID[provinceId];
+  if (!province) return 'Không tìm thấy tỉnh này.';
+  if (type === 'farm' && province.terrain !== 'plains' && province.terrain !== 'river_delta') {
+    return 'Ruộng lúa chỉ phù hợp với đồng bằng hoặc châu thổ.';
+  }
+  if (type === 'market' && !province.isCapital && province.terrain !== 'plains' && province.terrain !== 'river_delta') {
+    return 'Chợ lớn cần tỉnh đồng bằng, châu thổ hoặc kinh đô.';
+  }
+  if (type === 'smithy' && province.terrain !== 'hills' && province.terrain !== 'mountains' && !province.isCapital) {
+    return 'Lò rèn cần vùng đồi núi có nguồn quặng hoặc kinh đô.';
+  }
+  return null;
+}
+
+export function getBuildingDuration(type: BuildingType, targetLevel: number): number {
+  return BUILDING_DEFINITIONS[type].baseMonths + (targetLevel - 1) * 2;
+}
 
 export function buildProvinceBuilding(
   state: GameState,
@@ -59,34 +65,73 @@ export function buildProvinceBuilding(
     return { success: false, message: 'Chỉ có thể xây dựng tại tỉnh thuộc quyền kiểm soát của bạn.' };
   }
 
-  const definition = BUILDING_DEFINITIONS[type];
+  const requirement = getBuildingRequirement(provinceId, type);
+  if (requirement) return { success: false, message: requirement };
+
+  state.provinceConstruction ??= {};
+  if (state.provinceConstruction[provinceId]) {
+    return { success: false, message: 'Tỉnh này đang có một công trình thi công. Hãy chờ hoàn thành.' };
+  }
+
   const buildings = state.provinceBuildings[provinceId] ?? [];
   const existing = buildings.find((building) => building.type === type);
   const currentLevel = existing?.level ?? 0;
-
   if (currentLevel >= 3) {
     return { success: false, message: 'Công trình này đã đạt cấp tối đa.' };
   }
 
-  const cost = definition.baseCost * (currentLevel + 1);
+  const targetLevel = currentLevel + 1;
+  const multiplier = targetLevel;
+  const definition = BUILDING_DEFINITIONS[type];
+  const copperCost = definition.baseCost * multiplier;
+  const woodCost = definition.woodCost * multiplier;
+  const ironCost = definition.ironCost * multiplier;
   const treasury = state.nations[state.playerNation].resources;
-  const woodCost = definition.woodCost * (currentLevel + 1);
-  const ironCost = definition.ironCost * (currentLevel + 1);
-  if (treasury.copperCash < cost || (treasury.wood ?? 0) < woodCost || (treasury.iron ?? 0) < ironCost) {
-    return { success: false, message: `Thiếu vật tư hoặc tiền. Cần ${cost} đồng, ${woodCost} gỗ và ${ironCost} sắt.` };
+  if (treasury.copperCash < copperCost || (treasury.wood ?? 0) < woodCost || (treasury.iron ?? 0) < ironCost) {
+    return { success: false, message: `Thiếu vật tư. Cần ${copperCost} đồng, ${woodCost} gỗ và ${ironCost} sắt.` };
   }
 
-  treasury.copperCash -= cost;
+  treasury.copperCash -= copperCost;
   treasury.wood = (treasury.wood ?? 0) - woodCost;
   treasury.iron = (treasury.iron ?? 0) - ironCost;
-  if (existing) existing.level += 1;
-  else buildings.push({ type, level: 1 });
-  state.provinceBuildings[provinceId] = buildings;
-
+  const monthsTotal = getBuildingDuration(type, targetLevel);
+  const project: ConstructionProject = {
+    type,
+    targetLevel,
+    monthsTotal,
+    monthsRemaining: monthsTotal,
+    startedYear: state.currentYear,
+    startedMonth: state.currentMonth,
+  };
+  state.provinceConstruction[provinceId] = project;
   state.history.push({
     year: state.currentYear,
-    text: `Triều đình xây ${definition.name} tại ${provinceId}, cấp ${currentLevel + 1}.`,
+    text: `Triều đình khởi công ${definition.name} cấp ${targetLevel} tại ${PROVINCE_BY_ID[provinceId].name}; dự kiến ${monthsTotal} tháng.`,
   });
+  return { success: true, message: `Đã khởi công ${definition.name} cấp ${targetLevel}. Thời gian thi công: ${monthsTotal} tháng.` };
+}
 
-  return { success: true, message: `Đã xây/nâng cấp ${definition.name} cấp ${currentLevel + 1}.` };
+/** Advance all active construction projects by one in-game month. */
+export function advanceConstruction(state: GameState): void {
+  const projects = state.provinceConstruction;
+  if (!projects) return;
+
+  for (const [provinceId, project] of Object.entries(projects)) {
+    project.monthsRemaining -= 1;
+    if (project.monthsRemaining > 0) continue;
+
+    const buildings = state.provinceBuildings[provinceId] ?? [];
+    const existing = buildings.find((building) => building.type === project.type);
+    if (existing) existing.level = Math.max(existing.level, project.targetLevel);
+    else buildings.push({ type: project.type, level: project.targetLevel });
+    state.provinceBuildings[provinceId] = buildings;
+
+    const definition = BUILDING_DEFINITIONS[project.type];
+    const provinceName = PROVINCE_BY_ID[provinceId]?.name ?? provinceId;
+    state.history.push({
+      year: state.currentYear,
+      text: `Hoàn thành ${definition.name} cấp ${project.targetLevel} tại ${provinceName}.`,
+    });
+    delete projects[provinceId];
+  }
 }
