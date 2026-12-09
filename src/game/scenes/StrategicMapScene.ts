@@ -52,6 +52,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private worldContainer!: Phaser.GameObjects.Container;
   private provinceRenders: ProvinceRender[] = [];
   private geographicProvinceRenders: GeographicProvinceRender[] = [];
+  private geographicHitZones: Phaser.GameObjects.Zone[] = [];
   private provinceShapes: Record<string, Phaser.GameObjects.Zone> = {};
   private selectedId: string | null = null;
   private hoveredId: string | null = null;
@@ -81,6 +82,7 @@ export class StrategicMapScene extends Phaser.Scene {
     if (cfg) this.cfg = cfg;
     this.provinceRenders = [];
     this.geographicProvinceRenders = [];
+    this.geographicHitZones = [];
     this.provinceShapes = {};
     this.selectedId = null;
     this.hoveredId = null;
@@ -409,6 +411,7 @@ export class StrategicMapScene extends Phaser.Scene {
               this.cfg.callbacks.onProvinceHover(null); shapeGraphics.setAlpha(1);
             });
             zone.setDepth(8); world.add(zone);
+            this.geographicHitZones.push(zone);
           }
         }
 
@@ -497,6 +500,12 @@ export class StrategicMapScene extends Phaser.Scene {
       }
     } catch (error) {
       graphics.destroy();
+      // A partial country download must not leave half a modern map over the
+      // fallback strategic map. Remove every polygon and hit target created so far.
+      this.geographicProvinceRenders.forEach((render) => render.graphics.destroy());
+      this.geographicProvinceRenders = [];
+      this.geographicHitZones.forEach((zone) => zone.destroy());
+      this.geographicHitZones = [];
       // Keep gameplay readable even when the external boundary service is unavailable.
       this.drawSettlementAndArmyMarkers(world);
       console.warn('[StrategicMap] Could not load geoBoundaries ADM1 reference:', error);
