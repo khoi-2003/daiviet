@@ -9,6 +9,8 @@ export interface MapLayerToggles {
   labels: boolean;
   borders: boolean;
   terrain: boolean;
+  settlements: boolean;
+  resources: boolean;
 }
 
 interface Props {
