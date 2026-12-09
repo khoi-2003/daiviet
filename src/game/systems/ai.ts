@@ -495,7 +495,10 @@ export function runAiTurn(state: GameState, nation: NationId): void {
     }
   }
 
-  // Continue a persistent campaign before falling back to isolated border skirmishes.\n  if (runMilitaryCampaign(state, nation, profile)) return;\n\n  if (warTargets.length > 0) {
+  // Continue a persistent campaign before falling back to isolated border skirmishes.
+  if (runMilitaryCampaign(state, nation, profile)) return;
+
+  if (warTargets.length > 0) {
     const strategicValue = (provinceId: string) => {
       const province = PROVINCE_BY_ID[provinceId];
       if (!province) return 0;
