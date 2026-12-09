@@ -1072,6 +1072,25 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               ))}
             </div>}
           </div>
+          <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
+            <div className="rounded-lg border border-[#b09869] bg-[#f4ead3]/95 p-2 shadow-lg">
+              <p className="mb-1 text-[10px] font-bold tracking-wider text-[#715536]">LỚP HIỂN THỊ</p>
+              {([["nation","Quốc gia"],["terrain","Địa hình"],["order","Trị an"]] as const).map(([key,label]) => <button key={key} onClick={() => setMapOverlay(key)} className={"mb-1 block w-full rounded px-2 py-1 text-left text-[11px] " + (mapOverlay===key ? "bg-[#526d45] text-white" : "text-[#4c3926] hover:bg-[#e4d5b5]")}>{label}</button>)}
+            </div>
+            <div className="w-52 rounded-lg border-2 border-[#9b835e] bg-[#f4ead3]/95 p-2 shadow-xl">
+              <div className="mb-1 flex items-center justify-between"><span className="text-[10px] font-bold tracking-wider text-[#715536]">ĐỊNH VỊ TOÀN CÕI</span><span className="text-[9px] text-[#8a7355]">Bấm để tới tỉnh</span></div>
+              <svg viewBox={"0 0 " + MAP_WIDTH + " " + MAP_HEIGHT} className="h-36 w-full rounded bg-[#d9cba9]" role="img" aria-label="Bản đồ thu nhỏ toàn cõi">
+                {PROVINCES.map(province => {
+                  const owner = state.provinceOwners[province.id];
+                  const order = state.provinceAdministration?.[province.id]?.order ?? 50;
+                  const terrainColors: Record<string,string> = {plains:"#8eaa69",hills:"#b49a64",mountains:"#88847b",coast:"#6e9eaa",river_delta:"#72a77d"};
+                  const fill = mapOverlay === "terrain" ? terrainColors[province.terrain] : mapOverlay === "order" ? (order >= 70 ? "#4f8b55" : order >= 45 ? "#c5a94d" : "#b85b49") : owner ? hexColor(owner) : "#b8a987";
+                  return <polygon key={province.id} points={province.polygon.map(point => point.x+","+point.y).join(" ")} fill={fill} stroke={selectedProvinceId===province.id?"#fff4bf":"#5a4935"} strokeWidth={selectedProvinceId===province.id?7:2} onClick={() => {setSelectedProvinceId(province.id);setMapFocusProvinceId(province.id);setShowProvinceInspector(true);}} style={{cursor:"pointer"}} />;
+                })}
+              </svg>
+              <div className="mt-1 flex justify-between text-[9px] text-[#715536]"><span>{mapOverlay==="order"?"Xanh: yên ổn":"Màu theo lớp đang chọn"}</span><span>{PROVINCES.length} tỉnh</span></div>
+            </div>
+          </div>
           <div className={`absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border px-4 py-2 text-center text-xs shadow pointer-events-none ${movementMode ? 'border-[#526d45] bg-[#e7f0dc] text-[#35512e]' : 'border-[#b09869] bg-[#f6f0e2]/95 text-[#5b4931]'}`}>
             {movementMode ? 'ĐANG ĐIỀU QUÂN · Bấm tỉnh liền kề để chọn đích hành quân' : 'Lăn chuột: phóng to · Kéo chuột: di chuyển bản đồ · Bấm tỉnh/thành: mở thanh tra'}
           </div>
