@@ -45,6 +45,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
+  const [showLayerMenu, setShowLayerMenu] = useState(false);
   const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
 
   useEffect(() => {
@@ -473,7 +474,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         </div>
       </header>
 
-      <div className="flex-1 relative min-h-0">
+      <div className="flex-1 relative min-h-0 h-full">
         {activePanel && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
           <button aria-label="Đóng bảng chức năng" onClick={() => setActivePanel(null)} className="absolute inset-0 cursor-default" />
           <aside className="relative z-10 flex w-[min(94vw,760px)] max-h-[86vh] flex-col overflow-hidden rounded-xl border-2 border-[#9b835e] bg-[#e6d8b5] shadow-2xl text-sm">
@@ -1015,37 +1016,33 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         </div>}
 
         {/* ===== Center map ===== */}
-        <main className="absolute inset-0 min-w-0">
+        <main className="absolute inset-0 h-full w-full min-w-0 overflow-hidden">
           <MapCanvas
             getState={() => state}
             onProvinceClick={handleMapProvinceClick}
             selectedProvinceId={selectedProvinceId}
             layers={layers}
           />
-          <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-            {(
-              [
+          <div className="absolute top-3 left-3 z-10">
+            <button
+              onClick={() => setShowLayerMenu((open) => !open)}
+              className="flex items-center gap-2 rounded border border-[#b09869] bg-[#f0e6cf]/95 px-3 py-2 text-xs font-semibold text-[#3b2d1c] shadow hover:bg-white"
+              aria-expanded={showLayerMenu}
+            >
+              <MapIcon size={14} /> Lớp bản đồ <ChevronRight size={13} className={showLayerMenu ? 'rotate-90 transition-transform' : 'transition-transform'} />
+            </button>
+            {showLayerMenu && <div className="mt-2 min-w-40 rounded-lg border border-[#b09869] bg-[#f0e6cf]/98 p-2 shadow-xl">
+              {([
                 ['labels', 'Tên tỉnh', Tag],
-                ['borders', 'Biên giới', Flag],
+                ['borders', 'Biên giới tỉnh', Flag],
                 ['terrain', 'Địa hình', Mountain],
-              ] as const
-            ).map(([key, label, Icon]) => {
-              const on = layers[key];
-              return (
-                <button
-                  key={key}
-                  onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded text-xs shadow transition-colors border ${
-                    on
-                      ? 'bg-[#f0e6cf] text-[#3b2d1c] border-[#b09869]'
-                      : 'bg-[#3b2d1c]/80 text-[#c4ab7a] border-[#6b543c]'
-                  }`}
-                >
-                  {on ? <Icon size={13} /> : <EyeOff size={13} />}
-                  {label}
-                </button>
-              );
-            })}
+              ] as const).map(([key, label, Icon]) => (
+                <label key={key} className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-xs text-[#3b2d1c] hover:bg-[#e2d3b2]">
+                  <input type="checkbox" checked={layers[key]} onChange={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))} />
+                  <Icon size={13} /> {label}
+                </label>
+              ))}
+            </div>}
           </div>
           <div className={`absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border px-4 py-2 text-center text-xs shadow pointer-events-none ${movementMode ? 'border-[#526d45] bg-[#e7f0dc] text-[#35512e]' : 'border-[#b09869] bg-[#f6f0e2]/95 text-[#5b4931]'}`}>
             {movementMode ? 'ĐANG ĐIỀU QUÂN · Bấm tỉnh liền kề để chọn đích hành quân' : 'Lăn chuột: phóng to · Kéo chuột: di chuyển bản đồ · Bấm tỉnh/thành: mở thanh tra'}
