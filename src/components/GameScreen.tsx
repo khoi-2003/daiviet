@@ -952,11 +952,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               </div>
             )}
           </div>
-          <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
+          <div className="absolute right-3 top-3 z-20">
             <div className="rounded-lg border border-[#b09869] bg-[#f4ead3]/95 p-2 shadow-lg">
               <p className="mb-1 text-[10px] font-bold tracking-wider text-[#715536]">LỚP HIỂN THỊ</p>
               {([["nation","Quốc gia"],["terrain","Địa hình"],["order","Trị an"]] as const).map(([key,label]) => <button key={key} onClick={() => setMapOverlay(key)} className={"mb-1 block w-full rounded px-2 py-1 text-left text-[11px] " + (mapOverlay===key ? "bg-[#526d45] text-white" : "text-[#4c3926] hover:bg-[#e4d5b5]")}>{label}</button>)}
             </div>
+          </div>
+          <div className="absolute bottom-3 right-3 z-20">
             <div className="w-52 rounded-lg border-2 border-[#9b835e] bg-[#f4ead3]/95 p-2 shadow-xl">
               <div className="mb-1 flex items-center justify-between"><span className="text-[10px] font-bold tracking-wider text-[#715536]">ĐỊNH VỊ TOÀN CÕI</span><span className="text-[9px] text-[#8a7355]">Bấm để tới tỉnh</span></div>
               <svg viewBox={"0 0 " + MAP_WIDTH + " " + MAP_HEIGHT} preserveAspectRatio="xMidYMid meet" className="block h-36 w-full rounded border border-[#8e7957] bg-[#d9cba9]" role="img" aria-label="Bản đồ thu nhỏ toàn cõi, chỉ dùng để quan sát">
@@ -965,7 +967,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   const order = state.provinceAdministration?.[province.id]?.order ?? 50;
                   const terrainColors: Record<string,string> = {plains:"#8eaa69",hills:"#b49a64",mountains:"#88847b",coast:"#6e9eaa",river_delta:"#72a77d"};
                   const fill = mapOverlay === "terrain" ? terrainColors[province.terrain] : mapOverlay === "order" ? (order >= 70 ? "#4f8b55" : order >= 45 ? "#c5a94d" : "#b85b49") : owner ? hexColor(owner) : "#b8a987";
-                  return <polygon key={province.id} points={province.polygon.map(point => point.x+","+point.y).join(" ")} fill={fill} stroke={selectedProvinceId===province.id?"#fff4bf":"#5a4935"} strokeWidth={selectedProvinceId===province.id?7:2} style={{cursor:"default"}} />;
+                  return <polygon key={province.id} points={province.polygon.map(point => point.x+","+point.y).join(" ")} fill={fill} stroke={selectedProvinceId===province.id?"#fff4bf":"#5a4935"} strokeWidth={selectedProvinceId===province.id?7:2} style={{cursor:"pointer"}} onClick={() => { setSelectedProvinceId(province.id); setMapFocusProvinceId(province.id); setShowProvinceInspector(true); }} />;
                 })}
               {PROVINCES.filter(province => province.isCapital).map(province => <text key={'capital-'+province.id} x={province.center.x} y={province.center.y} textAnchor="middle" fontSize="34" fill="#8b2f1d" stroke="#fff0c8" strokeWidth="5" paintOrder="stroke">♛</text>)}
                 {PROVINCES.filter(province => (state.provinceArmies[province.id] ?? 0) > 0).map(province => <circle key={'army-'+province.id} cx={province.center.x} cy={province.center.y} r="13" fill="#9b2f22" stroke="#fff0c8" strokeWidth="4" />)}
