@@ -115,7 +115,7 @@ export class StrategicMapScene extends Phaser.Scene {
     seaG.strokePath();
     world.add(seaG);
     this.drawModernSovereigntyMarkers(world);
-    const mapNote = this.add.text(28, MAP_HEIGHT - 26, 'SƠ ĐỒ CHIẾN LƯỢC · ĐỊA GIỚI LÊ SƠ ĐANG ĐƯỢC HIỆU CHỈNH THEO TƯ LIỆU', { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#5b4a31', backgroundColor: '#e6d8b5', padding: { x: 5, y: 3 } });
+    const mapNote = this.add.text(28, MAP_HEIGHT - 26, 'SƠ ĐỒ CHIẾN LƯỢC · ĐỊA GIỚI LÊ SƠ ĐANG ĐƯỢC HIỆU CHỈNH THEO TƯ LIỆU', { fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '12px', color: '#5b4a31', backgroundColor: '#e6d8b5', padding: { x: 5, y: 3 } });
     world.add(mapNote);
 
     this.drawCompassRose(world);
@@ -213,11 +213,11 @@ export class StrategicMapScene extends Phaser.Scene {
       g.fillEllipse(island.x + 13, island.y + 5, 7, 3);
     }
     const hs = this.add.text(1245, 470, 'HOÀNG SA\n(VIET NAM)', {
-      fontFamily: 'Georgia, serif', fontSize: '12px', color: '#3b2d1c',
+      fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '12px', color: '#3b2d1c',
       align: 'center', fontStyle: 'bold', stroke: '#e6d8b5', strokeThickness: 3,
     }).setOrigin(0.5);
     const ts = this.add.text(1305, 715, 'TRƯỜNG SA\n(VIET NAM)', {
-      fontFamily: 'Georgia, serif', fontSize: '12px', color: '#3b2d1c',
+      fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '12px', color: '#3b2d1c',
       align: 'center', fontStyle: 'bold', stroke: '#e6d8b5', strokeThickness: 3,
     }).setOrigin(0.5);
     world.add([g, hs, ts]);
@@ -286,7 +286,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
     const label = this.add
       .text(cx, cy - 62, 'B', {
-        fontFamily: 'Georgia, serif',
+        fontFamily: 'Arial, Tahoma, sans-serif',
         fontSize: '20px',
         color: '#4a3826',
       })
@@ -298,7 +298,7 @@ export class StrategicMapScene extends Phaser.Scene {
     for (const province of PROVINCES) {
       const label = this.add
         .text(province.center.x, province.center.y, province.name, {
-          fontFamily: 'Georgia, serif',
+          fontFamily: 'Arial, Tahoma, sans-serif',
           fontSize: '13px',
           color: '#3b2d1c',
           align: 'center',
@@ -317,13 +317,14 @@ export class StrategicMapScene extends Phaser.Scene {
       const settlements = SETTLEMENTS_BY_PROVINCE[province.id] ?? [];
       settlements.forEach((settlement, index) => {
         const local = settlement.kind === 'village';
-        const x = province.center.x + ((index % 2) ? 30 : -30);
-        const y = province.center.y + 22 + Math.floor(index / 2) * 13;
+        const citadel = settlement.kind === 'citadel';
+        const x = province.center.x + (citadel ? 0 : (index % 2) ? 34 : -34);
+        const y = province.center.y + (citadel ? 16 : 27 + Math.floor(index / 2) * 13);
         const label = this.add.text(x, y, settlement.name, {
-          fontFamily: 'Georgia, serif',
-          fontSize: local ? '8px' : '9px',
-          color: local ? '#6c5a3c' : '#5b321e',
-          backgroundColor: '#e6d8b5cc',
+          fontFamily: 'Arial, Tahoma, sans-serif',
+          fontSize: citadel ? '10px' : local ? '8px' : '9px',
+          color: local ? '#6c5a3c' : citadel ? '#6f2e1d' : '#5b321e',
+          backgroundColor: citadel ? '#f4e5bf' : '#e6d8b5cc',
           padding: { x: 2, y: 1 },
           align: 'center',
           wordWrap: { width: 90 },
@@ -331,7 +332,7 @@ export class StrategicMapScene extends Phaser.Scene {
         label.setDepth(4);
         label.setVisible(false);
         world.add(label);
-        this.detailPool.push({ label, minZoom: local ? 2.15 : 1.45 });
+        this.detailPool.push({ label, minZoom: citadel ? 0.8 : local ? 2.1 : 1.35 });
       });
     }
   }
