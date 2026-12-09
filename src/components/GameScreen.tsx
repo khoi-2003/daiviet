@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight, BookOpen,
 } from 'lucide-react';
@@ -47,6 +47,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
   const [showLayerMenu, setShowLayerMenu] = useState(false);
   const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
+  const actionLockRef = useRef(false);
+  const beginAction = () => {
+    if (actionLockRef.current) return false;
+    actionLockRef.current = true;
+    window.setTimeout(() => { actionLockRef.current = false; }, 450);
+    return true;
+  };
 
   useEffect(() => {
     const pending = state.pendingBattle;
@@ -87,6 +94,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAdvanceMonth = () => {
+    if (!beginAction()) return;
     // Work on a copy so React receives a new state reference and can re-render safely.
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const previousYear = nextState.currentYear;
@@ -135,6 +143,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleBuild = (type: BuildingType) => {
+    if (!beginAction()) return;
     if (!selectedProvinceId) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const result = buildProvinceBuilding(nextState, selectedProvinceId, type);
@@ -143,6 +152,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleRulerJourney = (purpose: 'inspection' | 'pilgrimage' | 'campaign') => {
+    if (!beginAction()) return;
     if (!journeyDestination || state.rulerStatus === 'assassinated' || state.rulerJourney) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const destination = PROVINCE_BY_ID[journeyDestination];
@@ -154,6 +164,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleCourtModelChange = (model: 'chief-minister' | 'six-ministries') => {
+    if (!beginAction()) return;
     if (!rulerCanDecide) {
       flash(`Nhà vua thiếu tư chất tự quyết. Tể tướng ${court?.chiefMinister?.name ?? 'đại thần phụ chính'} đang nắm quyền điều hành.`);
       return;
@@ -171,6 +182,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleCouncilPolicy = (policyId: PolicyId) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = enactCouncilPolicy(nextState, nextState.playerNation, policyId);
     if (success) onStateChange(nextState);
@@ -180,6 +192,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
 
 
   const handleGovernorInteraction = (provinceId: string, action: 'audience' | 'reward' | 'investigate' | 'dismiss') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = interactWithGovernor(nextState, provinceId, action);
     if (success) onStateChange(nextState);
@@ -187,6 +200,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleMinisterInteraction = (ministerId: string, action: 'audience' | 'reward' | 'reprimand' | 'dismiss') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = interactWithMinister(nextState, ministerId, action);
     if (success) onStateChange(nextState);
@@ -194,6 +208,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleCrisisChoice = (choiceId: string) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = resolveSocialCrisis(nextState, choiceId);
     if (success) onStateChange(nextState);
@@ -201,6 +216,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleMajorDecision = (edictId: string, approve: boolean) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = resolveMajorDecision(nextState, edictId, approve);
     if (success) onStateChange(nextState);
@@ -208,6 +224,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAppointChancellor = (ministerId: string) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const nextCourt = nextState.nations[nextState.playerNation].court;
     const chosen = nextCourt?.ministers.find((minister) => minister.id === ministerId);
@@ -220,6 +237,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleRoyalExam = () => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const candidates = conductRoyalExam(nextState);
     if (candidates.length) onStateChange(nextState);
@@ -227,6 +245,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAppointCandidate = (candidateId: string) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = appointExamCandidate(nextState, candidateId);
     if (success) onStateChange(nextState);
@@ -234,6 +253,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleRulerActivity = (activity: 'retreat' | 'martial' | 'strategy' | 'statecraft') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = performRulerActivity(nextState, activity);
     if (success) onStateChange(nextState);
@@ -241,6 +261,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleRecruit = (kind: 'army' | 'navy') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const result = kind === 'army'
       ? recruitArmy(nextState, nextState.playerNation)
@@ -250,6 +271,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleDiplomacy = (other: NationId, action: 'war' | 'peace' | 'gift') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     if (action === 'war') declareWar(nextState, nextState.playerNation, other);
     if (action === 'peace') makePeace(nextState, nextState.playerNation, other);
@@ -265,6 +287,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleMoveArmy = (toProvinceId: string) => {
+    if (!beginAction()) return;
     if (!selectedProvinceId) return false;
     const amount = Number(movementAmount);
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
@@ -288,6 +311,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAttack = (fromProvinceId: string) => {
+    if (!beginAction()) return;
     if (!selectedProvinceId) return;
     const defender = state.provinceOwners[selectedProvinceId];
     if (!defender || defender === state.playerNation || !areAtWar(state, state.playerNation, defender)) return;
@@ -311,6 +335,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleBattleFinish = (result: { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number }) => {
+    if (!beginAction()) return;
     if (!activeBattle) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const { provinceId, fromProvinceId, attacker, defender, attackerForce, defenderForce } = activeBattle;
@@ -350,6 +375,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleEventChoice = (choiceId: string) => {
+    if (!beginAction()) return;
     if (!activeEvent || !canChooseEventChoice(state, state.playerNation, activeEvent, choiceId)) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     applyEventEffects(nextState, nextState.playerNation, activeEvent, choiceId);
@@ -358,6 +384,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleSkipEvent = () => {
+    if (!beginAction()) return;
     if (!activeEvent) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     nextState.history.push({
@@ -370,6 +397,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleSave = () => {
+    if (!beginAction()) return;
     const name = saveName.trim() || `Đại Việt năm ${state.currentYear}`;
     try {
       saveGame(state, name);
