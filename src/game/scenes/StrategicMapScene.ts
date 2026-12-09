@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { MAP_HEIGHT, MAP_WIDTH, PROVINCES } from '../data/nations';
-import { NATION_LABEL, PALETTE } from '../theme';
+import { PALETTE } from '../theme';
 import { PORTS_BY_PROVINCE, RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '../data/settlements';
 import type { GameState, NationId } from '../types';
 
@@ -605,9 +605,9 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private refreshMapDetail(zoom: number): void {
     this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && zoom >= minZoom));
-    this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && zoom >= 0.72));
-    this.portIconPool.forEach((icon) => icon.setVisible(this.layers.ports && zoom >= 0.72));
-    this.resourceIconPool.forEach((icon) => icon.setVisible(this.layers.resources && zoom >= 0.72));
+    this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && zoom >= 0.48));
+    this.portIconPool.forEach((icon) => icon.setVisible(this.layers.ports && zoom >= 0.62));
+    this.resourceIconPool.forEach((icon) => icon.setVisible(this.layers.resources && zoom >= 0.68));
     const labelsVisible = this.layers.labels && zoom < 2.15;
     this.labelPool.forEach((label) => label.setVisible(labelsVisible));
     this.administrativeEraLabelPool.forEach((label) => label.setVisible(labelsVisible));
@@ -618,7 +618,7 @@ export class StrategicMapScene extends Phaser.Scene {
     const g = this.add.graphics();
     // Legacy strategic-region outlines stay faint during the geographic transition.
     // The visible administrative reference layer is drawn separately above them.
-    g.lineStyle(1, PALETTE.ink, 0.16);
+    g.lineStyle(1.6, PALETTE.ink, 0.62);
     for (const province of PROVINCES) {
       g.beginPath();
       province.polygon.forEach((p: { x: number; y: number }, i: number) =>
@@ -641,9 +641,9 @@ export class StrategicMapScene extends Phaser.Scene {
     this.labelPool.forEach((label) => label.setVisible(labelsVisible));
     this.administrativeEraLabelPool.forEach((label) => label.setVisible(labelsVisible));
     this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && this.cameras.main.zoom >= minZoom));
-    this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && this.cameras.main.zoom >= 0.72));
-    this.portIconPool.forEach((icon) => icon.setVisible(this.layers.ports && this.cameras.main.zoom >= 0.72));
-    this.resourceIconPool.forEach((icon) => icon.setVisible(this.layers.resources && this.cameras.main.zoom >= 0.72));
+    this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && this.cameras.main.zoom >= 0.48));
+    this.portIconPool.forEach((icon) => icon.setVisible(this.layers.ports && this.cameras.main.zoom >= 0.62));
+    this.resourceIconPool.forEach((icon) => icon.setVisible(this.layers.resources && this.cameras.main.zoom >= 0.68));
     this.borderGraphics?.setVisible(this.layers.borders);
     this.adminBoundaryGraphics?.setVisible(this.layers.borders);
     // Province fills are gameplay information, not decorative border lines.
