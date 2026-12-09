@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import BattleScreen from './BattleScreen';
-import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
+import { NATIONS, PROVINCES, PROVINCE_BY_ID, MAP_WIDTH, MAP_HEIGHT } from '@/game/data/nations';
 import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
 import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision, interactWithMinister, interactWithGovernor, resolveSocialCrisis } from '@/game/systems/governance';
@@ -46,6 +46,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
   const [showLayerMenu, setShowLayerMenu] = useState(false);
+  const [mapOverlay, setMapOverlay] = useState<'nation' | 'terrain' | 'order'>('nation');
+  const [mapFocusProvinceId, setMapFocusProvinceId] = useState<string | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
   const actionLockRef = useRef(false);
   const beginAction = () => {
@@ -453,11 +455,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             {Math.floor(player.stability)}%
           </span>
         </div>
-        <button onClick={() => { setLeftTab("nation"); setActivePanel("nation"); }} className="flex items-center gap-1 rounded border border-[#8a7355] px-2 py-1 text-xs hover:bg-[#57432e]" title="Mở sổ điều hành"><BookOpen size={14} /> Điều hành</button>
-        <div className="hidden xl:flex items-center gap-1 text-xs">
-          {([["court", "Chính vụ"], ["economy", "Kinh tế"], ["technology", "Học chế"], ["diplomacy", "Ngoại giao"], ["log", "Tấu báo"]] as [LeftTab, string][]).map(([tab, label]) => <button key={tab} onClick={() => { setLeftTab(tab); setActivePanel(tab); }} className="rounded border border-[#8a7355] px-2 py-1 hover:bg-[#57432e]">{label}</button>)}
-          <button onClick={() => { setLeftTab("nation"); setActivePanel("nation"); }} className="rounded border border-[#8a7355] px-2 py-1 hover:bg-[#57432e]">Quân vụ</button>
-        </div>
+        <button onClick={() => { setLeftTab("court"); setActivePanel("court"); }} className="flex items-center gap-1.5 rounded border border-[#b18a4e] bg-[#5a3822] px-3 py-2 text-xs font-semibold text-[#f7e5bd] hover:bg-[#70482b]" title="Vào chính điện"><Crown size={15} /> Điện triều</button>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <span className="text-xs text-[#e5c982]">{state.mode === 'historical' ? '📜 Lịch sử' : '🌏 Tự do'}</span>
           <span className="text-xs text-[#e5c982]">Khởi đầu {state.campaignEra} · {state.difficulty === 'easy' ? 'Dễ' : state.difficulty === 'hard' ? 'Khó' : 'Thường'}</span>
@@ -505,7 +503,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
       <div className="flex-1 relative min-h-0 h-full">
         {activePanel && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
           <button aria-label="Đóng bảng chức năng" onClick={() => setActivePanel(null)} className="absolute inset-0 cursor-default" />
-          <aside className="relative z-10 flex w-[min(94vw,760px)] max-h-[86vh] flex-col overflow-hidden rounded-xl border-2 border-[#9b835e] bg-[#e6d8b5] shadow-2xl text-sm">
+          <aside className="relative z-10 flex w-[min(96vw,1100px)] max-h-[92vh] flex-col overflow-hidden rounded-xl border-2 border-[#9b835e] bg-[#e6d8b5] shadow-2xl text-sm">
             <div className="flex items-center justify-between border-b border-[#b09869] px-4 py-2"><span className="font-semibold text-base">Sổ điều hành triều đình</span><button onClick={() => setActivePanel(null)} className="rounded px-3 py-1 text-lg hover:bg-[#d8c79c]" aria-label="Đóng">×</button></div>
           <div className="flex border-b border-[#b09869]">
             {(
@@ -1050,6 +1048,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             onProvinceClick={handleMapProvinceClick}
             selectedProvinceId={selectedProvinceId}
             layers={layers}
+            overlay={mapOverlay}
+            focusProvinceId={mapFocusProvinceId}
           />
           <div className="absolute top-3 left-3 z-10">
             <button
