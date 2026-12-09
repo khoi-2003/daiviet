@@ -335,13 +335,15 @@ export class StrategicMapScene extends Phaser.Scene {
         for (const feature of collection.features ?? []) {
           const geometry = feature.geometry;
           if (!geometry?.coordinates) continue;
-          const allRings: number[][][] = geometry.type === 'Polygon'
-            ? geometry.coordinates as number[][][]
+          // Keep only each polygon's exterior ring. Interior rings are holes,
+          // not separate selectable land areas.
+          const outerRings: number[][][] = geometry.type === 'Polygon'
+            ? [(geometry.coordinates as number[][][])[0]]
             : geometry.type === 'MultiPolygon'
-              ? (geometry.coordinates as number[][][][]).flat()
+              ? (geometry.coordinates as number[][][][]).map((polygon) => polygon[0])
               : [];
-          const outerRings = allRings.filter((ring) => ring.length >= 4);
-          const points = outerRings.flat();
+          const validOuterRings = outerRings.filter((ring) => ring && ring.length >= 4);
+          const points = validOuterRings.flat();
           if (!points.length) continue;
           const centroid = points.reduce((sum, p) => ({ lon: sum.lon + p[0], lat: sum.lat + p[1] }), { lon: 0, lat: 0 });
           centroid.lon /= points.length; centroid.lat /= points.length;
@@ -359,7 +361,7 @@ export class StrategicMapScene extends Phaser.Scene {
           if (!province) continue;
           const owner = this.cfg.getState().provinceOwners[province.id] ?? province.owner;
           const tint = PALETTE.nation[owner as NationId] ?? 0x9a8d6e;
-          for (const ring of outerRings) {
+          for (const ring of validOuterRings) {
             const projected = ring.map(([lon,lat]) => project(lon,lat));
             const shapeGraphics = this.add.graphics();
             shapeGraphics.fillStyle(tint, 0.14);
