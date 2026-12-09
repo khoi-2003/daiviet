@@ -19,7 +19,7 @@ import { saveGame } from '@/game/systems/save';
 import { advanceMonth } from '@/game/systems/turnLoop';
 import { BUILDING_DEFINITIONS, buildProvinceBuilding, getBuildingRequirement, getBuildingDuration } from '@/game/systems/buildings';
 import { getProvinceInfo, hexColor, NATION_LABEL, RELATION_LABEL, TERRAIN_LABEL } from '@/game/selectors';
-import { commandCapacity, MINISTRY_INFO, TECHNOLOGIES, researchTechnology, type MinistryTrack } from '@/game/systems/technology';
+import { commandCapacity, MINISTRY_INFO, TECHNOLOGIES, MINISTRY_POLICIES, POLICY_CHANGE_COST, researchTechnology, adoptMinistryPolicy, type MinistryTrack } from '@/game/systems/technology';
 import type { BuildingType, GameEvent, GameState, NationId } from '@/game/types';
 
 interface Props {
@@ -834,26 +834,56 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
 
             {leftTab === 'technology' && (
               <section className="space-y-3">
-                <div>
-                  <p className="font-semibold text-base">Bách khoa triều chính</p>
-                  <p className="mt-1 text-xs text-[#6b543c]">Sáu bộ phụ trách sáu nhánh nghiên cứu. Nghiên cứu tiêu tốn tiền đồng và lương thực; các cấp sau cần hoàn thành tiền đề.</p>
+                <div className="rounded border border-[#b49a69] bg-[#f7efd9] p-3">
+                  <p className="font-semibold text-base">Lục bộ và phép trị nước</p>
+                  <p className="mt-1 text-xs text-[#6b543c]">Cây phát triển được mở dần theo thời cuộc. Các hạng mục dưới đây là mô hình gameplay dựa trên tiến trình cải cách Lê sơ, không khẳng định toàn bộ cơ cấu Lục bộ đã hoàn chỉnh ngay từ năm 1428.</p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-[10px]">
+                    {[
+                      {year:1428,label:'1428–1433',name:'Khôi phục triều chính'},
+                      {year:1433,label:'1433–1460',name:'Củng cố bộ máy'},
+                      {year:1460,label:'1460–1466',name:'Cải cách triều chính'},
+                      {year:1466,label:'1466–1471',name:'Hoàn thiện quan chế'},
+                      {year:1471,label:'1471 trở đi',name:'Củng cố và mở rộng'},
+                    ].map(era => (
+                      <div key={era.year} className={state.currentYear >= era.year ? 'rounded border border-[#82915e] bg-[#e5e9d3] p-2' : 'rounded border border-[#d2c19a] bg-[#eee3c8] p-2 opacity-60'}>
+                        <strong>{era.label}</strong>
+                        <p>{era.name}</p>
+                        <span>{state.currentYear >= era.year ? 'Đã mở' : 'Chưa đến giai đoạn'}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
                 {(['personnel', 'finance', 'rites', 'military', 'justice', 'works'] as MinistryTrack[]).map((ministry) => (
                   <section key={ministry} className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                    <h3 className="font-bold text-[#4a3826]">{MINISTRY_INFO[ministry].name}</h3>
-                    <p className="mb-2 text-[11px] text-[#8a7355]">{MINISTRY_INFO[ministry].focus}</p>
+                    <div className="flex items-start gap-2">
+                      <span className="text-xl">{MINISTRY_INFO[ministry].icon}</span>
+                      <div>
+                        <h3 className="font-bold text-[#4a3826]">{MINISTRY_INFO[ministry].name}</h3>
+                        <p className="mb-2 text-[11px] text-[#8a7355]">{MINISTRY_INFO[ministry].focus}</p>
+                      </div>
+                    </div>
                     <div className="space-y-2">
                       {TECHNOLOGIES.filter(tech => tech.ministry === ministry).map(tech => {
                         const level = state.technologies?.[tech.id] ?? 0;
                         const copperCost = 180 + level * 140;
                         const riceCost = 25 + level * 15;
-                        const locked = tech.prerequisites?.some(id => (state.technologies?.[id] ?? 0) < 1) ?? false;
+                        const eraLocked = state.currentYear < tech.unlockYear;
+                        const prerequisiteLocked = tech.prerequisites?.some(id => (state.technologies?.[id] ?? 0) < 1) ?? false;
+                        const locked = eraLocked || prerequisiteLocked;
+                        const progress = level / tech.maxLevel * 100;
                         return <div key={tech.id} className="border-t border-[#d2c19a] pt-2">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold">{tech.name} · cấp {level}/{tech.maxLevel}</p>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-xs font-semibold">{tech.name}</p>
+                                <span className="rounded bg-[#d8c9a8] px-1.5 py-0.5 text-[9px]">Mở từ {tech.unlockYear}</span>
+                                <span className="text-[9px] text-[#8a7355]">{tech.phase}</span>
+                              </div>
                               <p className="mt-0.5 text-[11px] text-[#6b543c]">{tech.description}</p>
-                              {locked && <p className="mt-1 text-[10px] text-[#9b5138]">Chưa đủ nghiên cứu tiền đề</p>}
+                              <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-[#d8c9a8]">
+                                <div className="h-full bg-[#718653]" style={{width: `${progress}%`}} />
+                              </div>
+                              <p className="mt-0.5 text-[10px] text-[#806b4b]">Cấp {level}/{tech.maxLevel} · {level >= tech.maxLevel ? 'Đã hoàn tất' : eraLocked ? `Chưa đến năm ${tech.unlockYear}` : prerequisiteLocked ? 'Thiếu nghiên cứu tiền đề' : `Kinh phí: ${copperCost} đồng, ${riceCost} lúa`}</p>
                             </div>
                             <button disabled={level >= tech.maxLevel || locked || player.resources.copperCash < copperCost || player.resources.rice < riceCost} onClick={() => {
                               const next = JSON.parse(JSON.stringify(state)) as GameState;
@@ -861,15 +891,37 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                               if (result.success) onStateChange(next);
                               flash(result.message);
                             }} className="shrink-0 rounded bg-[#6d7f4d] px-2 py-1 text-[10px] text-white disabled:cursor-not-allowed disabled:bg-[#b7aa8d]">
-                              {level >= tech.maxLevel ? 'Tối đa' : locked ? 'Khóa' : 'Nghiên cứu · ' + copperCost + 'đ / ' + riceCost + ' lúa'}
+                              {level >= tech.maxLevel ? 'Hoàn tất' : eraLocked ? 'Chưa mở' : prerequisiteLocked ? 'Khóa' : 'Nghiên cứu'}
                             </button>
                           </div>
                         </div>;
                       })}
                     </div>
+                    <div className="mt-3 border-t border-[#c7b58e] pt-2">
+                      <p className="text-[11px] font-semibold text-[#4a3826]">Chính sách {MINISTRY_INFO[ministry].name}</p>
+                      {MINISTRY_POLICIES.filter(policy => policy.ministry === ministry).map(policy => {
+                        const active = state.ministryPolicies?.[ministry] === policy.id;
+                        const canAfford = player.resources.copperCash >= POLICY_CHANGE_COST.copper && player.resources.rice >= POLICY_CHANGE_COST.rice;
+                        return <div key={policy.id} className="mt-1 flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium">{policy.name} {active ? '· Đang áp dụng' : ''}</p>
+                            <p className="text-[10px] text-[#6b543c]">{policy.description}</p>
+                            <p className="text-[10px] text-[#718653]">{policy.effect}</p>
+                          </div>
+                          <button disabled={active || state.currentYear < 1433 || !canAfford} onClick={() => {
+                            const next = JSON.parse(JSON.stringify(state)) as GameState;
+                            const result = adoptMinistryPolicy(next, policy.id);
+                            if (result.success) onStateChange(next);
+                            flash(result.message);
+                          }} className="shrink-0 rounded border border-[#9b835e] px-2 py-1 text-[10px] disabled:opacity-40">
+                            {active ? 'Đang dùng' : state.currentYear < 1433 ? 'Chưa mở' : 'Ban hành'}
+                          </button>
+                        </div>;
+                      })}
+                      <p className="mt-1 text-[9px] text-[#8a7355]">Đổi chính sách cần {POLICY_CHANGE_COST.copper} đồng và {POLICY_CHANGE_COST.rice} lúa.</p>
+                    </div>
                   </section>
                 ))}
-                <p className="text-[10px] text-[#8a7355]">Hộ bộ tăng lúa, kho lương và thương thu; Binh bộ tăng hiệu quả quân; Lại bộ và một số nhánh Binh bộ tăng năng lực chỉ huy; Hình bộ và Công bộ mở chiến thuật dã chiến.</p>
               </section>
             )}
 
