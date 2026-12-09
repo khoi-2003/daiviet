@@ -1,4 +1,5 @@
 import { PROVINCE_BY_ID } from '../data/nations';
+import { PORTS_BY_PROVINCE, RESOURCES_BY_PROVINCE } from '../data/settlements';
 import { provincesOf } from './state';
 import type { GameState, NationId, ProvinceEconomyState } from '../types';
 
@@ -11,6 +12,8 @@ export interface ProvinceEconomyReport {
   horseProduction: number;
   clothProduction: number;
   fishProduction: number;
+  silverProduction: number;
+  portTradeIncome: number;
   population: number;
 }
 
@@ -26,6 +29,8 @@ export interface EconomyReport {
   horseIncome: number;
   clothIncome: number;
   fishIncome: number;
+  silverIncome: number;
+  portTradeIncome: number;
   netCopper: number;
   netRice: number;
   provinces: ProvinceEconomyReport[];
@@ -47,6 +52,16 @@ function provinceProfile(state: GameState, provinceId: string): ProvinceEconomyS
   };
 }
 
+
+function abundanceFactor(provinceId: string, kind: string): number {
+  const deposits = RESOURCES_BY_PROVINCE[provinceId] ?? [];
+  const abundance = deposits.filter((deposit) => deposit.kind === kind).reduce((best, deposit) => {
+    const value = deposit.abundance === 'high' ? 1.35 : deposit.abundance === 'medium' ? 1.15 : 1.05;
+    return Math.max(best, value);
+  }, 1);
+  return abundance;
+}
+
 /** Monthly output is a gameplay model, not a claim of exact 15th-century tax records. */
 export function computeEconomy(state: GameState, nation: NationId): EconomyReport {
   const owned = provincesOf(state, nation);
@@ -65,7 +80,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   const financeSkill = financeMinister?.skill ?? 55;
   const provinces: ProvinceEconomyReport[] = owned.map((provinceId) => {
     const province = PROVINCE_BY_ID[provinceId];
-    if (!province) return { provinceId, taxIncome: 0, riceProduction: 0, woodProduction: 0, ironProduction: 0, horseProduction: 0, clothProduction: 0, fishProduction: 0, population: 0 };
+    if (!province) return { provinceId, taxIncome: 0, riceProduction: 0, woodProduction: 0, ironProduction: 0, horseProduction: 0, clothProduction: 0, fishProduction: 0, silverProduction: 0, portTradeIncome: 0, population: 0 };
     const profile = provinceProfile(state, provinceId);
     const admin = state.provinceAdministration?.[provinceId] ?? { taxRate: 10, order: 65, prosperity: 55, corruption: 20 };
     const farm = levelAt(provinceId, 'farm');
@@ -76,16 +91,22 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
     const integrityFactor = Math.max(0.55, 1 - admin.corruption / 180);
     const taxIncome = province.baseTax * (admin.taxRate / 10) * 7.5 * orderFactor * integrityFactor * stabilityFactor * (0.9 + financeSkill / 500) * taxPolicyFactor;
     const fertilityFactor = profile.fertility / 70;
-    const riceProduction = Math.max(0, (profile.arableLand * 0.34 + province.baseTax * 0.8 + farm * 12 + irrigation * 5) * fertilityFactor * prosperityFactor * stabilityFactor / 2.2);
-    const woodProduction = (province.terrain === 'mountains' || province.terrain === 'hills' ? 1.8 : province.terrain === 'coast' ? 0.6 : 0.15) * prosperityFactor * worksPolicyFactor;
-    const ironProduction = ((province.terrain === 'mountains' ? 0.9 : province.terrain === 'hills' ? 0.45 : 0.05) + smithy * 0.35) * worksPolicyFactor;
+    const riceProduction = Math.max(0, (profile.arableLand * 0.34 + province.baseTax * 0.8 + farm * 12 + irrigation * 5) * fertilityFactor * prosperityFactor * stabilityFactor / 2.2) * abundanceFactor(provinceId, 'agriculture');
+    const woodProduction = (province.terrain === 'mountains' || province.terrain === 'hills' ? 1.8 : province.terrain === 'coast' ? 0.6 : 0.15) * prosperityFactor * worksPolicyFactor * abundanceFactor(provinceId, 'forest');
+    const ironProduction = ((province.terrain === 'mountains' ? 0.9 : province.terrain === 'hills' ? 0.45 : 0.05) + smithy * 0.35) * worksPolicyFactor * abundanceFactor(provinceId, 'mineral');
+    const mineralDeposit = (RESOURCES_BY_PROVINCE[provinceId] ?? []).some((deposit) => deposit.kind === 'mineral');
+    const silverProduction = mineralDeposit ? (0.025 + (abundanceFactor(provinceId, 'mineral') - 1) * 0.22) * prosperityFactor * worksPolicyFactor : 0;
     const horseProduction = province.terrain === 'hills' || province.terrain === 'plains' ? 0.12 * prosperityFactor : 0.02;
     const clothProduction = Math.max(0, profile.population / 5000 * 0.18 + market * 0.3);
-    const fishProduction = province.terrain === 'coast' || province.terrain === 'river_delta' ? 1.1 * prosperityFactor : 0.08;
-    return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, population: profile.population };
+    const fishProduction = (province.terrain === 'coast' || province.terrain === 'river_delta' ? 1.1 : 0.08) * prosperityFactor * abundanceFactor(provinceId, 'fisheries');
+    const hasPort = Boolean(PORTS_BY_PROVINCE[provinceId]);
+    const tradeResource = abundanceFactor(provinceId, 'trade');
+    const portTradeIncome = hasPort ? (2.5 + market * 1.5) * prosperityFactor * tradeResource * (1 + trade * 0.04) : 0;
+    return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, silverProduction, portTradeIncome, population: profile.population };
   });
   const sum = (key: keyof ProvinceEconomyReport) => provinces.reduce((total, province) => total + (typeof province[key] === 'number' ? province[key] as number : 0), 0);
-  const copperIncome = sum('taxIncome') + buildings.filter((b) => b.type === 'market').reduce((total, b) => total + b.level * 9, 0) + trade * 12;
+  const portTradeIncome = sum('portTradeIncome');
+  const copperIncome = sum('taxIncome') + buildings.filter((b) => b.type === 'market').reduce((total, b) => total + b.level * 9, 0) + trade * 12 + portTradeIncome;
   const copperUpkeep = (ns.army * ARMY_UPKEEP_PER_UNIT + ns.navy * NAVY_UPKEEP_PER_UNIT) * 10;
   const administrationCost = owned.length * 1.8;
   const riceIncome = sum('riceProduction');
@@ -96,7 +117,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   return {
     copperIncome, copperUpkeep, administrationCost, riceIncome, riceConsumption, manpowerGrowth,
     woodIncome: sum('woodProduction'), ironIncome: sum('ironProduction'), horseIncome: sum('horseProduction'),
-    clothIncome: sum('clothProduction'), fishIncome: sum('fishProduction'),
+    clothIncome: sum('clothProduction'), fishIncome: sum('fishProduction'), silverIncome: sum('silverProduction'), portTradeIncome,
     netCopper: copperIncome - copperUpkeep - administrationCost,
     netRice: riceIncome - riceConsumption,
     provinces,
@@ -114,6 +135,7 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
   ns.resources.horses = (ns.resources.horses ?? 8) + report.horseIncome;
   ns.resources.cloth = (ns.resources.cloth ?? 20) + report.clothIncome;
   ns.resources.fish = (ns.resources.fish ?? 15) + report.fishIncome;
+  ns.resources.silver = (ns.resources.silver ?? 0) + report.silverIncome;
 
   // Keep every stored resource non-negative, including legacy saves and fractional monthly updates.
   for (const key of ['copperCash', 'silver', 'rice', 'manpower', 'prestige', 'wood', 'iron', 'horses', 'cloth', 'fish'] as const) {
