@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight, BookOpen, Castle, Gem,
+  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight, BookOpen, Castle, Gem, Anchor,
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import BattleScreen from './BattleScreen';
@@ -46,7 +46,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [movementAmount, setMovementAmount] = useState('5');
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
-  const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true, settlements: true, resources: true });
+  const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true, settlements: true, resources: true, ports: true });
   const [showLayerMenu, setShowLayerMenu] = useState(false);
   const [showHistoricalAdminPanel, setShowHistoricalAdminPanel] = useState(false);
   const [mapOverlay, setMapOverlay] = useState<'nation' | 'terrain' | 'order'>('nation');
@@ -884,6 +884,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 ['terrain', 'Địa hình', Mountain],
                 ['settlements', 'Thành · thôn · cảng', Castle],
                 ['resources', 'Khoáng sản · nông sản · lâm sản', Gem],
+                ['ports', 'Bến sông · cảng biển', Anchor],
               ] as const).map(([key, label, Icon]) => (
                 <label key={key} className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-xs text-[#3b2d1c] hover:bg-[#e2d3b2]">
                   <input type="checkbox" checked={layers[key]} onChange={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))} />
@@ -1036,7 +1037,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   </div>
                 )}
                 <p className="mt-2 text-xs font-semibold">Tài nguyên và sản vật tiềm năng</p>
-                {(RESOURCES_BY_PROVINCE[provinceInfo.province.id] ?? []).map((resource) => <p key={resource.name} className="mt-1 text-[10px] text-[#6b543c]">• {resource.name} ({resource.abundance === 'high' ? 'cao' : resource.abundance === 'medium' ? 'vừa' : 'thấp'}) — {resource.note}</p>)}
+                {(RESOURCES_BY_PROVINCE[provinceInfo.province.id] ?? []).map((resource) => (
+                  <div key={resource.name} className="mt-1 rounded bg-[#f7efd9] px-2 py-1">
+                    <p className="text-[10px] font-semibold text-[#6b543c]">{resource.kind === 'mineral' ? '⛏️' : resource.kind === 'forest' ? '🌲' : resource.kind === 'agriculture' ? '🌾' : resource.kind === 'fisheries' ? '🐟' : '🛶'} {resource.name} · {resource.abundance === 'high' ? 'tiềm năng cao' : resource.abundance === 'medium' ? 'tiềm năng vừa' : 'tiềm năng thấp'}</p>
+                    {resource.siteName && <p className="text-[9px] text-[#806b4b]">{resource.siteName}</p>}
+                    <p className="text-[9px] text-[#6b543c]">{resource.note}</p>
+                    {resource.gameplayOnly && <p className="text-[9px] italic text-[#9b7955]">Gợi ý dã sử/gameplay, không khẳng định mỏ đã được xác nhận.</p>}
+                  </div>
+                ))}
               </section>
               <div>
                 <p className="font-semibold mb-1">Giáp láng</p>
