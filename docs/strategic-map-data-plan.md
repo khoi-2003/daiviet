@@ -87,3 +87,13 @@ Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại
 - Champa được ghi nhận qua các địa danh/vùng lịch sử thường dùng trong dữ liệu chiến dịch hiện tại: Vijaya (Đồ Bàn), Kauthara và Panduranga. Các vùng này là nhãn địa lý tham chiếu cho chiến dịch; chưa có đường biên polygon thế kỷ XV được xác minh trong repo.
 - Các vùng Angkor, Tôn Lê Sap, Hạ Mê Kông, Luang Prabang, Viêng Chăn và vùng cao Lan Xang hiện là vùng chiến lược gameplay; không nên gọi là tỉnh hành chính xác thực năm 1428.
 - Những vùng ở Hoa Nam trên bản đồ chỉ thể hiện phạm vi cần thiết cho chiến dịch; không hàm ý người chơi có thể chọn Nhà Minh.
+
+
+## Trạng thái triển khai bản đồ địa lý (nhánh feature/geographic-strategic-map)
+
+- Các polygon ADM1 từ geoBoundaries hiện được dùng làm vùng bấm trên bản đồ chính; mỗi đơn vị hiện đại được gom về một province ID gameplay ổn định theo tâm địa lý và nhóm quốc gia/vùng. Cách gom này là **quy ước gameplay tạm thời**, không phải phục dựng ranh giới 1428.
+- Sau khi lớp ADM1 tải thành công, vùng bấm sơ đồ cũ, đường viền cũ và nhãn đặt theo tọa độ sơ đồ cũ được tắt/loại bỏ; tên vùng, điểm thành trì, quân đội và nhãn khu dân cư dùng cùng phép chiếu địa lý.
+- Phân vùng VNM được tách theo các dải vĩ độ rộng để tránh gán toàn bộ miền Trung và Nam hiện đại cho một vùng lịch sử duy nhất. Ranh giới giữa Đại Việt, Champa và vùng Khmer vẫn chỉ là mô phỏng chiến dịch, cần biên tập thủ công bằng tư liệu lịch sử.
+- Nút bật/tắt ranh giới điều khiển cả lớp polygon ADM1; lớp địa hình có thể bật/tắt độc lập.
+- **Chưa có gói GeoJSON offline**: khi mất mạng hoặc API geoBoundaries không truy cập được, game dùng lớp dự phòng hiện có. Bản đồ chưa được xem là bản phát hành hoàn chỉnh.
+- **Chưa có polygon lịch sử năm 1428**: dữ liệu năm đạo/lộ/trấn trong `historicalRegions1428.json` vẫn là danh mục lịch sử; không được tô màu hoặc trình bày đường ADM1 hiện đại như biên giới lịch sử.
