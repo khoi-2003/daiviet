@@ -78,3 +78,12 @@ Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại
 - Champa không có đường biên quốc gia hiện đại riêng trong bộ dữ liệu này; không được suy diễn ranh giới Champa từ đường biên tỉnh Việt Nam hiện đại.
 - Việc tải dữ liệu vẫn phụ thuộc kết nối Internet và dịch vụ geoBoundaries. Nếu dịch vụ lỗi, game giữ nền địa hình và các lớp gameplay hiện có, đồng thời ghi cảnh báo console.
 - **Giới hạn hiện tại:** 21 vùng gameplay cũ vẫn còn là các vùng tương tác; ranh giới ADM1 mới hiện là lớp tham khảo trực quan, chưa thay thế province IDs trong kinh tế, quân đội, thành trì, AI và save. Cần hoàn thành chuyển đổi dữ liệu có kiểm thử trước khi xóa vùng cũ.
+
+
+## Ghi chú về nhãn vùng và lớp quốc gia
+
+- Nhãn năm đạo được neo tại vị trí xấp xỉ trên bản đồ để giúp định hướng; chúng không thay thế việc dựng polygon cho từng lộ/trấn.
+- Đã bổ sung nhãn tên năm thế lực trên bản đồ (Nhà Minh, Đại Việt, Lan Xang, Chân Lạp, Champa). Tất cả nhãn thuộc lớp labels nên có thể bật/tắt cùng nhãn tỉnh.
+- Champa được ghi nhận qua các địa danh/vùng lịch sử thường dùng trong dữ liệu chiến dịch hiện tại: Vijaya (Đồ Bàn), Kauthara và Panduranga. Các vùng này là nhãn địa lý tham chiếu cho chiến dịch; chưa có đường biên polygon thế kỷ XV được xác minh trong repo.
+- Các vùng Angkor, Tôn Lê Sap, Hạ Mê Kông, Luang Prabang, Viêng Chăn và vùng cao Lan Xang hiện là vùng chiến lược gameplay; không nên gọi là tỉnh hành chính xác thực năm 1428.
+- Những vùng ở Hoa Nam trên bản đồ chỉ thể hiện phạm vi cần thiết cho chiến dịch; không hàm ý người chơi có thể chọn Nhà Minh.
