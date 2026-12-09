@@ -235,7 +235,7 @@ export class StrategicMapScene extends Phaser.Scene {
    */
   private async loadModernAdminBoundaries(world: Phaser.GameObjects.Container): Promise<void> {
     type GeoGeometry = { type?: string; coordinates?: number[][][][] | number[][][] };
-    type GeoFeature = { geometry?: GeoGeometry };
+    type GeoFeature = { geometry?: GeoGeometry; properties?: Record<string, unknown> };
     type GeoCollection = { features?: GeoFeature[] };
     type BoundaryMetadata = { simplifiedGeometryGeoJSON?: string };
 
@@ -246,6 +246,19 @@ export class StrategicMapScene extends Phaser.Scene {
       { code: 'KHM', color: 0x594a32 },
     ];
     const graphics = this.add.graphics();
+    const strategicAnchors: Array<{ id: string; lon: number; lat: number }> = [
+      { id: 'dienlac', lon: 106.55, lat: 22.35 }, { id: 'qinhou', lon: 107.95, lat: 21.45 },
+      { id: 'cao_bang', lon: 106.25, lat: 22.65 }, { id: 'thanglong', lon: 105.85, lat: 21.03 },
+      { id: 'thainguyen', lon: 105.85, lat: 21.6 }, { id: 'thanhhoa', lon: 105.5, lat: 19.8 },
+      { id: 'hue', lon: 107.6, lat: 16.47 }, { id: 'quangnam', lon: 108.2, lat: 15.9 },
+      { id: 'ai_lao', lon: 103.8, lat: 18.4 }, { id: 'vijaya', lon: 109.2, lat: 13.8 },
+      { id: 'kauthara', lon: 109.15, lat: 12.25 }, { id: 'panduranga', lon: 108.95, lat: 11.0 },
+      { id: 'angkor', lon: 103.86, lat: 13.36 }, { id: 'tonle_sap', lon: 104.0, lat: 12.9 },
+      { id: 'mekong_delta', lon: 105.8, lat: 10.0 }, { id: 'luangprabang', lon: 102.13, lat: 19.88 },
+      { id: 'vientiane', lon: 102.63, lat: 17.97 }, { id: 'lanxang_highlands', lon: 103.3, lat: 20.5 },
+      { id: 'yunnan', lon: 102.7, lat: 25.0 }, { id: 'guizhou', lon: 106.7, lat: 26.6 },
+      { id: 'beijing', lon: 116.4, lat: 39.9 },
+    ];
     const minX = 10185733.4076;
     const maxX = 12746081.6958;
     const minY = 501453.5101;
@@ -296,10 +309,71 @@ export class StrategicMapScene extends Phaser.Scene {
         const geometryResponse = await fetch(metadata.simplifiedGeometryGeoJSON);
         if (!geometryResponse.ok) throw new Error(`geoBoundaries geometry unavailable for ${country.code}`);
         const collection = await geometryResponse.json() as GeoCollection;
-        // Thin lines show ADM1 subdivisions; stronger strokes outline each country
-        // from the union of its outer administrative rings.
+        // Use real ADM1 geometry as the clickable map surface. Each modern unit is
+        // attached to the nearest legacy strategic ID, preserving all save/gameplay keys.
+        // This is an explicit gameplay aggregation, not a claim that modern borders
+        // reproduce the 1428 lộ/trấn boundaries.
         for (const feature of collection.features ?? []) {
-          drawGeometry(feature.geometry, country.color, 1.1);
+          const geometry = feature.geometry;
+          if (!geometry?.coordinates) continue;
+          const rawName = String(feature.properties?.shapeName ?? feature.properties?.NAME_1 ?? feature.properties?.name ?? '');
+          const allRings: number[][][] = geometry.type === 'Polygon'
+            ? geometry.coordinates as number[][][]
+            : geometry.type === 'MultiPolygon'
+              ? (geometry.coordinates as number[][][][]).flat()
+              : [];
+          const outerRings = allRings.filter((ring) => ring.length >= 4);
+          const points = outerRings.flat();
+          if (!points.length) continue;
+          const centroid = points.reduce((sum, p) => ({ lon: sum.lon + p[0], lat: sum.lat + p[1] }), { lon: 0, lat: 0 });
+          centroid.lon /= points.length; centroid.lat /= points.length;
+          const candidates = strategicAnchors.filter((anchor) =>
+            country.code === 'VNM' ? !['minh','khmer','lanxang'].includes(PROVINCES.find(p=>p.id===anchor.id)?.owner ?? '') :
+            country.code === 'CHN' ? ['dienlac','qinhou','cao_bang','yunnan','guizhou','beijing'].includes(anchor.id) :
+            country.code === 'LAO' ? ['ai_lao','luangprabang','vientiane','lanxang_highlands'].includes(anchor.id) :
+            ['angkor','tonle_sap','mekong_delta'].includes(anchor.id)
+          );
+          const nearest = candidates.reduce((best, item) => {
+            const d = Math.pow(item.lon-centroid.lon,2)+Math.pow(item.lat-centroid.lat,2);
+            return d < best.distance ? { id:item.id, distance:d } : best;
+          }, { id:candidates[0]?.id ?? 'thanglong', distance:Number.POSITIVE_INFINITY });
+          const province = PROVINCES.find((p) => p.id === nearest.id);
+          if (!province) continue;
+          const owner = this.cfg.getState().provinceOwners[province.id] ?? province.owner;
+          const tint = PALETTE.nation[owner as NationId] ?? 0x9a8d6e;
+          for (const ring of outerRings) {
+            const projected = ring.map(([lon,lat]) => project(lon,lat));
+            const shapeGraphics = this.add.graphics();
+            shapeGraphics.fillStyle(tint, 0.14);
+            shapeGraphics.lineStyle(1.25, country.color, 0.88);
+            shapeGraphics.beginPath();
+            projected.forEach((point,index) => index===0 ? shapeGraphics.moveTo(point.x,point.y) : shapeGraphics.lineTo(point.x,point.y));
+            shapeGraphics.closePath(); shapeGraphics.fillPath(); shapeGraphics.strokePath();
+            shapeGraphics.setDepth(4); world.add(shapeGraphics);
+            const minX = Math.min(...projected.map(p=>p.x)), maxX = Math.max(...projected.map(p=>p.x));
+            const minY = Math.min(...projected.map(p=>p.y)), maxY = Math.max(...projected.map(p=>p.y));
+            const local = projected.map(p=>new Phaser.Geom.Point(p.x-minX,p.y-minY));
+            const hit = new Phaser.Geom.Polygon(local);
+            const zone = this.add.zone(minX,minY,Math.max(1,maxX-minX),Math.max(1,maxY-minY))
+              .setOrigin(0).setInteractive(hit,Phaser.Geom.Polygon.Contains);
+            if (zone.input) zone.input.cursor='pointer';
+            zone.on('pointerdown',(pointer: Phaser.Input.Pointer)=>{
+              if(pointer.leftButtonDown()){
+                this.selectedId=province.id;
+                this.cfg.callbacks.onProvinceClick(province.id);
+                this.redrawProvinces();
+              }
+            });
+            zone.on('pointerover',()=>{
+              this.hoveredId=province.id; this.cfg.callbacks.onProvinceHover(province.id);
+              shapeGraphics.setAlpha(0.75);
+            });
+            zone.on('pointerout',()=>{
+              if(this.hoveredId===province.id)this.hoveredId=null;
+              this.cfg.callbacks.onProvinceHover(null); shapeGraphics.setAlpha(1);
+            });
+            zone.setDepth(8); world.add(zone);
+          }
         }
 
         const countryMetadataResponse = await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${country.code}/ADM0/`);
@@ -317,6 +391,10 @@ export class StrategicMapScene extends Phaser.Scene {
         }
       }
 
+      // Switch off the old schematic hit areas and fills only after real geometry loaded.
+      for (const render of this.provinceRenders) render.graphics.setVisible(false);
+      Object.values(this.provinceShapes).forEach((shape) => shape.disableInteractive());
+      this.labelPool.forEach((label) => label.setVisible(false));
       graphics.setDepth(6);
       graphics.setVisible(this.layers.borders);
       this.adminBoundaryGraphics = graphics;
