@@ -94,6 +94,8 @@ export function loadGame(slotId: string): GameState | undefined {
       pendingCrisis?: GameState['pendingCrisis'];
       socialEventCooldown?: number;
       technologies?: Record<string, number>;
+      provinceConstruction?: GameState['provinceConstruction'];
+      ministryPolicies?: GameState['ministryPolicies'];
       provinceEconomy?: GameState['provinceEconomy'];
     };
 
