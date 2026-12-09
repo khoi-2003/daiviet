@@ -68,3 +68,13 @@ Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại
   - Đây là địa giới hiện đại, chỉ dùng để nhìn tham khảo/kiểm tra hình học; không phải ranh giới Đại Việt, Champa, Lan Xang, Khmer hoặc Nhà Minh năm 1428.
 - Nền raster và lớp ADM1 hiện được tải trực tuyến khi mở bản đồ. Nếu không có kết nối hoặc dịch vụ ngoài ngừng hoạt động, lớp tham chiếu sẽ không xuất hiện; cần bổ sung gói dữ liệu offline được kiểm tra giấy phép ở giai đoạn đóng gói phát hành.
 - Các polygon gameplay cũ vẫn còn trên nhánh ở giai đoạn chuyển tiếp. Không được tuyên bố rằng chúng đã được thay bằng ranh giới lịch sử xác thực. Bước tiếp theo là biên tập dữ liệu vùng gameplay từ năm đạo và các lộ/trấn được ghi nhận, đồng thời kiểm tra lại từng vùng trước khi chuyển các hệ thống kinh tế, quân đội, thành trì, lưu game và chiến đấu sang ID mới.
+
+
+## Lớp ranh giới geoBoundaries đã triển khai trong Phaser
+
+- Cảnh bản đồ tải lớp ADM1 giản lược cho VNM, CHN, LAO và KHM từ geoBoundaries API. Tài liệu API công bố endpoint metadata và trường simplifiedGeometryGeoJSON; metadata VNM hiện ghi boundaryYearRepresented=2008, boundarySource=geoBoundaries/Wikipedia và boundaryLicense=Public Domain. Vì vậy lớp này là tham chiếu hiện đại, không phải bản đồ lịch sử.
+- Cảnh tải thêm ADM0 để vẽ đường viền quốc gia đậm hơn, đồng thời vẽ ADM1 mảnh hơn. Lớp đường biên này được nối với nút bật/tắt ranh giới.
+- Các nhãn Đông đạo, Bắc đạo, Tây đạo, Nam đạo và Hải Tây đạo là điểm neo xấp xỉ để định hướng trên bản đồ; không phải tọa độ khảo sát lịch sử.
+- Champa không có đường biên quốc gia hiện đại riêng trong bộ dữ liệu này; không được suy diễn ranh giới Champa từ đường biên tỉnh Việt Nam hiện đại.
+- Việc tải dữ liệu vẫn phụ thuộc kết nối Internet và dịch vụ geoBoundaries. Nếu dịch vụ lỗi, game giữ nền địa hình và các lớp gameplay hiện có, đồng thời ghi cảnh báo console.
+- **Giới hạn hiện tại:** 21 vùng gameplay cũ vẫn còn là các vùng tương tác; ranh giới ADM1 mới hiện là lớp tham khảo trực quan, chưa thay thế province IDs trong kinh tế, quân đội, thành trì, AI và save. Cần hoàn thành chuyển đổi dữ liệu có kiểm thử trước khi xóa vùng cũ.
