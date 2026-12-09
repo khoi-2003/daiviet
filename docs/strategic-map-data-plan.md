@@ -129,3 +129,13 @@ Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại
 - Không tự ý chuẩn hóa mọi bản ghi thành một tên duy nhất: Cục Văn thư và Lưu trữ nhà nước ghi **Ninh Sóc (Thái Nguyên đổi tên)** và **An Quảng**; danh mục hiện vật Hồng Đức bản đồ của Viện Nghiên cứu Hán Nôm ghi **Thái Nguyên** và **An Bang**.
 - Dữ liệu 1490 lấy tên Thái Nguyên và An Bang theo danh mục hiện vật Hồng Đức bản đồ, đồng thời lưu dị danh Ninh Sóc và An Quảng trong `sourceNameVariants`. Giao diện có chú thích khi người chơi ở năm 1490 trở đi.
 - Hai nguồn có thể đang phản ánh cách ghi tên khác nhau trong các bản sao/tổng hợp; cần đối chiếu trực tiếp các trang bản đồ và mục lục gốc trước khi chốt nhãn chính thức.
+
+
+## Biểu tượng thành trì, thương mại và tài nguyên
+
+- **Thành trì/tên tỉnh:** ưu tiên địa danh và trung tâm lịch sử có căn cứ. Thành chính, kinh đô và trấn thủ là các cấp hiển thị riêng; không tự tạo tên thành cổ cụ thể khi chưa có tư liệu.
+- **Thôn, phố chợ, bến phụ và điểm sản xuất:** được phép thêm dưới dạng mô phỏng/dã sử để tạo chiều sâu chiến lược. Tên chung như “Thôn nông nghiệp [vùng]” hoặc “Phố chợ [vùng]” không được trình bày như địa danh lịch sử đã xác nhận.
+- **Cảng/bến:** dữ liệu đặt trong `PORTS_BY_PROVINCE`; mỗi mục có mức chứng cứ. Một số tên là địa danh/vùng giao thương gợi ý, một số bến sông/cảng địa phương chỉ là điểm gameplay.
+- **Tài nguyên:** dữ liệu nền suy ra từ địa hình (lúa gạo ở đồng bằng, lâm sản và khoáng sản tiềm năng ở miền núi, thủy sản ở duyên hải/cửa sông) rồi bổ sung hồ sơ vùng trong `REGIONAL_RESOURCE_PROFILES`. Trường `gameplayOnly` đánh dấu gợi ý dã sử hoặc giả lập, không khẳng định có mỏ khảo cổ đã xác nhận.
+- **Lớp hiển thị:** người chơi có thể bật/tắt riêng thành-thôn, tài nguyên và cảng/bến. Các biểu tượng chỉ hiện khi zoom đủ gần; chọn tỉnh vẫn là thao tác chính để xem đầy đủ danh sách địa điểm, tài nguyên và ghi chú chứng cứ.
+- **Quy ước thiết kế:** không cần biến mọi biểu tượng thành dữ kiện khảo cổ. Chỉ thành trì trọng yếu và tên tỉnh/đơn vị hành chính cần bám sát lịch sử; các điểm kinh tế phụ được phép linh hoạt nhưng phải ghi rõ tính mô phỏng.
