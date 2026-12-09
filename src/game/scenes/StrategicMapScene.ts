@@ -39,7 +39,7 @@ const GEO_ANCHORS: Array<{ id: string; lon: number; lat: number }> = [
   { id: 'yunnan', lon: 102.7, lat: 25.0 }, { id: 'guizhou', lon: 106.7, lat: 26.6 },
   { id: 'beijing', lon: 116.4, lat: 39.9 },
 ];
-const GEO_EXTENT = { minX: 10185733.4076, maxX: 12746081.6958, minY: 501453.5101, maxY: 3186080.2334 };
+const GEO_EXTENT = { minX: 10797990.6069, maxX: 12523442.7142, minY: 781182.2142, maxY: 2937284.4374 };
 const projectGeoPoint = (longitude: number, latitude: number) => {
   const x = longitude * 20037508.342789244 / 180;
   const safeLatitude = Phaser.Math.Clamp(latitude, -85, 85);
@@ -68,7 +68,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private paperTextureKey = 'parchment';
   private terrainBaseImage: Phaser.GameObjects.Image | null = null;
   private readonly terrainBaseKey = 'indochina-terrain-base';
-  private readonly terrainBaseUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/export?bbox=10185733%2C501453%2C12746082%2C3186080&bboxSR=3857&imageSR=3857&size=1600%2C1000&format=jpg&f=image';
+  private readonly terrainBaseUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/export?bbox=10797991%2C781182%2C12523443%2C2937284&bboxSR=3857&imageSR=3857&size=900%2C1500&format=jpg&f=image';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private adminBoundaryGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
@@ -288,10 +288,10 @@ export class StrategicMapScene extends Phaser.Scene {
     const graphics = this.add.graphics();
     const strategicAnchors = GEO_ANCHORS;
 
-    const minX = 10185733.4076;
-    const maxX = 12746081.6958;
-    const minY = 501453.5101;
-    const maxY = 3186080.2334;
+    const minX = 10797990.6069;
+    const maxX = 12523442.7142;
+    const minY = 781182.2142;
+    const maxY = 2937284.4374;
     const project = (longitude: number, latitude: number) => {
       const x = longitude * 20037508.342789244 / 180;
       const safeLatitude = Phaser.Math.Clamp(latitude, -85, 85);
@@ -417,7 +417,7 @@ export class StrategicMapScene extends Phaser.Scene {
           for (const ring of validOuterRings) {
             const projected = ring.map(([lon,lat]) => project(lon,lat));
             const shapeGraphics = this.add.graphics();
-            shapeGraphics.fillStyle(tint, 0.14);
+            shapeGraphics.fillStyle(tint, 0.42);
             shapeGraphics.lineStyle(1.25, country.color, 0.88);
             shapeGraphics.beginPath();
             projected.forEach((point,index) => index===0 ? shapeGraphics.moveTo(point.x,point.y) : shapeGraphics.lineTo(point.x,point.y));
