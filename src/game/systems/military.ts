@@ -2,6 +2,66 @@ import { PROVINCE_BY_ID } from '../data/nations';
 import { areAtWar, provincesOf, relationKey } from './state';
 import type { GameState, NationId } from '../types';
 
+
+export interface ProvinceSupplyReport {
+  score: number;
+  label: string;
+  connected: boolean;
+  granaryLevel: number;
+  roadLevel: number;
+  dockLevel: number;
+}
+
+/** Strategic approximation of local supply: ownership links, granaries and transport works. */
+export function getProvinceSupplyReadiness(state: GameState, provinceId: string, nation: NationId): ProvinceSupplyReport {
+  const province = PROVINCE_BY_ID[provinceId];
+  if (!province || state.provinceOwners[provinceId] !== nation) {
+    return { score: 30, label: 'Thiếu tiếp tế', connected: false, granaryLevel: 0, roadLevel: 0, dockLevel: 0 };
+  }
+  const levels = (id: string, types: string[]) => (state.provinceBuildings?.[id] ?? [])
+    .filter((building) => types.includes(building.type))
+    .reduce((sum, building) => sum + building.level, 0);
+  const granaryLevel = levels(provinceId, ['granary']);
+  const roadLevel = levels(provinceId, ['road']);
+  const dockLevel = levels(provinceId, ['river_dock', 'port']);
+  const isHub = (id: string) => {
+    const p = PROVINCE_BY_ID[id];
+    return Boolean(p?.isCapital || levels(id, ['granary', 'port', 'river_dock']) > 0);
+  };
+  const frontier = [{ id: provinceId, distance: 0 }];
+  const best = new Map<string, number>([[provinceId, 0]]);
+  let routeDistance: number | null = isHub(provinceId) ? 0 : null;
+  while (frontier.length) {
+    frontier.sort((a, b) => a.distance - b.distance);
+    const current = frontier.shift()!;
+    if (current.distance > (best.get(current.id) ?? Infinity)) continue;
+    if (current.id !== provinceId && isHub(current.id)) {
+      routeDistance = current.distance;
+      break;
+    }
+    const here = levels(current.id, ['road', 'river_dock', 'port']);
+    for (const nextId of PROVINCE_BY_ID[current.id]?.neighbors ?? []) {
+      if (state.provinceOwners[nextId] !== nation) continue;
+      const there = levels(nextId, ['road', 'river_dock', 'port']);
+      const nextDistance = current.distance + Math.max(0.45, 1 - Math.min(0.5, (here + there) * 0.1));
+      if (nextDistance >= (best.get(nextId) ?? Infinity)) continue;
+      best.set(nextId, nextDistance);
+      frontier.push({ id: nextId, distance: nextDistance });
+    }
+  }
+  const connected = routeDistance !== null;
+  const routeBonus = connected ? Math.max(-12, 14 - routeDistance! * 7) : -20;
+  const score = Math.max(20, Math.min(100, Math.round(48 + granaryLevel * 12 + roadLevel * 7 + dockLevel * 7 + routeBonus)));
+  return {
+    score,
+    label: score >= 80 ? 'Tiếp tế tốt' : score >= 60 ? 'Đủ tiếp tế' : score >= 40 ? 'Tiếp tế yếu' : 'Thiếu tiếp tế',
+    connected,
+    granaryLevel,
+    roadLevel,
+    dockLevel,
+  };
+}
+
 export interface MilitaryStrength {
   army: number;
   navy: number;
@@ -120,9 +180,11 @@ export function resolveBattle(
       .filter((building) => building.type === 'smithy')
       .reduce((levelSum, building) => levelSum + building.level, 0), 0);
 
-  const defencePower = defendingGarrison * 1.2 + (province.fortLevel + fortressLevel) * 15 + 20;
+  const attackerSupply = getProvinceSupplyReadiness(state, sourceId, attacker).score / 100;
+  const defenderSupply = getProvinceSupplyReadiness(state, provinceId, defender).score / 100;
+  const defencePower = defendingGarrison * (1.2 * (0.82 + defenderSupply * 0.36)) + (province.fortLevel + fortressLevel) * 15 + 20;
   const roadLevel = (state.provinceBuildings?.[sourceId] ?? []).filter((building) => building.type === 'road').reduce((sum, building) => sum + building.level, 0);
-  const attackPower = attackingGarrison * (1.1 + Math.min(0.12, roadLevel * 0.04)) + 15 + smithyLevels * 2;
+  const attackPower = attackingGarrison * (1.1 + Math.min(0.12, roadLevel * 0.04)) * (0.78 + attackerSupply * 0.44) + 15 + smithyLevels * 2;
   const attackerLosses = defendingGarrison > 0
     ? Math.min(attackingGarrison, Math.max(1, Math.round(defendingGarrison * 0.12)))
     : 0;
