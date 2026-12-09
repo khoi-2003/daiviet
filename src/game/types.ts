@@ -16,6 +16,18 @@ export interface ResourceState {
   rice: number;
   manpower: number;
   prestige: number;
+  wood?: number;
+  iron?: number;
+  horses?: number;
+  cloth?: number;
+  fish?: number;
+}
+
+export interface ProvinceEconomyState {
+  population: number;
+  arableLand: number;
+  fertility: number;
+  riceReserve: number;
 }
 
 export interface RulerTraits {
@@ -225,6 +237,7 @@ export interface GameState {
   provinceOwners: Record<string, NationId>;
   provinceArmies: Record<string, number>;
   provinceBuildings: Record<string, ProvinceBuilding[]>;
+  provinceEconomy?: Record<string, ProvinceEconomyState>;
   /** Levels of the six-ministry technology tracks, keyed by technology id. */
   technologies?: Record<string, number>;
   localGovernors?: Record<string, LocalGovernor>;
