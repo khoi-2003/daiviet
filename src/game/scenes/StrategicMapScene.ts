@@ -263,8 +263,12 @@ export class StrategicMapScene extends Phaser.Scene {
         const b = province.polygon[(index + 1) % province.polygon.length];
         const key = edgeKey(a, b);
         const existing = edges.get(key);
-        if (existing) existing.owners.add(province.owner);
-        else edges.set(key, { a, b, owners: new Set([province.owner]) });
+        if (existing) {
+          existing.owners.add(province.owner);
+          existing.occurrences += 1;
+        } else {
+          edges.set(key, { a, b, owners: new Set([province.owner]), occurrences: 1 });
+        }
       }
     }
 
