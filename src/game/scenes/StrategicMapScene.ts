@@ -231,69 +231,80 @@ export class StrategicMapScene extends Phaser.Scene {
    * They are not treated as authentic 1428 borders or as gameplay provinces.
    */
   private async loadModernAdminBoundaries(world: Phaser.GameObjects.Container): Promise<void> {
-    const query = new URLSearchParams({
-      where: '1=1',
-      outFields: 'NAME,COUNTRY,ISO_CC',
-      geometry: '91.5,4.5,114.5,27.5',
-      geometryType: 'esriGeometryEnvelope',
-      inSR: '4326',
-      spatialRel: 'esriSpatialRelIntersects',
-      outSR: '4326',
-      returnGeometry: 'true',
-      f: 'geojson',
-    });
-    const endpoint = 'https://services-eu1.arcgis.com/yoXhG0a1ytsGCGVw/ArcGIS/rest/services/World_Administrative_Divisions_VD_Outlines/FeatureServer/0/query?' + query.toString();
+    type GeoGeometry = { type?: string; coordinates?: number[][][][] | number[][][] };
+    type GeoFeature = { geometry?: GeoGeometry };
+    type GeoCollection = { features?: GeoFeature[] };
+    type BoundaryMetadata = { simplifiedGeometryGeoJSON?: string };
+
+    const countries = [
+      { code: 'VNM', color: 0x263c2b },
+      { code: 'CHN', color: 0x473c31 },
+      { code: 'LAO', color: 0x594a32 },
+      { code: 'KHM', color: 0x594a32 },
+    ];
+    const graphics = this.add.graphics();
+    const minX = 10185733.4076;
+    const maxX = 12746081.6958;
+    const minY = 501453.5101;
+    const maxY = 3186080.2334;
+    const project = (longitude: number, latitude: number) => {
+      const x = longitude * 20037508.342789244 / 180;
+      const safeLatitude = Phaser.Math.Clamp(latitude, -85, 85);
+      const y = Math.log(Math.tan((90 + safeLatitude) * Math.PI / 360)) / (Math.PI / 180) * 20037508.342789244 / 180;
+      return {
+        x: ((x - minX) / (maxX - minX)) * MAP_WIDTH,
+        y: ((maxY - y) / (maxY - minY)) * MAP_HEIGHT,
+      };
+    };
+
+    const drawRing = (ring: number[][]) => {
+      if (ring.length < 2) return;
+      graphics.beginPath();
+      ring.forEach(([longitude, latitude], index) => {
+        const point = project(longitude, latitude);
+        if (index === 0) graphics.moveTo(point.x, point.y);
+        else graphics.lineTo(point.x, point.y);
+      });
+      graphics.strokePath();
+    };
+
+    const drawGeometry = (geometry: GeoGeometry | undefined, color: number, width: number) => {
+      if (!geometry?.coordinates) return;
+      graphics.lineStyle(width, color, 0.82);
+      if (geometry.type === 'Polygon') {
+        for (const ring of geometry.coordinates as number[][][]) drawRing(ring);
+      } else if (geometry.type === 'MultiPolygon') {
+        for (const polygon of geometry.coordinates as number[][][][]) {
+          for (const ring of polygon) drawRing(ring);
+        }
+      }
+    };
 
     try {
-      const response = await fetch(endpoint);
-      if (!response.ok) throw new Error('Administrative boundary service unavailable');
-      const collection = await response.json() as {
-        features?: Array<{ geometry?: { type?: string; coordinates?: number[][][][] | number[][][] } }>;
-      };
-      const graphics = this.add.graphics();
-      graphics.lineStyle(1.15, 0x17251e, 0.72);
+      // Use a versioned geoBoundaries release response; the simplified GeoJSON is
+      // smaller and suitable for a strategic overview. These are modern reference
+      // lines only, never authoritative 1428 borders.
+      for (const country of countries) {
+        const metadataResponse = await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${country.code}/ADM1/`);
+        if (!metadataResponse.ok) throw new Error(`geoBoundaries metadata unavailable for ${country.code}`);
+        const metadata = await metadataResponse.json() as BoundaryMetadata;
+        if (!metadata.simplifiedGeometryGeoJSON) continue;
 
-      const minX = 10185733.4076;
-      const maxX = 12746081.6958;
-      const minY = 501453.5101;
-      const maxY = 3186080.2334;
-      const project = (longitude: number, latitude: number) => {
-        const x = longitude * 20037508.342789244 / 180;
-        const safeLatitude = Phaser.Math.Clamp(latitude, -85, 85);
-        const y = Math.log(Math.tan((90 + safeLatitude) * Math.PI / 360)) / (Math.PI / 180) * 20037508.342789244 / 180;
-        return {
-          x: ((x - minX) / (maxX - minX)) * MAP_WIDTH,
-          y: ((maxY - y) / (maxY - minY)) * MAP_HEIGHT,
-        };
-      };
-
-      const drawRing = (ring: number[][]) => {
-        if (ring.length < 2) return;
-        graphics.beginPath();
-        ring.forEach(([longitude, latitude], index) => {
-          const point = project(longitude, latitude);
-          if (index === 0) graphics.moveTo(point.x, point.y);
-          else graphics.lineTo(point.x, point.y);
-        });
-        graphics.strokePath();
-      };
-
-      for (const feature of collection.features ?? []) {
-        const geometry = feature.geometry;
-        if (!geometry?.coordinates) continue;
-        if (geometry.type === 'Polygon') {
-          for (const ring of geometry.coordinates as number[][][]) drawRing(ring);
-        } else if (geometry.type === 'MultiPolygon') {
-          for (const polygon of geometry.coordinates as number[][][][]) {
-            for (const ring of polygon) drawRing(ring);
-          }
+        const geometryResponse = await fetch(metadata.simplifiedGeometryGeoJSON);
+        if (!geometryResponse.ok) throw new Error(`geoBoundaries geometry unavailable for ${country.code}`);
+        const collection = await geometryResponse.json() as GeoCollection;
+        // Thin lines show ADM1 subdivisions; stronger strokes outline each country
+        // from the union of its outer administrative rings.
+        for (const feature of collection.features ?? []) {
+          drawGeometry(feature.geometry, country.color, 1.15);
         }
       }
 
       graphics.setDepth(6);
       world.add(graphics);
     } catch (error) {
-      console.warn('[StrategicMap] Could not load modern reference boundaries:', error);
+      graphics.destroy();
+      console.warn('[StrategicMap] Could not load geoBoundaries ADM1 reference:', error);
     }
   }
 
