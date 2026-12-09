@@ -97,3 +97,12 @@ Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại
 - Nút bật/tắt ranh giới điều khiển cả lớp polygon ADM1; lớp địa hình có thể bật/tắt độc lập.
 - **Chưa có gói GeoJSON offline**: khi mất mạng hoặc API geoBoundaries không truy cập được, game dùng lớp dự phòng hiện có. Bản đồ chưa được xem là bản phát hành hoàn chỉnh.
 - **Chưa có polygon lịch sử năm 1428**: dữ liệu năm đạo/lộ/trấn trong `historicalRegions1428.json` vẫn là danh mục lịch sử; không được tô màu hoặc trình bày đường ADM1 hiện đại như biên giới lịch sử.
+
+
+## Tách riêng bản đồ đầu Lê sơ và thời Lê Thánh Tông
+
+- **Không dùng chung một bộ ranh giới cho mọi năm.** Chiến dịch khởi đầu năm 1428 phải dùng cấu trúc hành chính đầu Lê sơ (5 đạo và các đơn vị trực thuộc theo tư liệu phù hợp). Đây là lớp thời gian riêng.
+- Từ **1466**, cải cách dưới thời Lê Thánh Tông bãi bỏ hệ thống 5 đạo, tổ chức 12 đạo/thừa tuyên và phủ Trung Đô. Năm **1469** có các đổi tên như Quốc Oai → Sơn Tây, Bắc Giang → Kinh Bắc, Nam Sách → Hải Dương, Thiên Trường → Sơn Nam. Năm **1471** lập thêm thừa tuyên Quảng Nam sau khi mở rộng lãnh thổ về phía nam. Vì vậy bản đồ 1466, 1469 và 1471 phải là các snapshot khác nhau.
+- Năm **1490** thường được ghi nhận với 13 xứ thừa tuyên; đây là mốc cuối thế kỷ XV, không đồng nhất với cấu trúc năm 1428 hay mặc định áp dụng cho toàn bộ triều Lê sơ.
+- Đã thêm `src/game/data/historicalRegionsLeThanhTong.json` làm danh mục mốc thời gian độc lập. File này hiện chỉ chứa danh mục/tên gọi và quy tắc hiển thị, **chưa chứa polygon địa giới**. Không được dựng đường biên giả từ các tỉnh hiện đại hoặc sao chép polygon giữa các mốc.
+- Nguồn đối chiếu ban đầu: tài liệu lịch sử địa phương Quảng Ngãi trích dẫn *Đại Việt sử ký toàn thư* và *Phủ biên tạp lục* về các mốc 1466, 1469, 1471; cần tiếp tục kiểm chứng danh sách và phạm vi từng đơn vị trước khi đưa vào gameplay.
