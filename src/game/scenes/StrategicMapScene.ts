@@ -56,6 +56,9 @@ export class StrategicMapScene extends Phaser.Scene {
   private selectedId: string | null = null;
   private hoveredId: string | null = null;
   private labelPool: Phaser.GameObjects.Text[] = [];
+  private administrativeEraLabelPool: Phaser.GameObjects.Text[] = [];
+  private displayedYear = 1428;
+  private geographicMapReady = false;
   private detailPool: { label: Phaser.GameObjects.Text; minZoom: number }[] = [];
   private paperTextureKey = 'parchment';
   private terrainBaseImage: Phaser.GameObjects.Image | null = null;
@@ -82,6 +85,9 @@ export class StrategicMapScene extends Phaser.Scene {
     this.selectedId = null;
     this.hoveredId = null;
     this.labelPool = [];
+    this.administrativeEraLabelPool = [];
+    this.displayedYear = this.cfg.getState().currentYear;
+    this.geographicMapReady = false;
     this.detailPool = [];
     this.adminBoundaryGraphics = null;
     this.terrainBaseImage = null;
@@ -131,6 +137,7 @@ export class StrategicMapScene extends Phaser.Scene {
   create(): void {
     const world = this.add.container(0, 0);
     this.worldContainer = world;
+    this.displayedYear = this.cfg.getState().currentYear;
 
     // Real shaded-relief base map (Esri World Terrain Base) replaces the schematic parchment.
     // The map extent is the northern Indochina / southern China theatre used by the campaign.
@@ -461,46 +468,8 @@ export class StrategicMapScene extends Phaser.Scene {
         world.add(label);
         this.labelPool.push(label);
       }
-      // Administrative-era labels are deliberately schematic. Never leave the
-      // five early-Le dynasties' circuits on screen after the 1466 reform.
-      const currentYear = this.cfg.getState().currentYear;
-      const eraLabels = currentYear < 1466
-        ? [
-            { name: 'ĐÔNG ĐẠO', lon: 106.8, lat: 21.0 },
-            { name: 'BẮC ĐẠO', lon: 105.8, lat: 22.1 },
-            { name: 'TÂY ĐẠO', lon: 103.8, lat: 21.0 },
-            { name: 'NAM ĐẠO', lon: 105.4, lat: 19.2 },
-            { name: 'HẢI TÂY ĐẠO', lon: 106.4, lat: 17.1 },
-          ]
-        : [
-            {
-              name: currentYear >= 1471 ? '13 ĐẠO THỪA TUYÊN' : '12 ĐẠO THỪA TUYÊN',
-              lon: 105.65,
-              lat: 20.0,
-            },
-            {
-              name: currentYear >= 1490 ? 'PHỦ PHỤNG THIÊN' : 'PHỦ TRUNG ĐÔ',
-              lon: 105.85,
-              lat: 21.12,
-            },
-          ];
-      for (const eraLabel of eraLabels) {
-        const point = project(eraLabel.lon, eraLabel.lat);
-        const label = this.add.text(point.x, point.y, eraLabel.name, {
-          fontFamily: 'Arial, Tahoma, sans-serif',
-          fontSize: currentYear < 1466 ? '13px' : '12px',
-          fontStyle: 'bold',
-          color: '#f8edcf',
-          backgroundColor: '#344638cc',
-          padding: { x: 6, y: 4 },
-          stroke: '#17251e',
-          strokeThickness: 2,
-        }).setOrigin(0.5).setResolution(2);
-        label.setDepth(7);
-        label.setVisible(this.layers.labels);
-        world.add(label);
-        this.labelPool.push(label);
-      }
+      this.geographicMapReady = true;
+      this.drawAdministrativeEraLabels(world);
 
       const realmLabels = [
         { name: 'NHÀ MINH', lon: 105.8, lat: 24.1 },
@@ -531,6 +500,61 @@ export class StrategicMapScene extends Phaser.Scene {
       // Keep gameplay readable even when the external boundary service is unavailable.
       this.drawSettlementAndArmyMarkers(world);
       console.warn('[StrategicMap] Could not load geoBoundaries ADM1 reference:', error);
+    }
+  }
+
+  private drawAdministrativeEraLabels(world: Phaser.GameObjects.Container): void {
+    this.administrativeEraLabelPool.forEach((label) => label.destroy());
+    this.administrativeEraLabelPool = [];
+
+    // These are schematic era captions, not reconstructed administrative borders.
+    // Switch the visible system when the campaign crosses the 1466 reform.
+    const year = this.displayedYear;
+    const labels = year < 1466
+      ? [
+          { name: 'ĐÔNG ĐẠO', lon: 106.8, lat: 21.0 },
+          { name: 'BẮC ĐẠO', lon: 105.8, lat: 22.1 },
+          { name: 'TÂY ĐẠO', lon: 103.8, lat: 21.0 },
+          { name: 'NAM ĐẠO', lon: 105.4, lat: 19.2 },
+          { name: 'HẢI TÂY ĐẠO', lon: 106.4, lat: 17.1 },
+        ]
+      : [
+          {
+            name: year >= 1471 ? '13 ĐẠO THỪA TUYÊN' : '12 ĐẠO THỪA TUYÊN',
+            lon: 105.65,
+            lat: 20.0,
+          },
+          {
+            name: year >= 1490 ? 'PHỦ PHỤNG THIÊN' : 'PHỦ TRUNG ĐÔ',
+            lon: 105.85,
+            lat: 21.12,
+          },
+        ];
+
+    for (const item of labels) {
+      const point = projectGeoPoint(item.lon, item.lat);
+      const label = this.add.text(point.x, point.y, item.name, {
+        fontFamily: 'Arial, Tahoma, sans-serif',
+        fontSize: year < 1466 ? '13px' : '12px',
+        fontStyle: 'bold',
+        color: '#f8edcf',
+        backgroundColor: '#344638cc',
+        padding: { x: 6, y: 4 },
+        stroke: '#17251e',
+        strokeThickness: 2,
+      }).setOrigin(0.5).setResolution(2);
+      label.setDepth(7);
+      label.setVisible(this.layers.labels);
+      world.add(label);
+      this.administrativeEraLabelPool.push(label);
+    }
+  }
+
+  setCurrentYear(year: number): void {
+    if (!Number.isFinite(year) || year === this.displayedYear) return;
+    this.displayedYear = year;
+    if (this.geographicMapReady && this.worldContainer) {
+      this.drawAdministrativeEraLabels(this.worldContainer);
     }
   }
 
