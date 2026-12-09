@@ -56,3 +56,15 @@ Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại
 ## Cảnh báo về niên đại
 
 Địa giới geoBoundaries hiện đại chỉ được dùng làm khung hình học tham chiếu. Không được trình bày đường ranh ADM1 hiện đại như địa giới lịch sử năm 1428. Việc dựng lại ranh giới lịch sử phải dựa trên tư liệu riêng và có mức độ tin cậy rõ ràng.
+
+
+## Nền địa hình và lớp ranh giới tham chiếu đã tích hợp trên nhánh phát triển
+
+- Nền địa hình hiện dùng dịch vụ **Esri World Terrain Base** (shaded relief, bathymetry và coastal water features), cắt theo vùng khoảng 91.5°E–114.5°E, 4.5°N–27.5°N. Dịch vụ công bố nguồn tổng hợp từ Esri, USGS và NOAA; trang dịch vụ ghi chú lớp nền đã ở trạng thái mature support / no longer updated.
+  - REST service: https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer
+  - Điều khoản/ghi công Esri: https://goto.arcgisonline.com/maps/World_Terrain_Base
+- Lớp ranh giới hành chính ADM1 tham chiếu tải từ **World Administrative Divisions VD Outlines**, trường dữ liệu gồm NAME, COUNTRY, ISO_CC; nguồn ghi công Esri và Garmin.
+  - Layer: https://services-eu1.arcgis.com/yoXhG0a1ytsGCGVw/ArcGIS/rest/services/World_Administrative_Divisions_VD_Outlines/FeatureServer/0
+  - Đây là địa giới hiện đại, chỉ dùng để nhìn tham khảo/kiểm tra hình học; không phải ranh giới Đại Việt, Champa, Lan Xang, Khmer hoặc Nhà Minh năm 1428.
+- Nền raster và lớp ADM1 hiện được tải trực tuyến khi mở bản đồ. Nếu không có kết nối hoặc dịch vụ ngoài ngừng hoạt động, lớp tham chiếu sẽ không xuất hiện; cần bổ sung gói dữ liệu offline được kiểm tra giấy phép ở giai đoạn đóng gói phát hành.
+- Các polygon gameplay cũ vẫn còn trên nhánh ở giai đoạn chuyển tiếp. Không được tuyên bố rằng chúng đã được thay bằng ranh giới lịch sử xác thực. Bước tiếp theo là biên tập dữ liệu vùng gameplay từ năm đạo và các lộ/trấn được ghi nhận, đồng thời kiểm tra lại từng vùng trước khi chuyển các hệ thống kinh tế, quân đội, thành trì, lưu game và chiến đấu sang ID mới.
