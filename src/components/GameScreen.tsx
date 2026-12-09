@@ -908,6 +908,11 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     </div>
                   ))}
                 </div>
+                {state.currentYear >= 1490 && (
+                  <p className="mt-2 rounded border border-[#d2c3a2] bg-[#fff9e9]/75 p-2 text-[10px] leading-relaxed text-[#806b4b]">
+                    Dị danh theo nguồn: Thái Nguyên còn được ghi là Ninh Sóc; An Bang có tài liệu ghi An Quảng. Danh mục hiện vật Hồng Đức bản đồ của Viện Nghiên cứu Hán Nôm ghi Thái Nguyên và An Bang.
+                  </p>
+                )}
                 <p className="mt-2 border-t border-[#d2c3a2] pt-2 text-[10px] leading-relaxed text-[#9a4a2d]">
                   Danh mục tên gọi theo tư liệu. Chưa phải polygon ranh giới đã phục dựng; không suy ra đường biên từ tỉnh hiện đại.
                 </p>
