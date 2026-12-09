@@ -133,6 +133,7 @@ export interface CourtProfile {
   chancellorId?: string;
   governmentModel?: 'chancellor' | 'six-ministries';
   selectedAudienceNpcId?: string;
+  audienceCooldowns?: Record<string, string>;
 }
 
 export interface NationState {

@@ -20,16 +20,19 @@ export function createGame(
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
-    width: MAP_WIDTH,
-    height: MAP_HEIGHT,
+    width: Math.max(320, parent.clientWidth || MAP_WIDTH),
+    height: Math.max(320, parent.clientHeight || MAP_HEIGHT),
     backgroundColor: '#cdbf9a',
     scale: {
-      mode: Phaser.Scale.FIT,
+      mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH,
+      parent,
     },
     scene: [scene],
     render: {
       antialias: true,
+      pixelArt: false,
+      roundPixels: false,
     },
   });
 

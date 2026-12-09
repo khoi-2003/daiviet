@@ -21,7 +21,7 @@ interface ProvinceRender {
 }
 
 const WORLD_BOUNDS = { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT };
-const MIN_ZOOM = 0.5;
+const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 3.0;
 
 export class StrategicMapScene extends Phaser.Scene {
@@ -38,6 +38,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private layers = { labels: true, borders: true, terrain: true };
+  private overlay: 'nation' | 'terrain' | 'order' = 'nation';
 
   constructor(cfg: MapSceneConfig) {
     super('StrategicMap');
@@ -370,7 +371,8 @@ export class StrategicMapScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBackgroundColor('#cdbf9a');
     cam.setBounds(WORLD_BOUNDS.x, WORLD_BOUNDS.y, WORLD_BOUNDS.width, WORLD_BOUNDS.height);
-    cam.setZoom(1);
+    this.fitWorldToViewport();
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.fitWorldToViewport, this);
     this.refreshMapDetail(cam.zoom);
 
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
@@ -420,6 +422,16 @@ export class StrategicMapScene extends Phaser.Scene {
     });
   }
 
+  private fitWorldToViewport(): void {
+    const cam = this.cameras.main;
+    const width = Math.max(1, this.scale.width);
+    const height = Math.max(1, this.scale.height);
+    const fit = Math.min(width / MAP_WIDTH, height / MAP_HEIGHT);
+    cam.setZoom(Phaser.Math.Clamp(fit, MIN_ZOOM, 1.25));
+    cam.centerOn(MAP_WIDTH / 2, MAP_HEIGHT / 2);
+    this.refreshMapDetail(cam.zoom);
+  }
+
   /** Repaint every province based on owner + hover + selection. */
   redrawProvinces(): void {
     const state = this.cfg.getState();
@@ -428,7 +440,13 @@ export class StrategicMapScene extends Phaser.Scene {
       if (!province) continue;
 
       const owner = state.provinceOwners[province.id] as NationId | undefined;
-      const baseColor = owner ? PALETTE.nation[owner] : PALETTE.parchmentDark;
+      const admin = state.provinceAdministration?.[province.id];
+      const terrainColors: Record<string, number> = { plains: 0x8eaa69, hills: 0xb49a64, mountains: 0x88847b, coast: 0x6e9eaa, river_delta: 0x72a77d };
+      const baseColor = this.overlay === 'terrain'
+        ? (terrainColors[province.terrain] ?? PALETTE.parchmentDark)
+        : this.overlay === 'order'
+          ? ((value: number) => value >= 70 ? 0x4f8b55 : value >= 45 ? 0xc5a94d : 0xb85b49)(admin?.order ?? 50)
+          : owner ? PALETTE.nation[owner] : PALETTE.parchmentDark;
       const isSelected = this.selectedId === province.id;
       const isHovered = this.hoveredId === province.id;
 
@@ -452,6 +470,11 @@ export class StrategicMapScene extends Phaser.Scene {
         g.strokePath();
       }
     }
+  }
+
+  setOverlay(overlay: 'nation' | 'terrain' | 'order'): void {
+    this.overlay = overlay;
+    this.redrawProvinces();
   }
 
   setSelected(provinceId: string | null): void {

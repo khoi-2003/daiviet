@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight, BookOpen,
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import BattleScreen from './BattleScreen';
-import { NATIONS, PROVINCES, PROVINCE_BY_ID } from '@/game/data/nations';
+import { NATIONS, PROVINCES, PROVINCE_BY_ID, MAP_WIDTH, MAP_HEIGHT } from '@/game/data/nations';
 import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
 import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision, interactWithMinister, interactWithGovernor, resolveSocialCrisis } from '@/game/systems/governance';
@@ -45,7 +45,17 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
+  const [showLayerMenu, setShowLayerMenu] = useState(false);
+  const [mapOverlay, setMapOverlay] = useState<'nation' | 'terrain' | 'order'>('nation');
+  const [mapFocusProvinceId, setMapFocusProvinceId] = useState<string | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
+  const actionLockRef = useRef(false);
+  const beginAction = () => {
+    if (actionLockRef.current) return false;
+    actionLockRef.current = true;
+    window.setTimeout(() => { actionLockRef.current = false; }, 450);
+    return true;
+  };
 
   useEffect(() => {
     const pending = state.pendingBattle;
@@ -86,6 +96,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAdvanceMonth = () => {
+    if (!beginAction()) return;
     // Work on a copy so React receives a new state reference and can re-render safely.
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const previousYear = nextState.currentYear;
@@ -134,6 +145,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleBuild = (type: BuildingType) => {
+    if (!beginAction()) return;
     if (!selectedProvinceId) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const result = buildProvinceBuilding(nextState, selectedProvinceId, type);
@@ -142,6 +154,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleRulerJourney = (purpose: 'inspection' | 'pilgrimage' | 'campaign') => {
+    if (!beginAction()) return;
     if (!journeyDestination || state.rulerStatus === 'assassinated' || state.rulerJourney) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const destination = PROVINCE_BY_ID[journeyDestination];
@@ -153,6 +166,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleCourtModelChange = (model: 'chief-minister' | 'six-ministries') => {
+    if (!beginAction()) return;
     if (!rulerCanDecide) {
       flash(`Nhà vua thiếu tư chất tự quyết. Tể tướng ${court?.chiefMinister?.name ?? 'đại thần phụ chính'} đang nắm quyền điều hành.`);
       return;
@@ -170,6 +184,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleCouncilPolicy = (policyId: PolicyId) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = enactCouncilPolicy(nextState, nextState.playerNation, policyId);
     if (success) onStateChange(nextState);
@@ -179,6 +194,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
 
 
   const handleGovernorInteraction = (provinceId: string, action: 'audience' | 'reward' | 'investigate' | 'dismiss') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = interactWithGovernor(nextState, provinceId, action);
     if (success) onStateChange(nextState);
@@ -186,6 +202,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleMinisterInteraction = (ministerId: string, action: 'audience' | 'reward' | 'reprimand' | 'dismiss') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = interactWithMinister(nextState, ministerId, action);
     if (success) onStateChange(nextState);
@@ -193,6 +210,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleCrisisChoice = (choiceId: string) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = resolveSocialCrisis(nextState, choiceId);
     if (success) onStateChange(nextState);
@@ -200,6 +218,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleMajorDecision = (edictId: string, approve: boolean) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = resolveMajorDecision(nextState, edictId, approve);
     if (success) onStateChange(nextState);
@@ -207,6 +226,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAppointChancellor = (ministerId: string) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const nextCourt = nextState.nations[nextState.playerNation].court;
     const chosen = nextCourt?.ministers.find((minister) => minister.id === ministerId);
@@ -219,6 +239,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleRoyalExam = () => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const candidates = conductRoyalExam(nextState);
     if (candidates.length) onStateChange(nextState);
@@ -226,6 +247,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAppointCandidate = (candidateId: string) => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = appointExamCandidate(nextState, candidateId);
     if (success) onStateChange(nextState);
@@ -233,6 +255,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleRulerActivity = (activity: 'retreat' | 'martial' | 'strategy' | 'statecraft') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const success = performRulerActivity(nextState, activity);
     if (success) onStateChange(nextState);
@@ -240,6 +263,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleRecruit = (kind: 'army' | 'navy') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const result = kind === 'army'
       ? recruitArmy(nextState, nextState.playerNation)
@@ -249,6 +273,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleDiplomacy = (other: NationId, action: 'war' | 'peace' | 'gift') => {
+    if (!beginAction()) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     if (action === 'war') declareWar(nextState, nextState.playerNation, other);
     if (action === 'peace') makePeace(nextState, nextState.playerNation, other);
@@ -264,6 +289,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleMoveArmy = (toProvinceId: string) => {
+    if (!beginAction()) return;
     if (!selectedProvinceId) return false;
     const amount = Number(movementAmount);
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
@@ -287,6 +313,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAttack = (fromProvinceId: string) => {
+    if (!beginAction()) return;
     if (!selectedProvinceId) return;
     const defender = state.provinceOwners[selectedProvinceId];
     if (!defender || defender === state.playerNation || !areAtWar(state, state.playerNation, defender)) return;
@@ -310,6 +337,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleBattleFinish = (result: { outcome: 'victory' | 'defeat' | 'retreat'; attackerLosses: number; defenderLosses: number }) => {
+    if (!beginAction()) return;
     if (!activeBattle) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const { provinceId, fromProvinceId, attacker, defender, attackerForce, defenderForce } = activeBattle;
@@ -349,6 +377,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleEventChoice = (choiceId: string) => {
+    if (!beginAction()) return;
     if (!activeEvent || !canChooseEventChoice(state, state.playerNation, activeEvent, choiceId)) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     applyEventEffects(nextState, nextState.playerNation, activeEvent, choiceId);
@@ -357,6 +386,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleSkipEvent = () => {
+    if (!beginAction()) return;
     if (!activeEvent) return;
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     nextState.history.push({
@@ -369,6 +399,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleSave = () => {
+    if (!beginAction()) return;
     const name = saveName.trim() || `Đại Việt năm ${state.currentYear}`;
     try {
       saveGame(state, name);
@@ -424,11 +455,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             {Math.floor(player.stability)}%
           </span>
         </div>
-        <button onClick={() => { setLeftTab("nation"); setActivePanel("nation"); }} className="flex items-center gap-1 rounded border border-[#8a7355] px-2 py-1 text-xs hover:bg-[#57432e]" title="Mở sổ điều hành"><BookOpen size={14} /> Điều hành</button>
-        <div className="hidden xl:flex items-center gap-1 text-xs">
-          {([["court", "Chính vụ"], ["economy", "Kinh tế"], ["technology", "Học chế"], ["diplomacy", "Ngoại giao"], ["log", "Tấu báo"]] as [LeftTab, string][]).map(([tab, label]) => <button key={tab} onClick={() => { setLeftTab(tab); setActivePanel(tab); }} className="rounded border border-[#8a7355] px-2 py-1 hover:bg-[#57432e]">{label}</button>)}
-          <button onClick={() => { setLeftTab("nation"); setActivePanel("nation"); }} className="rounded border border-[#8a7355] px-2 py-1 hover:bg-[#57432e]">Quân vụ</button>
-        </div>
+        <button onClick={() => { setLeftTab("court"); setActivePanel("court"); }} className="flex items-center gap-1.5 rounded border border-[#b18a4e] bg-[#5a3822] px-3 py-2 text-xs font-semibold text-[#f7e5bd] hover:bg-[#70482b]" title="Vào chính điện"><Crown size={15} /> Điện triều</button>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <span className="text-xs text-[#e5c982]">{state.mode === 'historical' ? '📜 Lịch sử' : '🌏 Tự do'}</span>
           <span className="text-xs text-[#e5c982]">Khởi đầu {state.campaignEra} · {state.difficulty === 'easy' ? 'Dễ' : state.difficulty === 'hard' ? 'Khó' : 'Thường'}</span>
@@ -473,10 +500,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         </div>
       </header>
 
-      <div className="flex-1 relative min-h-0">
+      <div className="flex-1 relative min-h-0 h-full">
         {activePanel && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
           <button aria-label="Đóng bảng chức năng" onClick={() => setActivePanel(null)} className="absolute inset-0 cursor-default" />
-          <aside className="relative z-10 flex w-[min(94vw,760px)] max-h-[86vh] flex-col overflow-hidden rounded-xl border-2 border-[#9b835e] bg-[#e6d8b5] shadow-2xl text-sm">
+          <aside className="relative z-10 flex w-[min(96vw,1100px)] max-h-[92vh] flex-col overflow-hidden rounded-xl border-2 border-[#9b835e] bg-[#e6d8b5] shadow-2xl text-sm">
             <div className="flex items-center justify-between border-b border-[#b09869] px-4 py-2"><span className="font-semibold text-base">Sổ điều hành triều đình</span><button onClick={() => setActivePanel(null)} className="rounded px-3 py-1 text-lg hover:bg-[#d8c79c]" aria-label="Đóng">×</button></div>
           <div className="flex border-b border-[#b09869]">
             {(
@@ -616,251 +643,45 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             )}
 
             {leftTab === 'court' && (
-              <div className="space-y-4">
-                {state.rulerJourney ? (
-                  <section className="rounded-lg border-2 border-[#9b713a] bg-[#e8d5ad] p-4 shadow-lg">
-                    <p className="text-[10px] tracking-[0.2em] text-[#8a5d32]">HÀNH CUNG · ĐOÀN TÙY GIÁ</p>
-                    <div className="mt-2 flex items-center gap-3">
-                      <img src={rulerPortrait} alt={court?.rulerName ?? 'Nhà vua'} className="h-24 w-20 rounded border-2 border-[#b28a4c] object-cover object-top"/>
-                      <div><h2 className="text-xl font-bold text-[#4b2e1c]">{court?.rulerName} đang ở {PROVINCE_BY_ID[state.rulerJourney.destinationProvinceId]?.name}</h2>
-                      <p className="text-xs text-[#6b543c]">Nhà vua đang {state.rulerJourney.purpose === 'campaign' ? 'thân chinh ngoài mặt trận' : state.rulerJourney.purpose === 'inspection' ? 'vi hành, xem xét dân tình' : 'tuần du'} · còn {state.rulerJourney.monthsRemaining} tháng.</p></div>
-                    </div>
-                    <p className="mt-3 rounded border border-[#c4ab7a] bg-[#f7efd9] p-3 text-sm text-[#573c27]">Tấu chương dâng từ kinh thành. Tể tướng và Lục bộ đang chờ chỉ dụ của hoàng đế.</p>
-                  </section>
-                ) : (
-                  <section className="relative min-h-[190px] overflow-hidden rounded-lg border-2 border-[#9b713a] shadow-lg">
-                    <img src="/assets/court-hall.svg" alt="Chính điện Đại Việt, ngai vàng và bá quan văn võ" className="absolute inset-0 h-full w-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#1b100c]/95 via-[#1b100c]/35 to-transparent" />
-                    <div className="relative flex min-h-[190px] items-end justify-between p-4 text-[#fff0c5]">
-                      <div className="max-w-[65%]"><p className="text-[10px] tracking-[0.22em] text-[#f3d28a]">CHÍNH ĐIỆN THĂNG LONG</p><h2 className="mt-1 text-2xl font-bold">{court?.rulerTitle ?? 'Quốc chủ'} {court?.rulerName ?? player.name}</h2><p className="mt-1 text-xs text-[#f4dfb3]">{usesSixMinistries ? 'Lục bộ · Vua trực tiếp điều hành triều chính' : 'Tể tướng đứng đầu bá quan, quyền dưới vua'}</p></div>
-                      <img src={rulerPortrait} alt={`Chân dung ${court?.rulerName ?? player.name}`} className="h-36 w-28 shrink-0 rounded-t-full border-2 border-[#d6b36d] bg-[#c9a777] object-cover object-top shadow-xl" />
-                    </div>
-                  </section>
-                )}
-                {state.pendingCrisis && (
-                  <section className="rounded border-2 border-[#a64c36] bg-[#f1d9c9] p-3">
-                    <p className="text-xs font-bold text-[#8b3f2d]">TẤU BÁO KHẨN · {PROVINCE_BY_ID[state.pendingCrisis.provinceId]?.name}</p>
-                    <p className="mt-1 font-bold">{state.pendingCrisis.title}</p>
-                    <p className="mt-1 text-xs text-[#6b3c2b]">{state.pendingCrisis.description}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">{state.pendingCrisis.choices.map((choice) => <button key={choice.id} onClick={() => handleCrisisChoice(choice.id)} className="rounded bg-[#8b4935] px-2 py-1.5 text-[10px] text-white">{choice.label}</button>)}</div>
-                  </section>
-                )}
-                {selectedCourtNpcId && (() => {
-                  const npc = courtMinisters.find((item) => item.id === selectedCourtNpcId) ?? (court?.chiefMinister?.id === selectedCourtNpcId ? court.chiefMinister : undefined);
-                  if (!npc) return null;
-                  const social = npc.social;
-                  const disposition = social?.temperament === 'upright' ? 'ngay thẳng, trọng liêm sỉ' : social?.temperament === 'ambitious' ? 'tham vọng, cầu tiến' : social?.temperament === 'cautious' ? 'thận trọng, sợ rủi ro' : social?.temperament === 'hot_blooded' ? 'nóng nảy, trọng danh dự' : social?.temperament === 'benevolent' ? 'nhân hậu, thương dân' : social?.temperament === 'scheming' ? 'mưu lược, thích kết bè' : 'cần cù, trọng công việc';
-                  const lifestyle = social?.lifestyle === 'frugal' ? 'tiết kiệm' : social?.lifestyle === 'scholarly' ? 'ham học' : social?.lifestyle === 'martial' ? 'ưa võ nghệ' : social?.lifestyle === 'luxurious' ? 'xa hoa' : social?.lifestyle === 'religious' ? 'chuộng tín ngưỡng' : 'ưa giao du';
-                  return <section className="rounded border-2 border-[#a77c43] bg-[#f1e5c8] p-3">
-                    <div className="flex items-center justify-between"><p className="font-bold">Đối thoại cùng {npc.name}</p><button onClick={() => setSelectedCourtNpcId(null)} className="text-xs">Đóng ×</button></div>
-                    <div className="mt-2 rounded border border-[#c4ab7a] bg-[#f7efd9] p-3 text-sm text-[#573c27]">
-                      <p className="text-[10px] font-bold text-[#8a7355]">{npc.office} · {npc.historical ? 'Nhân vật lịch sử' : 'Nhân vật mô phỏng'}</p>
-                      “Muôn tâu bệ hạ, thần xin trình việc triều chính. Xin người xét tài năng và lòng trung thành của thần.”
-                    </div>
-                    <p className="mt-2 text-xs">Tính cách: <b>{disposition}</b> · Lối sống: <b>{lifestyle}</b></p>
-                    <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
-                      <span>Tuổi {social?.age ?? '—'} · Sức khỏe {social?.health ?? '—'}</span><span>Uy tín {social?.reputation ?? '—'} · Kinh nghiệm {social?.experience ?? '—'}</span>
-                      <span>Hạnh phúc {social?.happiness ?? '—'} · Sợ hãi {social?.fear ?? '—'}</span><span>Hào cảm {social?.affinity ?? '—'}/100</span><span>Phe phái {social?.faction ?? 'Chưa rõ'}</span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={() => handleMinisterInteraction(npc.id,'audience')} className="rounded bg-[#536d83] px-2 py-1.5 text-[10px] text-white">Nghe tấu</button>
-                      <button onClick={() => handleMinisterInteraction(npc.id,'reward')} className="rounded bg-[#7d9b5e] px-2 py-1.5 text-[10px] text-white">Ban thưởng · 40 đồng</button>
-                      <button onClick={() => handleMinisterInteraction(npc.id,'reprimand')} className="rounded bg-[#8b6b42] px-2 py-1.5 text-[10px] text-white">Khiển trách</button>
-                      <button onClick={() => handleMinisterInteraction(npc.id,'dismiss')} className="rounded bg-[#9b4938] px-2 py-1.5 text-[10px] text-white">Bãi chức</button>
-                    </div>
-                  </section>;
-                })()}
-                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                  <p className="font-semibold text-sm">Thể chế triều đình</p>
-                  <p className="mt-1 text-[11px] text-[#8a7355]">{state.mode === 'historical' ? 'Trong chế độ lịch sử, cải cách triều chính xuất hiện theo niên đại và quyết định của bạn.' : 'Trong chế độ tự do, bạn tự quyết định khi nào thay đổi cơ cấu quyền lực.'}</p>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button onClick={() => handleCourtModelChange('chief-minister')} className={!usesSixMinistries ? 'rounded bg-[#7d9b5e] px-2 py-2 text-xs font-semibold text-white' : 'rounded border border-[#b09869] bg-[#f7efd9] px-2 py-2 text-xs'}>Tể tướng</button>
-                    <button onClick={() => handleCourtModelChange('six-ministries')} className={usesSixMinistries ? 'rounded bg-[#7d9b5e] px-2 py-2 text-xs font-semibold text-white' : 'rounded border border-[#b09869] bg-[#f7efd9] px-2 py-2 text-xs'}>Lục bộ</button>
-                  </div>
-                </section>
-                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                  <p className="font-semibold">Sinh hoạt và tu dưỡng của nhà vua</p>
-                  <p className="mt-1 text-[11px] text-[#8a7355]">Mỗi hoạt động tiêu hao 60 tiền đồng. Kết quả hoàn tất sau 1–2 tháng; trong thời gian đó triều đình vẫn tự điều hành.</p>
-                  {court?.rulerActivity ? <p className="mt-2 rounded bg-[#f7efd9] p-2 text-xs">Đang thực hiện: {({retreat:'Tĩnh dưỡng',martial:'Luyện võ',strategy:'Học binh pháp',statecraft:'Nghiên cứu chính vụ'} as Record<string,string>)[court.rulerActivity.activity]} · còn {court.rulerActivity.monthsRemaining} tháng</p> : (
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      <button onClick={() => handleRulerActivity('retreat')} className="rounded bg-[#7d9b5e] p-2 text-xs text-white">Nghỉ dưỡng tâm tính</button>
-                      <button onClick={() => handleRulerActivity('martial')} className="rounded bg-[#9b4938] p-2 text-xs text-white">Luyện võ</button>
-                      <button onClick={() => handleRulerActivity('strategy')} className="rounded bg-[#8b6b42] p-2 text-xs text-white">Học binh pháp</button>
-                      <button onClick={() => handleRulerActivity('statecraft')} className="rounded bg-[#536d83] p-2 text-xs text-white">Học trị quốc</button>
-                    </div>
-                  )}
-                </section>
-                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold">Khoa thi và tuyển chọn hiền tài</p>
-                    <button onClick={handleRoyalExam} disabled={player.resources.copperCash < 120} className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white disabled:opacity-40">Mở khoa thi · 120 đồng</button>
-                  </div>
-                  <p className="mt-1 text-[11px] text-[#8a7355]">Ứng viên có tài năng, liêm chính, trung thành, tham vọng và sở trường riêng. Vua trực tiếp khảo xét rồi quyết định bổ nhiệm.</p>
-                  <div className="mt-2 space-y-2">
-                    {(court?.examCandidates ?? []).map((candidate) => (
-                      <div key={candidate.id} className="rounded bg-[#f7efd9] p-2">
-                        <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{candidate.name}</span><span className="text-[10px] text-[#8a7355]">Tài năng {candidate.talent}</span></div>
-                        <p className="text-[10px] text-[#6b543c]">Liêm chính {candidate.integrity} · Trung thành {candidate.loyalty} · Tham vọng {candidate.ambition} · Sở trường {candidate.specialty}</p>
-                        <button onClick={() => handleAppointCandidate(candidate.id)} className="mt-1 rounded border border-[#9b835e] px-2 py-1 text-[10px]">Khảo xét và bổ nhiệm</button>
-                      </div>
-                    ))}
-                    {!(court?.examCandidates?.length) && <p className="text-xs text-[#8a7355]">Chưa có sĩ tử chờ khảo xét.</p>}
-                  </div>
-                </section>
-                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                  <p className="font-semibold">Bộ máy quản trị địa phương</p>
-                  <p className="mt-1 text-[11px] text-[#8a7355]">{state.currentYear < 1466 ? 'Mô hình đầu Lê: 5 đạo; lộ, phủ, trấn, châu; dưới nữa là huyện, xã và thôn.' : state.currentYear < 1471 ? 'Từ 1466: 12 đạo thừa tuyên và phủ Trung Đô; ba ty cùng phụ trách hành chính, quân sự và giám sát.' : 'Từ 1471: 13 đạo thừa tuyên và phủ Trung Đô; ba ty cùng phụ trách hành chính, quân sự và giám sát.'}</p>
-                  <p className="mt-1 text-[11px] text-[#6b543c]">Quan địa phương tự quản việc thường nhật theo năng lực và phẩm chất. Triều đình có thể thanh tra, thay quan hoặc điều chỉnh chính sách.</p>
-                </section>
-                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs text-[#8a7355]">Tư chất và mục tiêu của hoàng đế</p>
-                    <span className="rounded bg-[#7d9b5e] px-2 py-0.5 text-[10px] text-white">{state.mode === 'historical' ? 'Lịch sử' : 'Tự do'}</span>
-                  </div>
-                  {!rulerCanDecide && <p className="mt-2 rounded bg-[#f1d9c9] p-2 text-xs text-[#8b3f2d]">Vua không đủ năng lực tự quyết (điểm {rulerAuthority.toFixed(0)}/100). Tể tướng và hội đồng đại thần thay mặt triều đình định đoạt quốc sự.</p>}
-                  <p className="mt-1 text-sm font-semibold">Mục tiêu: {{
-                    prosperity: 'Phồn vinh kinh tế', expansion: 'Mở rộng bờ cõi', security: 'An ninh quốc gia',
-                    influence: 'Mở rộng ảnh hưởng', stability: 'Ổn định trong nước',
-                  }[court?.longTermGoal ?? 'stability']}</p>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    {([
-                      ['Quân sự', court?.traits.military],
-                      ['Chính trị', court?.traits.politics],
-                      ['Kinh tế', court?.traits.economy],
-                      ['Trí tuệ', court?.traits.wisdom],
-                      ['Tham vọng', court?.traits.ambition],
-                      ['Nhân từ', court?.traits.benevolence],
-                      ['Đa nghi', court?.traits.suspicion],
-                      ['Quyết đoán', court?.traits.decisiveness],
-                    ] as const).map(([label, value]) => (
-                      <div key={label} className="rounded bg-[#f7efd9] px-2 py-1.5">
-                        <div className="flex justify-between text-xs"><span>{label}</span><strong>{value ?? 50}</strong></div>
-                        <div className="mt-1 h-1.5 rounded bg-[#d8c79c]">
-                          <div className="h-1.5 rounded bg-[#7d9b5e]" style={{ width: String(value ?? 50) + '%' }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-                {usesSixMinistries ? (
-                  <section className="space-y-2">
-                    <div>
-                      <p className="font-bold">Lục bộ triều đình</p>
-                      <p className="text-[11px] text-[#8a7355]">Sáu cơ quan văn trị và quân sự dưới quyền điều hành trực tiếp của hoàng đế.</p>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2">
-                      {sixMinistryOfficials.map((minister) => (
-                        <div key={minister.id} className="flex items-center gap-3 rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                          <div className={minister.branch === 'military' ? 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#a64c36] bg-[#6e2b20] text-sm font-bold text-[#f6dfaa]' : 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#b28a4c] bg-[#5a3a25] text-sm font-bold text-[#f6dfaa]'}>
-                            {minister.office?.replace('Thượng thư ', '').slice(0, 1) ?? '官'}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold">{minister.office}</p>
-                            <p className="text-sm">{minister.name}</p>
-                            <p className="text-[10px] text-[#8a7355]">Tài năng {minister.skill} · Trung thành {minister.loyalty} · Liêm chính {minister.integrity}</p>
-                          </div>
-                          <div className="flex flex-col gap-1"><span className="text-[10px] text-[#8a7355]">{minister.branch === 'military' ? 'Võ ban' : 'Văn ban'}</span><button onClick={() => setSelectedCourtNpcId(minister.id)} className="rounded border border-[#9b835e] px-2 py-1 text-[10px]">Tương tác</button></div>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                ) : (
-                  <section className="space-y-3">
-                    <div className="rounded border-2 border-[#a77c43] bg-[#eee3c8] p-3">
-                      <p className="text-[10px] uppercase tracking-widest text-[#8a7355]">Đứng đầu bá quan</p>
-                      <p className="mt-1 text-base font-bold">{court?.chiefMinister?.office ?? 'Tể tướng'}</p>
-                      <p className="text-sm">{court?.chiefMinister?.name ?? 'Đại thần phụ chính'}</p><button onClick={() => setSelectedCourtNpcId(court?.chiefMinister?.id ?? '')} className="mt-2 rounded border border-[#9b835e] px-2 py-1 text-[10px]">Triệu kiến Tể tướng</button>
-                      <div className="mt-2 grid grid-cols-3 gap-2 text-[10px] text-[#6b543c]">
-                        <span>Tài năng {court?.chiefMinister?.skill ?? 70}</span>
-                        <span>Uy tín {court?.chiefMinister?.loyalty ?? 70}</span>
-                        <span>Tham vọng {court?.chiefMinister?.ambition ?? 50}</span>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-sm">Văn quan</p>
-                      <div className="mt-1 space-y-1">
-                        {preReformOfficials.filter((minister) => minister.branch !== 'military').map((minister) => (
-                          <div key={minister.id} className="rounded border border-[#c4ab7a] bg-[#eee3c8] px-3 py-2">
-                            <p className="text-xs font-semibold">{minister.office ?? 'Quan văn'} · {minister.name}</p>
-                            <p className="text-[10px] text-[#8a7355]">Tài năng {minister.skill} · Trung thành {minister.loyalty} · Tham vọng {minister.ambition}</p><button onClick={() => setSelectedCourtNpcId(minister.id)} className="mt-1 rounded border border-[#9b835e] px-2 py-1 text-[10px]">Triệu kiến / tương tác</button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-sm">Võ quan</p>
-                      <div className="mt-1 space-y-1">
-                        {preReformOfficials.filter((minister) => minister.branch === 'military').map((minister) => (
-                          <div key={minister.id} className="rounded border border-[#c88b6f] bg-[#f1d9c9] px-3 py-2">
-                            <p className="text-xs font-semibold">{minister.office ?? 'Quan võ'} · {minister.name}</p>
-                            <p className="text-[10px] text-[#8a7355]">Tài năng {minister.skill} · Trung thành {minister.loyalty} · Tham vọng {minister.ambition}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </section>
-                )}
-                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                  <p className="font-semibold text-sm">Nhà vua rời kinh thành</p>
-                  <p className="mt-1 text-[11px] text-[#8a7355]">Vi hành, tuần du hoặc thân chinh. Đoàn tùy giá có thể gặp phục kích, ám sát hay biến cố địa phương.</p>
-                  <select value={journeyDestination} onChange={(event) => setJourneyDestination(event.target.value)} className="mt-2 w-full rounded border border-[#b09869] bg-[#f7efd9] p-2 text-xs">
-                    <option value="">Chọn tỉnh/thành đến...</option>
-                    {PROVINCES.filter((province) => state.provinceOwners[province.id] === state.playerNation).map((province) => <option key={province.id} value={province.id}>{province.name}</option>)}
-                  </select>
-                  {state.rulerJourney ? (
-                    <p className="mt-2 text-xs text-[#8a4b32]">Đang đi đến {PROVINCE_BY_ID[state.rulerJourney.destinationProvinceId]?.name} · còn {state.rulerJourney.monthsRemaining} tháng</p>
-                  ) : state.rulerStatus === 'assassinated' ? (
-                    <p className="mt-2 text-xs font-semibold text-red-800">Nhà vua đã bị ám sát. Triều đình cần giải quyết khủng hoảng kế vị.</p>
-                  ) : (
-                    <div className="mt-2 grid grid-cols-3 gap-1">
-                      <button disabled={!journeyDestination} onClick={() => handleRulerJourney('inspection')} className="rounded bg-[#7d9b5e] px-1 py-2 text-[10px] text-white disabled:opacity-40">Vi hành</button>
-                      <button disabled={!journeyDestination} onClick={() => handleRulerJourney('pilgrimage')} className="rounded bg-[#8b6b42] px-1 py-2 text-[10px] text-white disabled:opacity-40">Tuần du</button>
-                      <button disabled={!journeyDestination} onClick={() => handleRulerJourney('campaign')} className="rounded bg-[#9b4938] px-1 py-2 text-[10px] text-white disabled:opacity-40">Xuất chinh</button>
-                    </div>
-                  )}
-                  {state.rulerStatus === 'wounded' && <p className="mt-2 text-xs text-[#9b4938]">Nhà vua đang dưỡng thương sau biến cố.</p>}
-                </section>
-                <section className="rounded border-2 border-[#a77c43] bg-[#f1e5c8] p-3">
-                  <p className="font-semibold">Đại sự chờ hoàng đế chuẩn y</p>
-                  <p className="mt-1 text-[11px] text-[#8a7355]">NPC được tự quyết việc thường nhật. Chiến tranh, nghị hòa và cải cách lớn phải do người chơi phê chuẩn.</p>
-                  <div className="mt-2 space-y-2">
-                    {(court?.pendingEdicts ?? []).map((edict) => (
-                      <div key={edict.id} className="rounded border border-[#c4ab7a] bg-[#f7efd9] p-2">
-                        <p className="text-xs font-bold">{edict.title}</p>
-                        <p className="mt-1 text-[11px] text-[#6b543c]">{edict.description}</p>
-                        <p className="mt-1 text-[10px] text-[#8a7355]">Tấu trình: {edict.proposedBy} · Rủi ro {edict.risk}/100</p>
-                        <div className="mt-2 flex gap-2">
-                          <button onClick={() => handleMajorDecision(edict.id, true)} className="rounded bg-[#7d9b5e] px-2 py-1 text-[10px] text-white">Chuẩn y</button>
-                          <button onClick={() => handleMajorDecision(edict.id, false)} className="rounded border border-[#9b835e] px-2 py-1 text-[10px]">Bác bỏ</button>
-                        </div>
-                      </div>
-                    ))}
-                    {!(court?.pendingEdicts?.length) && <p className="text-xs text-[#8a7355]">Hiện không có đại sự chờ phê chuẩn.</p>}
-                  </div>
-                </section>
-                <section>
-                  <p className="font-semibold mb-1">Tấu nghị và quyết sách</p>
-                  <p className="mb-2 text-xs text-[#8a7355]">Các đại thần tự đánh giá tình hình và đưa ra đề xuất. Bạn có thể chấp thuận hoặc tự điều hành bằng các mục khác.</p>
-                  <div className="space-y-2">
-                    {councilAdvice.length ? councilAdvice.map((advice) => (
-                      <div key={advice.id} className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
-                        <p className="font-semibold">{advice.title}</p>
-                        <p className="mt-1 text-xs text-[#6b543c]">{advice.reason}</p>
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-[#8a7355]">Đề xuất bởi {advice.minister}</span>
-                          <button onClick={() => handleCouncilPolicy(advice.id)} className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white">Chấp thuận</button>
-                        </div>
-                      </div>
-                    )) : (
-                      <p className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3 text-xs text-[#6b543c]">Triều đình chưa có đề xuất cấp thiết.</p>
-                    )}
-                  </div>
-                </section>
-              </div>
-            )}
-
-
-            {leftTab === 'technology' && (
+  <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+    <div className="rounded-lg border-2 border-[#8e6a38] bg-[#2b1a12] p-2 shadow-inner">
+      <div className="mb-2 flex items-center justify-between px-2 text-[#f6dfaa]">
+        <div><p className="text-[10px] tracking-[0.28em] text-[#d5ad64]">CHÍNH ĐIỆN · ĐẠI VIỆT</p><h2 className="text-lg font-bold">{court?.rulerTitle ?? 'Hoàng đế'} {court?.rulerName ?? player.name}</h2></div>
+        <span className="text-xs text-[#e4c68e]">{state.currentMonth}/{state.currentYear} · {usesSixMinistries ? 'Lục bộ' : 'Bá quan'}</span>
+      </div>
+      <div className="relative mx-auto aspect-[1200/460] w-full overflow-hidden rounded border border-[#b58b4c] bg-[#4a2818]">
+        <img src="/assets/court-hall.svg" alt="Minh họa chính điện với vua trên ngai và bá quan hai bên" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10 pointer-events-none" />
+        {courtMinisters.filter(m => !m.office?.startsWith('Đã ')).slice(0,6).map((minister,index) => {
+          const positions = [{left:'13%',top:'62%'},{left:'22%',top:'69%'},{left:'31%',top:'74%'},{left:'69%',top:'74%'},{left:'78%',top:'69%'},{left:'87%',top:'62%'}];
+          const pos = positions[index];
+          return <button key={minister.id} title={minister.name + ' · ' + (minister.office ?? minister.role)} onClick={() => setSelectedCourtNpcId(minister.id)} style={pos} className={'absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-md border px-2 py-1 text-center shadow-lg transition hover:scale-105 ' + (selectedCourtNpcId === minister.id ? 'border-[#ffe28a] bg-[#7b4a24]/95 text-[#fff0c6] ring-2 ring-[#f1ce7a]' : 'border-[#e4c17a]/80 bg-[#2b1a12]/85 text-[#f7e5bd] hover:bg-[#6b4022]/95')}>
+            <span className="text-[10px] font-bold">{minister.name}</span><span className="max-w-20 truncate text-[9px] opacity-80">{minister.office ?? minister.role}</span>
+          </button>;
+        })}
+        <div className="absolute left-1/2 top-[55%] z-10 -translate-x-1/2 rounded border border-[#f1ce7a] bg-[#3b2115]/90 px-3 py-1 text-center text-[10px] text-[#ffedc4] shadow">NGỰ TIỀN · {court?.rulerName ?? 'Nhà vua'}</div>
+      </div>
+      <p className="px-2 pt-2 text-[10px] text-[#e4c68e]">Bấm vào hình hoặc tên đại thần hai bên để triệu kiến. Nội dung tấu trình và chỉ dụ sẽ hiện ở trung tâm.</p>
+    </div>
+    <section className="rounded-lg border-2 border-[#a77c43] bg-[#f3e7c9] p-3 shadow-inner">
+      {selectedCourtNpcId ? (() => {
+        const npc = courtMinisters.find(item => item.id === selectedCourtNpcId) ?? (court?.chiefMinister?.id === selectedCourtNpcId ? court.chiefMinister : undefined);
+        if (!npc) return <p className="text-sm">Đại thần không còn tại triều.</p>;
+        const speech: Record<string,string> = {finance:'Muôn tâu bệ hạ, thần xin trình quốc khố, thuế khóa, kho lương và việc vận chuyển vật tư. Xin người định đoạt để tránh hao hụt ngân sách.',military:'Muôn tâu bệ hạ, thần xin trình quân số, đồn phòng, việc luyện binh và tình hình biên thùy. Xin ban chỉ dụ về quân vụ.',personnel:'Muôn tâu bệ hạ, thần xin trình việc tuyển bổ, khảo khóa và phẩm hạnh quan lại. Xin người quyết định việc dùng người.',rites:'Muôn tâu bệ hạ, thần xin trình lễ nghi, khoa cử, học quan và việc bang giao theo điển lễ.',justice:'Muôn tâu bệ hạ, thần xin trình án kiện, hình luật, tham nhũng và việc giữ phép nước.',works:'Muôn tâu bệ hạ, thần xin trình đê điều, đường sá, thành lũy, thủy lợi và công trình trong các địa phương.',interior:'Muôn tâu bệ hạ, thần xin trình việc nội trị, dân tình và quan hệ giữa triều đình với các địa phương.',diplomacy:'Muôn tâu bệ hạ, thần xin trình sứ bộ, bang giao và tình hình các nước lân bang.'};
+        return <div>
+          <div className="flex items-center justify-between gap-2 border-b border-[#c8ad7b] pb-2"><div><p className="text-[10px] font-bold tracking-widest text-[#8a6233]">ĐẠI THẦN ĐANG TẤU</p><h3 className="text-lg font-bold text-[#4b2e1c]">{npc.name}</h3><p className="text-[10px] text-[#806548]">{npc.office ?? npc.role} · {npc.historical ? 'Nhân vật lịch sử' : 'Nhân vật mô phỏng'}</p></div><button onClick={() => setSelectedCourtNpcId(null)} className="rounded border border-[#b89b6c] px-2 py-1 text-xs hover:bg-[#e5d5b4]">Khép tấu</button></div>
+          <div className="mt-3 rounded-lg border border-[#d0b783] bg-[#fff8e8] p-4 text-sm leading-7 text-[#493522]">“{speech[npc.role] ?? 'Muôn tâu bệ hạ, thần xin trình việc được giao phó. Cúi xin người soi xét và ban chỉ dụ.'}”</div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-[#725a3d]"><span>Trung thành: {npc.loyalty}/100</span><span>Năng lực: {npc.skill}/100</span><span>Liêm chính: {npc.integrity}/100</span><span>Tham vọng: {npc.ambition}/100</span></div>
+          <div className="mt-3 flex flex-wrap gap-2"><button onClick={() => handleMinisterInteraction(npc.id,'audience')} className="rounded bg-[#536d83] px-3 py-2 text-xs font-semibold text-white">Nghe tấu</button><button onClick={() => handleMinisterInteraction(npc.id,'reward')} className="rounded bg-[#7d9b5e] px-3 py-2 text-xs font-semibold text-white">Ban thưởng · 40 đồng</button><button onClick={() => handleMinisterInteraction(npc.id,'reprimand')} className="rounded bg-[#8b6b42] px-3 py-2 text-xs font-semibold text-white">Khiển trách</button><button onClick={() => handleMinisterInteraction(npc.id,'dismiss')} className="rounded bg-[#9b4938] px-3 py-2 text-xs font-semibold text-white">Bãi chức</button></div>
+        </div>;
+      })() : <div className="py-4 text-center"><p className="text-[10px] font-bold tracking-[0.22em] text-[#8a6233]">TRUNG TÂM ĐIỆN TRIỀU</p><h3 className="mt-1 text-xl font-bold text-[#4b2e1c]">Chờ đại thần dâng tấu</h3><p className="mt-1 text-xs text-[#806548]">Chọn một vị quan trong chính điện để nghe tấu trình và đưa ra quyết định.</p></div>}
+    </section>
+    {state.pendingCrisis && <section className="rounded border-2 border-[#a64c36] bg-[#f1d9c9] p-3"><p className="text-xs font-bold text-[#8b3f2d]">TẤU BÁO KHẨN · {PROVINCE_BY_ID[state.pendingCrisis.provinceId]?.name}</p><p className="mt-1 font-bold">{state.pendingCrisis.title}</p><p className="mt-1 text-xs">{state.pendingCrisis.description}</p><div className="mt-2 flex flex-wrap gap-2">{state.pendingCrisis.choices.map(choice => <button key={choice.id} onClick={() => handleCrisisChoice(choice.id)} className="rounded bg-[#8b4935] px-3 py-2 text-xs text-white">{choice.label}</button>)}</div></section>}
+    {(court?.pendingEdicts ?? []).length > 0 && <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3"><p className="font-bold">Tấu chương chờ ngự phê</p>{court?.pendingEdicts?.map(edict => <div key={edict.id} className="mt-2 rounded bg-[#fff8e8] p-3"><p className="font-semibold">{edict.title}</p><p className="mt-1 text-xs">{edict.description}</p><p className="mt-1 text-[10px] text-[#806548]">Dâng bởi {edict.proposedBy}</p><div className="mt-2 flex gap-2"><button onClick={() => handleMajorDecision(edict.id,true)} className="rounded bg-[#587448] px-3 py-1.5 text-xs text-white">Chuẩn tấu</button><button onClick={() => handleMajorDecision(edict.id,false)} className="rounded bg-[#8b4935] px-3 py-1.5 text-xs text-white">Bác tấu</button></div></div>)}</section>}
+    <div className="grid grid-cols-2 gap-2"><button onClick={() => setLeftTab('economy')} className="rounded border border-[#b89b6c] bg-[#eee3c8] p-2 text-xs">Quốc khố và tài chính</button><button onClick={() => setLeftTab('nation')} className="rounded border border-[#b89b6c] bg-[#eee3c8] p-2 text-xs">Quân vụ và quốc gia</button><button onClick={() => setLeftTab('technology')} className="rounded border border-[#b89b6c] bg-[#eee3c8] p-2 text-xs">Học chế và cải cách</button><button onClick={() => setLeftTab('diplomacy')} className="rounded border border-[#b89b6c] bg-[#eee3c8] p-2 text-xs">Bang giao</button></div>
+  </div>
+)}
+{leftTab === 'technology' && (
               <section className="space-y-3">
                 <div className="rounded border border-[#b49a69] bg-[#f7efd9] p-3">
                   <p className="font-semibold text-base">Lục bộ và phép trị nước</p>
@@ -1015,37 +836,54 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         </div>}
 
         {/* ===== Center map ===== */}
-        <main className="absolute inset-0 min-w-0">
+        <main className="absolute inset-0 h-full w-full min-w-0 overflow-hidden">
           <MapCanvas
             getState={() => state}
             onProvinceClick={handleMapProvinceClick}
             selectedProvinceId={selectedProvinceId}
             layers={layers}
+            overlay={mapOverlay}
+            focusProvinceId={mapFocusProvinceId}
           />
-          <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-            {(
-              [
+          <div className="absolute top-3 left-3 z-10">
+            <button
+              onClick={() => setShowLayerMenu((open) => !open)}
+              className="flex items-center gap-2 rounded border border-[#b09869] bg-[#f0e6cf]/95 px-3 py-2 text-xs font-semibold text-[#3b2d1c] shadow hover:bg-white"
+              aria-expanded={showLayerMenu}
+            >
+              <MapIcon size={14} /> Lớp bản đồ <ChevronRight size={13} className={showLayerMenu ? 'rotate-90 transition-transform' : 'transition-transform'} />
+            </button>
+            {showLayerMenu && <div className="mt-2 min-w-40 rounded-lg border border-[#b09869] bg-[#f0e6cf]/98 p-2 shadow-xl">
+              {([
                 ['labels', 'Tên tỉnh', Tag],
-                ['borders', 'Biên giới', Flag],
+                ['borders', 'Biên giới tỉnh', Flag],
                 ['terrain', 'Địa hình', Mountain],
-              ] as const
-            ).map(([key, label, Icon]) => {
-              const on = layers[key];
-              return (
-                <button
-                  key={key}
-                  onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded text-xs shadow transition-colors border ${
-                    on
-                      ? 'bg-[#f0e6cf] text-[#3b2d1c] border-[#b09869]'
-                      : 'bg-[#3b2d1c]/80 text-[#c4ab7a] border-[#6b543c]'
-                  }`}
-                >
-                  {on ? <Icon size={13} /> : <EyeOff size={13} />}
-                  {label}
-                </button>
-              );
-            })}
+              ] as const).map(([key, label, Icon]) => (
+                <label key={key} className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-xs text-[#3b2d1c] hover:bg-[#e2d3b2]">
+                  <input type="checkbox" checked={layers[key]} onChange={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))} />
+                  <Icon size={13} /> {label}
+                </label>
+              ))}
+            </div>}
+          </div>
+          <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
+            <div className="rounded-lg border border-[#b09869] bg-[#f4ead3]/95 p-2 shadow-lg">
+              <p className="mb-1 text-[10px] font-bold tracking-wider text-[#715536]">LỚP HIỂN THỊ</p>
+              {([["nation","Quốc gia"],["terrain","Địa hình"],["order","Trị an"]] as const).map(([key,label]) => <button key={key} onClick={() => setMapOverlay(key)} className={"mb-1 block w-full rounded px-2 py-1 text-left text-[11px] " + (mapOverlay===key ? "bg-[#526d45] text-white" : "text-[#4c3926] hover:bg-[#e4d5b5]")}>{label}</button>)}
+            </div>
+            <div className="w-52 rounded-lg border-2 border-[#9b835e] bg-[#f4ead3]/95 p-2 shadow-xl">
+              <div className="mb-1 flex items-center justify-between"><span className="text-[10px] font-bold tracking-wider text-[#715536]">ĐỊNH VỊ TOÀN CÕI</span><span className="text-[9px] text-[#8a7355]">Bấm để tới tỉnh</span></div>
+              <svg viewBox={"0 0 " + MAP_WIDTH + " " + MAP_HEIGHT} className="h-36 w-full rounded bg-[#d9cba9]" role="img" aria-label="Bản đồ thu nhỏ toàn cõi">
+                {PROVINCES.map(province => {
+                  const owner = state.provinceOwners[province.id];
+                  const order = state.provinceAdministration?.[province.id]?.order ?? 50;
+                  const terrainColors: Record<string,string> = {plains:"#8eaa69",hills:"#b49a64",mountains:"#88847b",coast:"#6e9eaa",river_delta:"#72a77d"};
+                  const fill = mapOverlay === "terrain" ? terrainColors[province.terrain] : mapOverlay === "order" ? (order >= 70 ? "#4f8b55" : order >= 45 ? "#c5a94d" : "#b85b49") : owner ? hexColor(owner) : "#b8a987";
+                  return <polygon key={province.id} points={province.polygon.map(point => point.x+","+point.y).join(" ")} fill={fill} stroke={selectedProvinceId===province.id?"#fff4bf":"#5a4935"} strokeWidth={selectedProvinceId===province.id?7:2} onClick={() => {setSelectedProvinceId(province.id);setMapFocusProvinceId(province.id);setShowProvinceInspector(true);}} style={{cursor:"pointer"}} />;
+                })}
+              </svg>
+              <div className="mt-1 flex justify-between text-[9px] text-[#715536]"><span>{mapOverlay==="order"?"Xanh: yên ổn":"Màu theo lớp đang chọn"}</span><span>{PROVINCES.length} tỉnh</span></div>
+            </div>
           </div>
           <div className={`absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border px-4 py-2 text-center text-xs shadow pointer-events-none ${movementMode ? 'border-[#526d45] bg-[#e7f0dc] text-[#35512e]' : 'border-[#b09869] bg-[#f6f0e2]/95 text-[#5b4931]'}`}>
             {movementMode ? 'ĐANG ĐIỀU QUÂN · Bấm tỉnh liền kề để chọn đích hành quân' : 'Lăn chuột: phóng to · Kéo chuột: di chuyển bản đồ · Bấm tỉnh/thành: mở thanh tra'}

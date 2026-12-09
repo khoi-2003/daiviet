@@ -16,9 +16,11 @@ interface Props {
   onProvinceClick: (provinceId: string) => void;
   selectedProvinceId: string | null;
   layers: MapLayerToggles;
+  overlay: 'nation' | 'terrain' | 'order';
+  focusProvinceId: string | null;
 }
 
-export default function MapCanvas({ getState, onProvinceClick, selectedProvinceId, layers }: Props) {
+export default function MapCanvas({ getState, onProvinceClick, selectedProvinceId, layers, overlay, focusProvinceId }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<PhaserHandle | null>(null);
   const clickRef = useRef(onProvinceClick);
@@ -51,5 +53,15 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
     if (scene) scene.setLayers(layers);
   }, [layers]);
 
-  return <div ref={containerRef} className="w-full h-full overflow-hidden" />;
+  useEffect(() => {
+    const scene = handleRef.current?.scene;
+    if (scene) scene.setOverlay(overlay);
+  }, [overlay]);
+
+  useEffect(() => {
+    if (!focusProvinceId) return;
+    handleRef.current?.scene?.centerOn(focusProvinceId);
+  }, [focusProvinceId]);
+
+  return <div ref={containerRef} className="absolute inset-0 h-full w-full min-h-[320px] overflow-hidden bg-[#cdbf9a]" style={{ minWidth: 0 }} />;
 }
