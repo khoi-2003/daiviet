@@ -15,6 +15,10 @@ export interface ResourceDeposit {
   kind: 'mineral' | 'forest' | 'agriculture' | 'trade' | 'fisheries';
   abundance: 'low' | 'medium' | 'high';
   note: string;
+  /** Optional named resource zone for map inspection. */
+  siteName?: string;
+  /** True when included as folklore/gameplay flavor rather than a verified mine/site. */
+  gameplayOnly?: boolean;
 }
 
 /**
@@ -109,6 +113,62 @@ export const RESOURCES_BY_PROVINCE: Record<string, ResourceDeposit[]> = Object.f
     if (province.terrain === 'coast' || province.terrain === 'river_delta') {
       resources.push({ name: 'Thủy sản và giao thương đường thủy', kind: province.terrain === 'coast' ? 'fisheries' : 'trade', abundance: 'medium', note: 'Nguồn lợi ven biển, cửa sông và vận tải thủy.' });
     }
+    // Regional resource flavor. These are broad production zones for the strategy
+    // simulation, not claims that a named mine or workshop is archaeologically proven.
+    const regionalResources: Record<string, ResourceDeposit[]> = {
+      thainguyen: [
+        { name: 'Sắt và đồng vùng núi', kind: 'mineral', abundance: 'medium', siteName: 'Sơn nguyên Thái Nguyên', note: 'Mô phỏng nguồn quặng phục vụ rèn nông cụ và binh khí.', gameplayOnly: true },
+      ],
+      cao_bang: [
+        { name: 'Quặng sắt', kind: 'mineral', abundance: 'medium', siteName: 'Miền núi Cao Bằng', note: 'Nguồn quặng giả lập cho lò rèn và quân giới.', gameplayOnly: true },
+        { name: 'Ngựa thồ vùng cao', kind: 'trade', abundance: 'low', siteName: 'Đường núi biên viễn', note: 'Đàn ngựa và vật nuôi phục vụ vận tải biên giới.', gameplayOnly: true },
+      ],
+      thanhhoa: [
+        { name: 'Muối và cá biển', kind: 'fisheries', abundance: 'medium', siteName: 'Cửa sông Mã – ven biển', note: 'Muối, cá khô và nguồn lợi cửa biển.', gameplayOnly: true },
+      ],
+      hue: [
+        { name: 'Gỗ quý và lâm sản', kind: 'forest', abundance: 'high', siteName: 'Dãy Trường Sơn – Hóa Châu', note: 'Gỗ, tre, song mây vận chuyển theo sông.', gameplayOnly: true },
+      ],
+      quangnam: [
+        { name: 'Vàng sa khoáng', kind: 'mineral', abundance: 'medium', siteName: 'Thượng nguồn Vu Gia – Thu Bồn', note: 'Gợi ý từ truyền thống khai khoáng miền Trung; trữ lượng là giả lập.', gameplayOnly: true },
+        { name: 'Quế và lâm sản', kind: 'forest', abundance: 'high', siteName: 'Miền núi phía tây Quảng Nam', note: 'Lâm sản và hương liệu trao đổi qua miền xuôi.', gameplayOnly: true },
+      ],
+      ai_lao: [
+        { name: 'Gỗ, sáp ong và dược liệu', kind: 'forest', abundance: 'high', siteName: 'Rừng núi Ai Lao', note: 'Lâm sản miền núi dùng làm hàng trao đổi.', gameplayOnly: true },
+        { name: 'Ngựa và voi vận tải', kind: 'trade', abundance: 'medium', siteName: 'Các thung lũng miền núi', note: 'Nguồn súc vật vận tải và hậu cần.', gameplayOnly: true },
+      ],
+      vijaya: [
+        { name: 'Muối, cá và sản vật biển', kind: 'fisheries', abundance: 'high', siteName: 'Đầm Thị Nại – duyên hải Vijaya', note: 'Nguồn lợi đầm phá và ven biển.', gameplayOnly: true },
+      ],
+      kauthara: [
+        { name: 'Trầm hương và sản vật rừng', kind: 'forest', abundance: 'high', siteName: 'Miền núi Kauthara', note: 'Hương liệu và lâm sản có giá trị trao đổi.', gameplayOnly: true },
+      ],
+      panduranga: [
+        { name: 'Muối biển', kind: 'trade', abundance: 'high', siteName: 'Dải duyên hải Panduranga', note: 'Điểm sản xuất muối mô phỏng, phù hợp vùng khô ven biển.', gameplayOnly: true },
+      ],
+      angkor: [
+        { name: 'Lúa nước và cá hồ', kind: 'agriculture', abundance: 'high', siteName: 'Đồng bằng Angkor – Tonle Sap', note: 'Vùng lúa nước và nguồn thủy sản hồ.', gameplayOnly: true },
+      ],
+      tonle_sap: [
+        { name: 'Cá nước ngọt', kind: 'fisheries', abundance: 'high', siteName: 'Hồ Tonle Sap', note: 'Nguồn cá và vận tải đường hồ.', gameplayOnly: true },
+      ],
+      mekong_delta: [
+        { name: 'Lúa gạo và thủy sản', kind: 'agriculture', abundance: 'high', siteName: 'Hạ lưu Mê Kông', note: 'Đồng bằng phù sa và nguồn lợi sông nước.', gameplayOnly: true },
+      ],
+      luangprabang: [
+        { name: 'Gỗ quý, sáp ong và quặng', kind: 'forest', abundance: 'high', siteName: 'Thượng lưu Mê Kông', note: 'Lâm sản miền núi và hàng trao đổi.', gameplayOnly: true },
+      ],
+      vientiane: [
+        { name: 'Lúa nếp và gia súc', kind: 'agriculture', abundance: 'high', siteName: 'Thung lũng Mê Kông', note: 'Nông nghiệp thung lũng và chăn nuôi.', gameplayOnly: true },
+      ],
+      yunnan: [
+        { name: 'Đồng và thiếc', kind: 'mineral', abundance: 'high', siteName: 'Miền núi Vân Nam', note: 'Khu vực khai khoáng giả lập cho thương mại và quân giới.', gameplayOnly: true },
+      ],
+      guizhou: [
+        { name: 'Sắt và chu sa', kind: 'mineral', abundance: 'medium', siteName: 'Miền núi Quý Châu', note: 'Nguồn khoáng sản mô phỏng của vùng cao.', gameplayOnly: true },
+      ],
+    };
+    resources.push(...(regionalResources[province.id] ?? []));
     return [province.id, resources];
   }),
 );
