@@ -4,9 +4,10 @@ import { computeStrength, declareWar, makePeace, resolveBattle } from './militar
 import { improveRelations, listRelations } from './diplomacy';
 import { recruitArmy } from './recruitment';
 import { computeEconomy } from './economy';
+import { buildProvinceBuildingForNation, getBuildingRequirement } from './buildings';
 import type { BuildingType, CourtMinister, CourtProfile, GameState, NationId, MinisterRole } from '../types';
 
-export type PolicyId = 'farm' | 'market' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
+export type PolicyId = 'farm' | 'granary' | 'market' | 'smithy' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
 
 interface PolicyOption {
   id: PolicyId;
@@ -79,22 +80,40 @@ function getPolicyOptions(state: GameState, nation: NationId, randomize = true):
   const interior = ministerFor(profile, 'interior');
   const envoy = ministerFor(profile, 'diplomacy');
   const options: PolicyOption[] = [];
+  const canBuild = (type: BuildingType) => owned.some((id) => {
+    const level = (state.provinceBuildings[id] ?? []).find((building) => building.type === type)?.level ?? 0;
+    return !state.provinceConstruction?.[id] && level < 3 && !getBuildingRequirement(id, type);
+  });
 
-  if (ns.resources.copperCash >= 180) {
+  if (ns.resources.copperCash >= 180 && (ns.resources.wood ?? 0) >= 8 && canBuild('farm')) {
     options.push({
       id: 'farm', title: 'Mở rộng ruộng đất và thủy lợi',
       reason: ns.resources.rice < 180 || economy.netRice < 0 ? 'Kho lương thiếu hụt, cần bảo đảm nguồn lương thực.' : 'Tăng sản lượng để củng cố nền tảng quốc gia.',
       cost: 180, score: scorePolicy(traits.economy, finance, ns.resources.rice < 180 ? 24 : 4, goal === 'prosperity' ? 15 : 0, randomize),
     });
   }
-  if (ns.resources.copperCash >= 250) {
+  if ((ns.resources.copperCash >= 160) && (ns.resources.wood ?? 0) >= 12 && canBuild('granary') && (ns.resources.rice < 150 || economy.netRice < 0)) {
+    options.push({
+      id: 'granary', title: 'Dựng kho lương và tích trữ thóc gạo',
+      reason: 'Nguồn lương đang thấp hoặc tiêu hao vượt sản lượng; cần tăng dự trữ và giảm hao hụt.',
+      cost: 160, score: scorePolicy(traits.economy, finance, ns.resources.rice < 80 ? 38 : 25, goal === 'prosperity' || goal === 'stability' ? 12 : 0, randomize),
+    });
+  }
+  if (ns.resources.copperCash >= 250 && (ns.resources.wood ?? 0) >= 10 && canBuild('market')) {
     options.push({
       id: 'market', title: 'Khuyến khích thương nghiệp và chợ phiên',
       reason: ns.resources.copperCash < 500 || economy.netCopper < 0 ? 'Quốc khố cần thêm nguồn thu ổn định.' : 'Mở rộng trao đổi hàng hóa và tăng nguồn thu lâu dài.',
       cost: 250, score: scorePolicy(traits.economy, finance, ns.resources.copperCash < 500 || economy.netCopper < 0 ? 22 : 6, goal === 'prosperity' ? 18 : 0, randomize),
     });
   }
-  if (ns.resources.copperCash >= 400 && borderThreat) {
+  if (ns.resources.copperCash >= 320 && (ns.resources.wood ?? 0) >= 8 && (ns.resources.iron ?? 0) >= 8 && canBuild('smithy') && (ns.resources.iron ?? 0) < 14) {
+    options.push({
+      id: 'smithy', title: 'Mở rộng lò rèn và sản xuất công cụ',
+      reason: 'Kho sắt đang thấp; cần tăng năng lực sản xuất vật tư cho xây dựng và quân đội.',
+      cost: 320, score: scorePolicy(traits.economy, finance, 22, goal === 'prosperity' ? 12 : 0, randomize),
+    });
+  }
+  if (ns.resources.copperCash >= 400 && (ns.resources.wood ?? 0) >= 15 && (ns.resources.iron ?? 0) >= 10 && borderThreat && canBuild('fortress')) {
     options.push({
       id: 'fortress', title: 'Củng cố thành lũy biên giới',
       reason: 'Biên giới đang có chiến sự, cần tăng khả năng phòng thủ.',
@@ -108,7 +127,7 @@ function getPolicyOptions(state: GameState, nation: NationId, randomize = true):
       cost: 100, score: scorePolicy(traits.benevolence, interior, (72 - ns.stability) * 0.8, goal === 'stability' ? 18 : 0, randomize),
     });
   }
-  if (ns.resources.copperCash >= 150 && ns.resources.rice >= 30 && ns.resources.manpower >= 10) {
+  if (ns.resources.copperCash >= 150 && ns.resources.rice >= 30 && ns.resources.manpower >= 10 && (ns.resources.iron ?? 0) >= 3 && (ns.resources.cloth ?? 0) >= 2) {
     const relativeArmy = ns.army / Math.max(1, owned.length);
     options.push({
       id: 'recruit', title: 'Tuyển thêm quân và bổ sung quân ngũ',
@@ -137,17 +156,27 @@ export function getCouncilAdvice(state: GameState, nation: NationId): CouncilAdv
   });
 }
 
-function buildForNation(state: GameState, nation: NationId, provinceId: string, type: BuildingType, cost: number): boolean {
-  const ns = state.nations[nation];
-  if (ns.resources.copperCash < cost) return false;
-  const buildings = state.provinceBuildings[provinceId] ?? [];
-  const existing = buildings.find((building) => building.type === type);
-  if ((existing?.level ?? 0) >= 3) return false;
-  ns.resources.copperCash -= cost;
-  if (existing) existing.level += 1;
-  else buildings.push({ type, level: 1 });
-  state.provinceBuildings[provinceId] = buildings;
-  return true;
+function buildForNation(state: GameState, nation: NationId, type: BuildingType): boolean {
+  const owned = provincesOf(state, nation);
+  const candidates = owned
+    .filter((provinceId) => !state.provinceConstruction?.[provinceId])
+    .sort((a, b) => {
+      const pa = PROVINCE_BY_ID[a], pb = PROVINCE_BY_ID[b];
+      const score = (provinceId: string) => {
+        const province = PROVINCE_BY_ID[provinceId];
+        return (province?.isCapital ? 4 : 0)
+          + (type === 'farm' && province?.terrain === 'river_delta' ? 3 : 0)
+          + (type === 'smithy' && province?.terrain === 'mountains' ? 3 : 0)
+          + (type === 'market' && (province?.terrain === 'plains' || province?.terrain === 'river_delta') ? 2 : 0)
+          + (type === 'fortress' && province?.neighbors.some((id) => state.provinceOwners[id] !== nation) ? 3 : 0);
+      };
+      return score(b) - score(a);
+    });
+  for (const provinceId of candidates) {
+    const result = buildProvinceBuildingForNation(state, nation, provinceId, type);
+    if (result.success) return true;
+  }
+  return false;
 }
 
 export function enactCouncilPolicy(state: GameState, nation: NationId, policyId: PolicyId): boolean {
@@ -159,11 +188,8 @@ export function enactCouncilPolicy(state: GameState, nation: NationId, policyId:
   const capital = owned.find((id) => PROVINCE_BY_ID[id]?.isCapital) ?? owned[0];
   let enacted = false;
 
-  if ((selected.id === 'farm' || selected.id === 'market' || selected.id === 'fortress') && capital) {
-    const type: BuildingType = selected.id;
-    const level = (state.provinceBuildings[capital] ?? []).find((building) => building.type === type)?.level ?? 0;
-    const baseCost = selected.id === 'farm' ? 180 : selected.id === 'market' ? 250 : 400;
-    enacted = buildForNation(state, nation, capital, type, baseCost * (level + 1));
+  if (['farm', 'granary', 'market', 'smithy', 'fortress'].includes(selected.id)) {
+    enacted = buildForNation(state, nation, selected.id as BuildingType);
   } else if (selected.id === 'relief' && ns.resources.copperCash >= 100) {
     ns.resources.copperCash -= 100;
     ns.stability = Math.min(100, ns.stability + 6 + profile.traits.benevolence * 0.025);
