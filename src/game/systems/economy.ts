@@ -16,6 +16,8 @@ export interface ProvinceEconomyReport {
   portTradeIncome: number;
   tradeGoodsIncome: number;
   tradeAccess: number;
+  waterwayAccess: number;
+  waterTransportIncome: number;
   population: number;
 }
 
@@ -34,6 +36,7 @@ export interface EconomyReport {
   silverIncome: number;
   portTradeIncome: number;
   tradeGoodsIncome: number;
+  waterTransportIncome: number;
   netCopper: number;
   netRice: number;
   provinces: ProvinceEconomyReport[];
@@ -82,6 +85,42 @@ function tradeDistance(state: GameState, nation: NationId, startId: string, owne
   return null;
 }
 
+function waterwayDistance(state: GameState, startId: string, ownedSet: Set<string>): number | null {
+  const isNavigable = (id: string) => {
+    const province = PROVINCE_BY_ID[id];
+    return Boolean(province && (
+      province.terrain === 'coast' ||
+      province.terrain === 'river_delta' ||
+      PORTS_BY_PROVINCE[id] ||
+      (state.provinceBuildings?.[id] ?? []).some((building) => building.type === 'river_dock' || building.type === 'port')
+    ));
+  };
+  if (!isNavigable(startId)) return null;
+  const frontier: Array<{ id: string; distance: number }> = [{ id: startId, distance: 0 }];
+  const best = new Map<string, number>([[startId, 0]]);
+  while (frontier.length) {
+    frontier.sort((a, b) => a.distance - b.distance);
+    const current = frontier.shift()!;
+    if (current.distance > (best.get(current.id) ?? Infinity)) continue;
+    const buildings = state.provinceBuildings?.[current.id] ?? [];
+    const dockLevel = buildings.filter((building) => building.type === 'river_dock' || building.type === 'port')
+      .reduce((sum, building) => sum + building.level, 0);
+    if (dockLevel > 0 || Boolean(PORTS_BY_PROVINCE[current.id])) return current.distance;
+    for (const neighborId of PROVINCE_BY_ID[current.id]?.neighbors ?? []) {
+      if (!ownedSet.has(neighborId) || !isNavigable(neighborId)) continue;
+      const nextDockLevel = (state.provinceBuildings?.[neighborId] ?? [])
+        .filter((building) => building.type === 'river_dock' || building.type === 'port')
+        .reduce((sum, building) => sum + building.level, 0);
+      const edgeCost = Math.max(0.35, 0.8 - Math.min(0.35, (dockLevel + nextDockLevel) * 0.12));
+      const nextDistance = current.distance + edgeCost;
+      if (nextDistance >= (best.get(neighborId) ?? Infinity)) continue;
+      best.set(neighborId, nextDistance);
+      frontier.push({ id: neighborId, distance: nextDistance });
+    }
+  }
+  return null;
+}
+
 function abundanceFactor(provinceId: string, kind: string): number {
   const deposits = RESOURCES_BY_PROVINCE[provinceId] ?? [];
   const abundance = deposits.filter((deposit) => deposit.kind === kind).reduce((best, deposit) => {
@@ -110,7 +149,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   const financeSkill = financeMinister?.skill ?? 55;
   const provinces: ProvinceEconomyReport[] = owned.map((provinceId) => {
     const province = PROVINCE_BY_ID[provinceId];
-    if (!province) return { provinceId, taxIncome: 0, riceProduction: 0, woodProduction: 0, ironProduction: 0, horseProduction: 0, clothProduction: 0, fishProduction: 0, silverProduction: 0, portTradeIncome: 0, tradeGoodsIncome: 0, tradeAccess: 0, population: 0 };
+    if (!province) return { provinceId, taxIncome: 0, riceProduction: 0, woodProduction: 0, ironProduction: 0, horseProduction: 0, clothProduction: 0, fishProduction: 0, silverProduction: 0, portTradeIncome: 0, tradeGoodsIncome: 0, tradeAccess: 0, waterwayAccess: 0, waterTransportIncome: 0, population: 0 };
     const profile = provinceProfile(state, provinceId);
     const admin = state.provinceAdministration?.[provinceId] ?? { taxRate: 10, order: 65, prosperity: 55, corruption: 20 };
     const farm = levelAt(provinceId, 'farm');
@@ -118,6 +157,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
     const smithy = levelAt(provinceId, 'smithy');
     const mine = levelAt(provinceId, 'mine');
     const port = levelAt(provinceId, 'port');
+    const riverDock = levelAt(provinceId, 'river_dock');
     const orderFactor = 0.45 + admin.order / 180;
     const prosperityFactor = 0.55 + admin.prosperity / 220;
     const integrityFactor = Math.max(0.55, 1 - admin.corruption / 180);
@@ -135,14 +175,19 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
     const tradeResource = abundanceFactor(provinceId, 'trade');
     const portTradeIncome = hasPort ? (2.5 + market * 1.5 + port * 5) * prosperityFactor * tradeResource * (1 + trade * 0.04) : 0;
     const distance = tradeDistance(state, nation, provinceId, ownedSet);
-    const tradeAccess = distance === null ? 0 : Math.max(0.15, 1 - distance * 0.18);
+    const landTradeAccess = distance === null ? 0 : Math.max(0.15, 1 - distance * 0.18);
+    const waterDistance = waterwayDistance(state, provinceId, ownedSet);
+    const waterwayAccess = waterDistance === null ? 0 : Math.max(0.2, 1 - waterDistance * 0.2);
+    const tradeAccess = Math.max(landTradeAccess, waterwayAccess * 0.92);
     const tradeGoodsIncome = (riceProduction * 0.12 + woodProduction * 0.24 + ironProduction * 0.42 + clothProduction * 0.3 + fishProduction * 0.18) * tradeAccess * (1 + trade * 0.08) * prosperityFactor;
-    return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, silverProduction, portTradeIncome, tradeGoodsIncome, tradeAccess, population: profile.population };
+    const waterTransportIncome = (riceProduction * 0.08 + woodProduction * 0.12 + clothProduction * 0.1 + fishProduction * 0.24) * waterwayAccess * (1 + trade * 0.1) * (1 + riverDock * 0.08);
+    return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, silverProduction, portTradeIncome, tradeGoodsIncome, tradeAccess, waterwayAccess, waterTransportIncome, population: profile.population };
   });
   const sum = (key: keyof ProvinceEconomyReport) => provinces.reduce((total, province) => total + (typeof province[key] === 'number' ? province[key] as number : 0), 0);
   const portTradeIncome = sum('portTradeIncome');
   const tradeGoodsIncome = sum('tradeGoodsIncome');
-  const copperIncome = sum('taxIncome') + buildings.filter((b) => b.type === 'market').reduce((total, b) => total + b.level * 9, 0) + trade * 12 + portTradeIncome + tradeGoodsIncome;
+  const waterTransportIncome = sum('waterTransportIncome');
+  const copperIncome = sum('taxIncome') + buildings.filter((b) => b.type === 'market').reduce((total, b) => total + b.level * 9, 0) + trade * 12 + portTradeIncome + tradeGoodsIncome + waterTransportIncome;
   const copperUpkeep = (ns.army * ARMY_UPKEEP_PER_UNIT + ns.navy * NAVY_UPKEEP_PER_UNIT) * 10;
   const administrationCost = owned.length * 1.8;
   const riceIncome = sum('riceProduction');
@@ -153,7 +198,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   return {
     copperIncome, copperUpkeep, administrationCost, riceIncome, riceConsumption, manpowerGrowth,
     woodIncome: sum('woodProduction'), ironIncome: sum('ironProduction'), horseIncome: sum('horseProduction'),
-    clothIncome: sum('clothProduction'), fishIncome: sum('fishProduction'), silverIncome: sum('silverProduction'), portTradeIncome, tradeGoodsIncome,
+    clothIncome: sum('clothProduction'), fishIncome: sum('fishProduction'), silverIncome: sum('silverProduction'), portTradeIncome, tradeGoodsIncome, waterTransportIncome,
     netCopper: copperIncome - copperUpkeep - administrationCost,
     netRice: riceIncome - riceConsumption,
     provinces,
