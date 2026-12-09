@@ -1,0 +1,58 @@
+# Bản đồ chiến lược địa lý – quy ước dữ liệu
+
+## Mục tiêu
+
+Thay bản đồ đa giác minh họa 21 vùng bằng bản đồ địa lý có nền địa hình, bờ biển, sông lớn, đường biên quốc gia và các đơn vị chiến lược có thể chọn. Lớp nền địa hình và lớp chính trị phải tách biệt để có thể bật/tắt độc lập.
+
+## Nguồn dữ liệu nền
+
+- **Natural Earth 1:10m – Natural Earth I with Shaded Relief**: nền địa hình màu, bóng đổ địa hình và lớp phủ tự nhiên. Phiên bản large được công bố ở kích thước 21.600 × 10.800; có thể cắt vùng Đông Dương và khu vực Hoa Nam để giảm dung lượng. Natural Earth cho phép sử dụng miễn phí, kể cả thương mại; vẫn giữ dòng ghi công trong game.
+  - https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+  - https://www.naturalearthdata.com/downloads/10m-raster-data/
+- **geoBoundaries ADM1**: tham chiếu hình học hành chính hiện đại để tạo đường chia vùng có hình dạng địa lý thật, không phải để tuyên bố đây là địa giới thế kỷ XV.
+  - Việt Nam: https://www.geoboundaries.org/api/current/gbOpen/VNM/ADM1/
+  - Trung Quốc: https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM1/
+  - Lào: https://www.geoboundaries.org/api/current/gbOpen/LAO/ADM1/
+  - Campuchia: https://www.geoboundaries.org/api/current/gbOpen/KHM/ADM1/
+  - API metadata cung cấp năm đại diện, nguồn, giấy phép và URL GeoJSON giản lược. Phải lưu metadata/ghi công tương ứng với đúng bản dữ liệu đã tải.
+- **Natural Earth 1:10m physical vectors**: đường bờ, đất liền, sông/hồ và địa vật tự nhiên.
+  - https://www.naturalearthdata.com/downloads/10m-physical-vectors/
+
+## Quy tắc lịch sử năm 1428
+
+Không dùng tên tỉnh hiện đại làm tên đơn vị hành chính của Đại Việt năm 1428. Đơn vị cấp cao của Đại Việt khi khởi đầu chiến dịch là **năm đạo**; dưới đạo có lộ/trấn và các cấp phủ, châu, huyện, xã.
+
+| Đạo | Các lộ/trấn được ghi nhận trong tư liệu |
+|---|---|
+| Đông đạo | Thượng Hồng, Hạ Hồng, Nam Sách Thượng, Nam Sách Hạ, trấn An Bang |
+| Bắc đạo | Bắc Giang, Thái Nguyên, Lạng Giang |
+| Tây đạo | Tam Giang, Tuyên Quang, Hưng Hóa, Gia Hưng |
+| Nam đạo | Khoái Châu, Lý Nhân, Tân Hưng, Kiến Xương, Thiên Trường |
+| Hải Tây đạo | Thanh Hóa, Nghệ An, Tân Bình, Thuận Hóa |
+
+Danh sách trên là cấp lộ/trấn được tài liệu dẫn lại, không phải một bộ polygon tỉnh hoàn chỉnh. Khi chuyển thành vùng gameplay, cần lưu các trường historicalName, historicalLevel, historicalCircuit, geometrySource và confidence. Nếu chưa xác định được ranh giới, đánh dấu reconstructed thay vì gắn nhãn chính xác giả tạo.
+
+Champa, Lan Xang và Khmer phải có các vùng chiến lược riêng. Chỉ dùng tên địa danh lịch sử khi có nguồn; các vùng chia nhỏ phục vụ gameplay mà thiếu địa giới xác thực phải ghi rõ là vùng mô phỏng.
+
+## Trung Quốc là NPC, không phải phe khởi đầu
+
+Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại giao, thương mại, quan hệ biên giới và sự kiện lịch sử. Không hiển thị Nhà Minh trong danh sách quốc gia người chơi có thể chọn. Bản đồ chỉ cần thể hiện phần Hoa Nam/biên giới phía nam đủ phục vụ gameplay; không cần dựng toàn bộ bản đồ Trung Quốc thành vùng có thể chơi.
+
+## Hiển thị và tương tác
+
+1. Nền địa hình luôn nằm dưới lớp chính trị.
+2. Biên giới quốc gia nét đậm; ranh giới đơn vị chiến lược nét mảnh hơn.
+3. Tên vùng chỉ xuất hiện ở mức zoom phù hợp; thành trì, kinh đô, quân đội là lớp gameplay riêng.
+4. Lớp sở hữu lãnh thổ dùng màu bán trong suốt để vẫn nhìn thấy địa hình.
+5. Minimap và bản đồ chính phải dùng cùng một hệ tọa độ, cùng dữ liệu vùng và cùng bộ xử lý chọn vùng.
+6. Giữ dữ liệu bản đồ cũ cho đến khi dữ liệu mới được kiểm tra và mọi hệ thống gameplay đã chuyển đổi an toàn.
+
+## Nguồn lịch sử tham khảo
+
+- Cục Văn thư và Lưu trữ nhà nước, “Kỳ I: Địa giới hành chính Việt Nam thời kỳ quân chủ”: https://www.archives.org.vn/gioi-thieu-tai-lieu-nghiep-vu/ky-i-dia-gioi-hanh-chinh-viet-nam-thoi-ky-quan-chu.htm
+- Cổng thông tin tỉnh Hải Dương, “Hải Dương thời Lê sơ (1428–1527)”: https://web01.haiduong.gov.vn/Lists/TinTuc/Attachments/11939/LICH%20SU%20HAI%20DUONG%20tap%202.pdf
+- Cổng thông tin tỉnh Quảng Ninh, tư liệu về An Bang thời Lê sơ: https://quangninh.gov.vn/Trang/ChiTietBVGioiThieu.aspx?bvid=558
+
+## Cảnh báo về niên đại
+
+Địa giới geoBoundaries hiện đại chỉ được dùng làm khung hình học tham chiếu. Không được trình bày đường ranh ADM1 hiện đại như địa giới lịch sử năm 1428. Việc dựng lại ranh giới lịch sử phải dựa trên tư liệu riêng và có mức độ tin cậy rõ ràng.
