@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { MAP_HEIGHT, MAP_WIDTH, PROVINCES } from '../data/nations';
 import { NATION_LABEL, PALETTE } from '../theme';
-import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '../data/settlements';
+import { PORTS_BY_PROVINCE, RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '../data/settlements';
 import type { GameState, NationId } from '../types';
 
 export interface MapSceneCallbacks {
@@ -207,6 +207,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.addProvinceLabels(world);
     this.addSettlementLabels(world);
     this.drawSettlementResourceIcons(world);
+    this.drawSettlementAndArmyMarkers(world);
     this.drawBorders(world);
     void this.loadModernAdminBoundaries(world);
 
@@ -228,25 +229,7 @@ export class StrategicMapScene extends Phaser.Scene {
       const projected = projectGeoPoint(anchor.lon, anchor.lat);
       const x = projected.x;
       const y = projected.y - 18;
-      const settlement = SETTLEMENTS_BY_PROVINCE[province.id]?.find((item) => item.kind === 'citadel');
-      const marker = this.add.graphics();
       const size = province.isCapital ? 12 : province.fortLevel >= 2 ? 9 : 7;
-      marker.fillStyle(province.isCapital ? 0x9b3b25 : 0x6d5637, 1);
-      marker.lineStyle(2, 0xf5e5bd, 1);
-      marker.fillRect(x - size, y - size, size * 2, size * 2);
-      marker.strokeRect(x - size, y - size, size * 2, size * 2);
-      marker.fillStyle(0xf5e5bd, 1);
-      marker.fillRect(x - 2, y - size - 5, 4, 5);
-      marker.setDepth(7);
-      world.add(marker);
-      if (settlement) {
-        const label = this.add.text(x, y - size - 8, province.isCapital ? '♛' : '▣', {
-          fontFamily: 'Arial, Tahoma, sans-serif', fontSize: province.isCapital ? '18px' : '13px',
-          color: province.isCapital ? '#8b2f1d' : '#59442d', stroke: '#f3e7c9', strokeThickness: 3,
-        }).setOrigin(0.5).setResolution(2);
-        label.setDepth(7);
-        world.add(label);
-      }
       const population = state.provinceEconomy?.[province.id]?.population ?? 0;
       if (population > 0) {
         const popLabel = this.add.text(x, y + size + 15, Math.round(population).toLocaleString('vi-VN') + 'k dân', {
@@ -721,7 +704,6 @@ export class StrategicMapScene extends Phaser.Scene {
   /** Gameplay symbols for settlements, resources and ports. Only named provincial/capital seats
    * are treated as historically grounded; local markets, villages, mines and ports are simulation markers. */
   private drawSettlementResourceIcons(world: Phaser.GameObjects.Container): void {
-    const portProvinces = new Set(['qinhou', 'thanglong', 'thanhhoa', 'hue', 'quangnam', 'vijaya', 'kauthara', 'panduranga', 'mekong_delta', 'angkor']);
     for (const province of PROVINCES) {
       const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
       if (!anchor) continue;
@@ -762,7 +744,7 @@ export class StrategicMapScene extends Phaser.Scene {
         this.resourceIconPool.push(marker);
       });
 
-      if (portProvinces.has(province.id)) {
+      if (PORTS_BY_PROVINCE[province.id]) {
         const port = this.add.text(point.x - 31, point.y - 8, '⚓', {
           fontFamily: 'Arial, sans-serif', fontSize: '14px',
           backgroundColor: '#e2eee9dd', padding: { x: 2, y: 1 },
