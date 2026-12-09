@@ -60,6 +60,8 @@ export class StrategicMapScene extends Phaser.Scene {
   private resourceIconPool: Phaser.GameObjects.Text[] = [];
   private portIconPool: Phaser.GameObjects.Text[] = [];
   private administrativeLabelPool: Phaser.GameObjects.Text[] = [];
+  private realmLabelPool: Phaser.GameObjects.Text[] = [];
+  private ownershipSignature = '';
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private nationalBorderGraphics: Phaser.GameObjects.Graphics | null = null;
@@ -101,6 +103,8 @@ export class StrategicMapScene extends Phaser.Scene {
     this.resourceIconPool = [];
     this.portIconPool = [];
     this.administrativeLabelPool = [];
+    this.realmLabelPool = [];
+    this.ownershipSignature = '';
     this.terrainContainer = null;
     this.borderGraphics = null;
     this.nationalBorderGraphics = null;
@@ -175,7 +179,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
     this.drawBorders();
     this.addProvinceLabels();
-    this.addRealmLabels();
+    this.refreshRealmLabels();
     this.addSettlementLabels();
     this.addSettlementMarkers();
     this.drawCompassRose();
@@ -253,29 +257,41 @@ export class StrategicMapScene extends Phaser.Scene {
   }
 
   private drawBorders(): void {
-    const provinceGraphics = this.add.graphics().setDepth(5);
-    const nationalGraphics = this.add.graphics().setDepth(6);
+    if (!this.borderGraphics) {
+      this.borderGraphics = this.add.graphics().setDepth(5);
+      this.nationalBorderGraphics = this.add.graphics().setDepth(6);
+      this.worldContainer.add([this.borderGraphics, this.nationalBorderGraphics]);
+    }
+
+    const provinceGraphics = this.borderGraphics;
+    const nationalGraphics = this.nationalBorderGraphics;
+    if (!provinceGraphics || !nationalGraphics) return;
+    provinceGraphics.clear();
+    nationalGraphics.clear();
+
+    const state = this.cfg.getState();
+    const ownerOf = (province: Province): NationId => state.provinceOwners[province.id] ?? province.owner;
     const edges = new Map<string, EdgeRecord>();
 
     for (const province of PROVINCES) {
+      const owner = ownerOf(province);
       for (let index = 0; index < province.polygon.length; index += 1) {
         const a = province.polygon[index];
         const b = province.polygon[(index + 1) % province.polygon.length];
         const key = edgeKey(a, b);
         const existing = edges.get(key);
         if (existing) {
-          existing.owners.add(province.owner);
+          existing.owners.add(owner);
           existing.occurrences += 1;
         } else {
-          edges.set(key, { a, b, owners: new Set([province.owner]), occurrences: 1 });
+          edges.set(key, { a, b, owners: new Set([owner]), occurrences: 1 });
         }
       }
     }
 
     for (const edge of edges.values()) {
-      // A one-sided edge is on the outside of a realm; an edge shared by
-      // different owners is an international frontier. Both need the stronger
-      // stroke. Edges shared by same-owner provinces remain internal borders.
+      // Recompute frontiers from live ownership so conquered provinces do not
+      // keep the old national border styling.
       if (edge.occurrences === 1 || edge.owners.size > 1) {
         nationalGraphics.lineStyle(3.2, 0x3d3023, 0.92);
         this.drawLine(nationalGraphics, [edge.a, edge.b]);
@@ -285,9 +301,9 @@ export class StrategicMapScene extends Phaser.Scene {
       }
     }
 
-    this.borderGraphics = provinceGraphics;
-    this.nationalBorderGraphics = nationalGraphics;
-    this.worldContainer.add([provinceGraphics, nationalGraphics]);
+    this.ownershipSignature = PROVINCES
+      .map((province) => ownerOf(province))
+      .join('|');
   }
 
   private addProvinceLabels(): void {
@@ -301,29 +317,55 @@ export class StrategicMapScene extends Phaser.Scene {
     }
   }
 
-  private addRealmLabels(): void {
+  private refreshRealmLabels(): void {
+    this.realmLabelPool.forEach((label) => label.destroy());
+    this.realmLabelPool = [];
+
+    const state = this.cfg.getState();
     const groups = new Map<NationId, Province[]>();
     for (const province of PROVINCES) {
-      const list = groups.get(province.owner) ?? [];
+      // Ignore off-canvas locator records such as Beijing: they exist for
+      // diplomacy/AI, not as a visible map region.
+      const { x, y } = province.center;
+      if (x < 0 || y < 0 || x > MAP_WIDTH || y > MAP_HEIGHT) continue;
+      const owner = state.provinceOwners[province.id] ?? province.owner;
+      const list = groups.get(owner) ?? [];
       list.push(province);
-      groups.set(province.owner, list);
+      groups.set(owner, list);
     }
+
     for (const [nation, provinces] of groups) {
-      const center = provinces.reduce((sum, province) => ({ x: sum.x + province.center.x, y: sum.y + province.center.y }), { x: 0, y: 0 });
+      const center = provinces.reduce(
+        (sum, province) => ({ x: sum.x + province.center.x, y: sum.y + province.center.y }),
+        { x: 0, y: 0 },
+      );
       center.x /= provinces.length;
       center.y /= provinces.length;
       const label = this.add.text(center.x, center.y - 42, NATION_LABEL[nation], {
-        fontFamily: 'Georgia, serif', fontSize: nation === 'minh' ? '20px' : '18px', fontStyle: 'bold',
-        color: '#f7ecd0', backgroundColor: '#344638dd', padding: { x: 7, y: 4 }, stroke: '#18251e', strokeThickness: 3,
+        fontFamily: 'Georgia, serif',
+        fontSize: nation === 'minh' ? '20px' : '18px',
+        fontStyle: 'bold',
+        color: '#f7ecd0',
+        backgroundColor: '#344638dd',
+        padding: { x: 7, y: 4 },
+        stroke: '#18251e',
+        strokeThickness: 3,
       }).setOrigin(0.5).setDepth(9).setResolution(2);
       this.worldContainer.add(label);
-      this.labelPool.push(label);
+      this.realmLabelPool.push(label);
     }
+
     const seaLabel = this.add.text(MAP_WIDTH * 0.84, MAP_HEIGHT * 0.55, 'BIỂN ĐÔNG', {
-      fontFamily: 'Georgia, serif', fontSize: '22px', fontStyle: 'italic', color: '#e3eee5', stroke: '#527783', strokeThickness: 3,
+      fontFamily: 'Georgia, serif',
+      fontSize: '22px',
+      fontStyle: 'italic',
+      color: '#e3eee5',
+      stroke: '#527783',
+      strokeThickness: 3,
     }).setOrigin(0.5).setAngle(-8).setDepth(2).setResolution(2);
     this.worldContainer.add(seaLabel);
-    this.labelPool.push(seaLabel);
+    this.realmLabelPool.push(seaLabel);
+    this.realmLabelPool.forEach((label) => label.setVisible(this.layers.labels));
   }
 
   private addSettlementLabels(): void {
@@ -454,6 +496,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private refreshDetail(zoom: number): void {
     this.labelPool.forEach((label) => label.setVisible(this.layers.labels));
+    this.realmLabelPool.forEach((label) => label.setVisible(this.layers.labels));
     this.administrativeLabelPool.forEach((label) => label.setVisible(this.layers.labels));
     this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && zoom >= minZoom));
     this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && zoom >= 0.55));
@@ -463,7 +506,16 @@ export class StrategicMapScene extends Phaser.Scene {
 
   /** Refresh dynamic ownership/order overlays after the React game state changes. */
   refreshState(): void {
-    if (this.mapReady) this.redrawProvinces();
+    if (!this.mapReady) return;
+    this.redrawProvinces();
+    const state = this.cfg.getState();
+    const signature = PROVINCES
+      .map((province) => state.provinceOwners[province.id] ?? province.owner)
+      .join('|');
+    if (signature !== this.ownershipSignature) {
+      this.drawBorders();
+      this.refreshRealmLabels();
+    }
   }
 
   redrawProvinces(): void {
