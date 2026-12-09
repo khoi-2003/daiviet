@@ -111,8 +111,14 @@ export class StrategicMapScene extends Phaser.Scene {
 
   preload(): void {
     this.makeParchmentTexture();
-    // Load the exact historical map artwork locally; do not depend on a remote terrain tile server.
+    // Load the campaign board from Vite's public directory. Report failures explicitly
+    // instead of silently leaving the player with only the legacy vector polygons.
     this.load.image(this.terrainBaseKey, '/assets/maps/dai-viet-1428.webp');
+    this.load.on('loaderror', (file: Phaser.Loader.File) => {
+      if (file.key === this.terrainBaseKey) {
+        console.error('[StrategicMap] Không tải được ảnh bản đồ chính:', file.src);
+      }
+    });
   }
 
   private makeParchmentTexture(): void {
@@ -160,9 +166,13 @@ export class StrategicMapScene extends Phaser.Scene {
     if (this.textures.exists(this.terrainBaseKey)) {
       this.terrainBaseImage = this.add.image(0, 0, this.terrainBaseKey).setOrigin(0);
       this.terrainBaseImage.setDisplaySize(MAP_WIDTH, MAP_HEIGHT);
+      this.terrainBaseImage.setDepth(-100);
+      this.terrainBaseImage.setVisible(true);
       world.add(this.terrainBaseImage);
     } else {
+      console.error('[StrategicMap] Thiếu texture bản đồ chính; đang hiển thị nền dự phòng. Kiểm tra public/assets/maps/dai-viet-1428.webp');
       const fallback = this.add.image(0, 0, this.paperTextureKey).setOrigin(0).setDisplaySize(MAP_WIDTH, MAP_HEIGHT);
+      fallback.setDepth(-100);
       world.add(fallback);
     }
 
@@ -644,7 +654,9 @@ export class StrategicMapScene extends Phaser.Scene {
     // Province fills are gameplay information, not decorative border lines.
     // Keep them visible when the player switches off the border overlay.
     this.terrainContainer?.setVisible(this.layers.terrain);
-    this.terrainBaseImage?.setVisible(this.layers.terrain);
+    // The campaign artwork is the permanent board background. The terrain toggle
+    // controls only optional terrain overlays; it must never hide the map itself.
+    this.terrainBaseImage?.setVisible(true);
     // Repaint geographic province outlines immediately; their stroke alpha is
     // controlled by the border-layer toggle.
     this.redrawProvinces();
