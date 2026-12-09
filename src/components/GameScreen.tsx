@@ -7,7 +7,7 @@ import BattleScreen from './BattleScreen';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID, MAP_WIDTH, MAP_HEIGHT } from '@/game/data/nations';
 import historicalRegions1428 from '@/game/data/historicalRegions1428.json';
 import historicalRegionsLeThanhTong from '@/game/data/historicalRegionsLeThanhTong.json';
-import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
+import { PORTS_BY_PROVINCE, RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
 import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision, interactWithMinister, interactWithGovernor, resolveSocialCrisis } from '@/game/systems/governance';
 import { computeEconomy } from '@/game/systems/economy';
@@ -1022,6 +1022,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     </div>
                   ))}
                 </div>
+                {PORTS_BY_PROVINCE[provinceInfo.province.id] && (
+                  <div className="mt-2 rounded bg-[#e4eee9] px-2 py-2">
+                    <p className="text-xs font-semibold">⚓ {PORTS_BY_PROVINCE[provinceInfo.province.id].name}</p>
+                    <p className="text-[10px] text-[#53695f]">{PORTS_BY_PROVINCE[provinceInfo.province.id].note}</p>
+                    {PORTS_BY_PROVINCE[provinceInfo.province.id].evidence === 'gameplay-placeholder' && <p className="text-[9px] italic text-[#8a7355]">Bến/cảng mô phỏng phục vụ gameplay.</p>}
+                  </div>
+                )}
                 <p className="mt-2 text-xs font-semibold">Tài nguyên và sản vật tiềm năng</p>
                 {(RESOURCES_BY_PROVINCE[provinceInfo.province.id] ?? []).map((resource) => <p key={resource.name} className="mt-1 text-[10px] text-[#6b543c]">• {resource.name} ({resource.abundance === 'high' ? 'cao' : resource.abundance === 'medium' ? 'vừa' : 'thấp'}) — {resource.note}</p>)}
               </section>
