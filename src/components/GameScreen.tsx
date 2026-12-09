@@ -36,6 +36,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [leftTab, setLeftTab] = useState<LeftTab>('nation');
   const [activePanel, setActivePanel] = useState<LeftTab | null>(null);
   const [movementMode, setMovementMode] = useState(false);
+  const [showProvinceInspector, setShowProvinceInspector] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [showSaveInput, setShowSaveInput] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -274,12 +275,15 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
 
   const handleMapProvinceClick = (provinceId: string) => {
     if (movementMode && selectedProvinceId && provinceId !== selectedProvinceId) {
-      handleMoveArmy(provinceId);
+      const moved = handleMoveArmy(provinceId);
       setMovementMode(false);
+      if (moved) setSelectedProvinceId(provinceId);
+      setShowProvinceInspector(true);
       return;
     }
     setMovementMode(false);
     setSelectedProvinceId(provinceId);
+    setShowProvinceInspector(true);
   };
 
   const handleAttack = (fromProvinceId: string) => {
@@ -1052,9 +1056,9 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           )}
         </main>
 
-        {provinceInfo && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={() => { setSelectedProvinceId(null); setMovementMode(false); }}>
+        {showProvinceInspector && provinceInfo && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={() => { setShowProvinceInspector(false); setMovementMode(false); }}>
         <aside onClick={(event) => event.stopPropagation()} className="relative flex w-[min(94vw,680px)] max-h-[88vh] flex-col overflow-y-auto rounded-xl border-2 border-[#9b835e] bg-[#e6d8b5] p-4 text-sm shadow-2xl">
-          <div className="mb-3 flex items-center justify-between border-b border-[#c4ab7a] pb-2"><div><p className="text-[10px] uppercase tracking-widest text-[#8a7355]">Thanh tra địa phương</p><h2 className="font-semibold text-xl">Thông tin tỉnh · {provinceInfo.province.name}</h2></div><button onClick={() => { setSelectedProvinceId(null); setMovementMode(false); }} className="rounded px-3 py-1 text-xl hover:bg-[#d8c79c]" aria-label="Đóng">×</button></div>
+          <div className="mb-3 flex items-center justify-between border-b border-[#c4ab7a] pb-2"><div><p className="text-[10px] uppercase tracking-widest text-[#8a7355]">Thanh tra địa phương</p><h2 className="font-semibold text-xl">Thông tin tỉnh · {provinceInfo.province.name}</h2></div><button onClick={() => { setShowProvinceInspector(false); setMovementMode(false); }} className="rounded px-3 py-1 text-xl hover:bg-[#d8c79c]" aria-label="Đóng">×</button></div>
           {provinceInfo ? (
             <div className="space-y-3">
               <div className="rounded border-2 p-3" style={{ borderColor: provinceInfo.ownerColor }}>
@@ -1150,7 +1154,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               {provinceInfo.isPlayerOwned && (
                 <section className="rounded border border-[#9eaf83] bg-[#edf0df] p-3">
                   <p className="font-semibold mb-1">Quân đồn trú: {(state.provinceArmies[provinceInfo.province.id] ?? 0).toFixed(1)} nghìn</p>
-                  <button onClick={() => setMovementMode(true)} className="mb-3 w-full rounded bg-[#526d45] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3d5635]">Chọn đích di chuyển trực tiếp trên bản đồ</button>
+                  <button onClick={() => { setMovementMode(true); setShowProvinceInspector(false); }} className="mb-3 w-full rounded bg-[#526d45] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3d5635]">Chọn đích di chuyển trực tiếp trên bản đồ</button>
                   {movementMode && <p className="mb-2 rounded border border-[#9eaf83] bg-white/70 p-2 text-xs font-semibold text-[#3d5635]">Đang chọn đường hành quân: hãy bấm một tỉnh liền kề trên bản đồ để điều quân từ tỉnh này.</p>}
                   <label className="block text-xs text-[#6b543c] mb-1" htmlFor="movement-amount">Số quân muốn điều chuyển (nghìn)</label>
                   <input
