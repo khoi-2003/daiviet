@@ -699,7 +699,10 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private refreshMapDetail(zoom: number): void {
     this.detailPool.forEach(({ label, minZoom }) => label.setVisible(zoom >= minZoom));
-    this.labelPool.forEach((label) => label.setVisible(this.layers.labels && zoom < 2.15));
+    const labelsVisible = this.layers.labels && zoom < 2.15;
+    this.labelPool.forEach((label) => label.setVisible(labelsVisible));
+    this.administrativeEraLabelPool.forEach((label) => label.setVisible(labelsVisible));
+    this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && zoom >= minZoom));
   }
 
   private drawBorders(world: Phaser.GameObjects.Container): void {
@@ -723,10 +726,14 @@ export class StrategicMapScene extends Phaser.Scene {
 
   setLayers(next: Partial<{ labels: boolean; borders: boolean; terrain: boolean }>): void {
     this.layers = { ...this.layers, ...next };
-    this.labelPool.forEach((l) => l.setVisible(this.layers.labels && this.cameras.main.zoom < 2.15));
+    const labelsVisible = this.layers.labels && this.cameras.main.zoom < 2.15;
+    this.labelPool.forEach((label) => label.setVisible(labelsVisible));
+    this.administrativeEraLabelPool.forEach((label) => label.setVisible(labelsVisible));
+    this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && this.cameras.main.zoom >= minZoom));
     this.borderGraphics?.setVisible(this.layers.borders);
     this.adminBoundaryGraphics?.setVisible(this.layers.borders);
-    this.geographicProvinceRenders.forEach((render) => render.graphics.setVisible(this.layers.borders));
+    // Province fills are gameplay information, not decorative border lines.
+    // Keep them visible when the player switches off the border overlay.
     this.terrainContainer?.setVisible(this.layers.terrain);
     this.terrainBaseImage?.setVisible(this.layers.terrain);
   }
@@ -857,7 +864,11 @@ export class StrategicMapScene extends Phaser.Scene {
       const graphics = render.graphics;
       graphics.clear();
       graphics.fillStyle(tint, selected ? 0.48 : hovered ? 0.3 : 0.14);
-      graphics.lineStyle(selected ? 3.5 : 1.25, selected ? PALETTE.selected : render.borderColor, selected ? 1 : 0.9);
+      graphics.lineStyle(
+        selected ? 3.5 : 1.25,
+        selected ? PALETTE.selected : render.borderColor,
+        selected ? 1 : this.layers.borders ? 0.9 : 0,
+      );
       graphics.beginPath();
       render.points.forEach((point, index) => index === 0 ? graphics.moveTo(point.x, point.y) : graphics.lineTo(point.x, point.y));
       graphics.closePath();
