@@ -642,6 +642,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="flex justify-between"><span>Quân phí</span><b>-{economy.copperUpkeep.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between"><span>Hành chính địa phương</span><b>-{economy.administrationCost.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between"><span>Giao thương cảng, bến</span><b>+{economy.portTradeIncome.toFixed(1)} đồng</b></div>
+                    <div className="flex justify-between"><span>Hàng hóa lưu thông theo đường bộ, sông</span><b>+{economy.tradeGoodsIncome.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between border-t border-[#d0bd96] pt-1 font-bold"><span>Thặng dư tiền đồng</span><b>{economy.netCopper >= 0 ? '+' : ''}{economy.netCopper.toFixed(1)}</b></div>
                     <div className="flex justify-between"><span>Lúa sản xuất</span><b>+{economy.riceIncome.toFixed(1)}</b></div>
                     <div className="flex justify-between"><span>Lương quân đội và thủy quân</span><b>-{economy.riceConsumption.toFixed(1)}</b></div>
@@ -661,7 +662,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                           <span>Gỗ: {entry.woodProduction.toFixed(1)}</span><span>Sắt: {entry.ironProduction.toFixed(1)}</span>
                           <span>Ngựa: {entry.horseProduction.toFixed(2)}</span><span>Vải: {entry.clothProduction.toFixed(1)}</span>
                           <span>Thủy sản: {entry.fishProduction.toFixed(1)}</span>
-                          <span>Bạc khai khoáng: {entry.silverProduction.toFixed(2)}</span><span>Thương cảng: {entry.portTradeIncome.toFixed(1)} đồng</span>
+                          <span>Bạc khai khoáng: {entry.silverProduction.toFixed(2)}</span><span>Thương cảng: {entry.portTradeIncome.toFixed(1)} đồng</span><span>Tiếp cận thương mại: {(entry.tradeAccess * 100).toFixed(0)}%</span><span>Hàng hóa vận chuyển: {entry.tradeGoodsIncome.toFixed(1)} đồng</span>
                         </div>
                       </div>;
                     })}
