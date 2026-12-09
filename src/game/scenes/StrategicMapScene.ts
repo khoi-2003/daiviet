@@ -424,6 +424,32 @@ export class StrategicMapScene extends Phaser.Scene {
       this.adminBoundaryGraphics = graphics;
       world.add(graphics);
 
+      // Strategic region names are positioned with the same geographic projection
+      // as the real ADM1 polygons, rather than the retired schematic coordinates.
+      const labelOffsets: Record<string, { x: number; y: number }> = {
+        dienlac: { x: -12, y: -12 }, qinhou: { x: 20, y: 2 }, cao_bang: { x: -12, y: -18 },
+        thanglong: { x: 0, y: 23 }, thainguyen: { x: 24, y: -5 }, thanhhoa: { x: -10, y: 18 },
+        hue: { x: -20, y: 15 }, quangnam: { x: 20, y: 10 }, ai_lao: { x: -22, y: 0 },
+        vijaya: { x: 18, y: 0 }, kauthara: { x: 20, y: 0 }, panduranga: { x: 20, y: 0 },
+        angkor: { x: -10, y: 18 }, tonle_sap: { x: 18, y: -15 }, mekong_delta: { x: 20, y: 16 },
+        luangprabang: { x: -20, y: -12 }, vientiane: { x: -20, y: 15 }, lanxang_highlands: { x: -20, y: -10 },
+        yunnan: { x: -15, y: -10 }, guizhou: { x: -15, y: -10 }, beijing: { x: 0, y: 0 },
+      };
+      for (const province of PROVINCES) {
+        const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+        if (!anchor || province.id === 'beijing') continue;
+        const point = project(anchor.lon, anchor.lat);
+        const offset = labelOffsets[province.id] ?? { x: 0, y: 14 };
+        const label = this.add.text(point.x + offset.x, point.y + offset.y, province.name, {
+          fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '11px', fontStyle: 'bold',
+          color: '#2c3025', backgroundColor: '#f3e8cecc', padding: { x: 3, y: 2 },
+          stroke: '#f3e8ce', strokeThickness: 2,
+        }).setOrigin(0.5).setResolution(2);
+        label.setDepth(7);
+        label.setVisible(this.layers.labels);
+        world.add(label);
+        this.labelPool.push(label);
+      }
       // Historical five-circuit labels are approximate map anchors, not asserted
       // survey coordinates or reconstructed polygon borders.
       const circuitLabels = [
