@@ -88,6 +88,16 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const selectedProvinceBuildings = selectedProvinceId ? (state.provinceBuildings?.[selectedProvinceId] ?? []) : [];
   const selectedConstruction = selectedProvinceId ? state.provinceConstruction?.[selectedProvinceId] : undefined;
 
+  const administrativeEra = state.currentYear < 1466
+    ? { title: '5 đạo thời Lê Thái Tổ', detail: 'Đông đạo · Bắc đạo · Tây đạo · Nam đạo · Hải Tây đạo', status: '1428–1465' }
+    : state.currentYear < 1469
+      ? { title: '12 đạo thừa tuyên', detail: 'Cải cách năm 1466; phủ Trung Đô được ghi riêng', status: '1466–1468' }
+      : state.currentYear < 1471
+        ? { title: '12 thừa tuyên sau định bản đồ', detail: '1469 đổi tên một số đạo; bỏ cấp lộ/trấn trong hệ thống mới', status: '1469–1470' }
+        : state.currentYear < 1490
+          ? { title: '13 thừa tuyên', detail: 'Năm 1471 lập thêm thừa tuyên Quảng Nam', status: '1471–1489' }
+          : { title: '13 xứ thừa tuyên thời Hồng Đức', detail: 'Mốc bản đồ 1490; khác hệ thống 5 đạo năm 1428', status: 'Từ 1490' };
+
   const ownedProvinces = PROVINCES.filter((p) => state.provinceOwners[p.id] === state.playerNation);
 
   const flash = (msg: string) => {
@@ -842,6 +852,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             overlay={mapOverlay}
             focusProvinceId={mapFocusProvinceId}
           />
+          <div className="absolute top-3 left-1/2 z-10 w-[min(460px,calc(100%-9rem))] -translate-x-1/2 rounded-lg border border-[#9b835e] bg-[#f4ead3]/95 px-3 py-2 text-center shadow-lg pointer-events-none">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-[9px] font-bold tracking-widest text-[#806b4b]">MỐC HÀNH CHÍNH · {administrativeEra.status}</span>
+              <span className="rounded bg-[#526d45] px-2 py-0.5 text-[10px] font-semibold text-white">{administrativeEra.title}</span>
+            </div>
+            <p className="mt-1 text-[10px] text-[#5b4931]">{administrativeEra.detail}</p>
+            <p className="mt-1 text-[9px] font-semibold text-[#9a4a2d]">Ranh giới polygon hiện tại chỉ là tham chiếu địa lý, chưa phải địa giới lịch sử phục dựng.</p>
+          </div>
           <div className="absolute top-3 left-3 z-10">
             <button
               onClick={() => setShowLayerMenu((open) => !open)}
