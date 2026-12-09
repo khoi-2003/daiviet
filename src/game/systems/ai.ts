@@ -1,6 +1,6 @@
 import { PROVINCE_BY_ID } from '../data/nations';
 import { areAtWar, provincesOf } from './state';
-import { computeStrength, declareWar, makePeace, resolveBattle, beginSiege, moveArmy } from './military';
+import { computeStrength, declareWar, makePeace, resolveBattle, beginSiege, moveArmy, findProvinceRoute } from './military';
 import { improveRelations, listRelations } from './diplomacy';
 import { recruitArmy } from './recruitment';
 import { computeEconomy } from './economy';
@@ -380,11 +380,7 @@ export function runAiTurn(state: GameState, nation: NationId): void {
         }))
         .filter((id) => (state.provinceArmies[id] ?? 0) >= 9)
         .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
-      const donor = rearDonors.find((id) => {
-        const routeLength = Math.abs((PROVINCE_BY_ID[id]?.center.x ?? 0) - (PROVINCE_BY_ID[frontId]?.center.x ?? 0))
-          + Math.abs((PROVINCE_BY_ID[id]?.center.y ?? 0) - (PROVINCE_BY_ID[frontId]?.center.y ?? 0));
-        return routeLength >= 0 && state.provinceOwners[id] === nation;
-      });
+      const donor = rearDonors.find((id) => findProvinceRoute(state, nation, id, frontId) !== null);
       if (donor && frontForce < Math.max(12, targetForce * 1.35)) {
         const reserve = state.provinceArmies[donor] ?? 0;
         const reinforcement = Math.min(reserve - 3, Math.max(3, Math.min(12, targetForce * 0.45)));
