@@ -472,7 +472,12 @@ export class StrategicMapScene extends Phaser.Scene {
     }
   }
 
-  setOverlay(overlay: 'nation' | 'terrain' | 'order'): void {\n    this.overlay = overlay;\n    this.redrawProvinces();\n  }\n\n  setSelected(provinceId: string | null): void {
+  setOverlay(overlay: 'nation' | 'terrain' | 'order'): void {
+    this.overlay = overlay;
+    this.redrawProvinces();
+  }
+
+  setSelected(provinceId: string | null): void {
     this.selectedId = provinceId;
     this.redrawProvinces();
   }
