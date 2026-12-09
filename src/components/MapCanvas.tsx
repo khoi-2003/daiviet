@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createGame } from '@/game/phaserGame';
-import type { PhaserHandle } from '@/game/phaserGame';
-import type { MapSceneCallbacks } from '@/game/scenes/StrategicMapScene';
+import type { PointerEvent, WheelEvent } from 'react';
 import type { GameState } from '@/game/types';
 import { MAP_HEIGHT, MAP_WIDTH, MOUNTAINS, PROVINCES, RIVERS, SEA_AREA } from '@/game/data/nations';
 import { SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
@@ -20,35 +18,11 @@ const terrainColors: Record<string, string> = { plains: '#8eaa69', hills: '#b49a
 const formatThousands = (value: number) => value >= 1000 ? (value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'M' : Math.round(value) + 'k';
 
 export default function MapCanvas({ getState, onProvinceClick, selectedProvinceId, layers, overlay, focusProvinceId }: Props) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const handleRef = useRef<PhaserHandle | null>(null);
-  const clickRef = useRef(onProvinceClick);
-  const selectedRef = useRef(selectedProvinceId);
   const dragRef = useRef<{ x: number; y: number; viewX: number; viewY: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   const [view, setView] = useState({ x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT });
   const [dragging, setDragging] = useState(false);
-  clickRef.current = onProvinceClick;
-  selectedRef.current = selectedProvinceId;
   const state = getState();
-
-  useEffect(() => {
-    if (!containerRef.current || handleRef.current) return;
-    const callbacks: MapSceneCallbacks = { onProvinceClick: (id) => clickRef.current(id), onProvinceHover: () => {} };
-    const host = containerRef.current;
-    host.style.position = 'absolute'; host.style.inset = '0'; host.style.width = '100%'; host.style.height = '100%';
-    handleRef.current = createGame(host, getState, callbacks);
-    const canvas = handleRef.current.game.canvas;
-    canvas.style.display = 'block'; canvas.style.width = '100%'; canvas.style.height = '100%';
-    canvas.style.position = 'absolute'; canvas.style.inset = '0';
-    // The React SVG layer above is the reliable visible map; Phaser remains available for its camera and future effects.
-    canvas.style.opacity = '0';
-    return () => { handleRef.current?.destroy(); handleRef.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => { handleRef.current?.scene?.setSelected(selectedProvinceId); }, [selectedProvinceId]);
-  useEffect(() => { handleRef.current?.scene?.setLayers(layers); }, [layers]);
-  useEffect(() => { handleRef.current?.scene?.setOverlay(overlay); }, [overlay]);
   useEffect(() => {
     if (!focusProvinceId) return;
     const province = PROVINCES.find((item) => item.id === focusProvinceId);
@@ -57,11 +31,9 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
       const height = Math.min(MAP_HEIGHT, view.height);
       setView({ x: Math.max(0, Math.min(MAP_WIDTH - width, province.center.x - width / 2)), y: Math.max(0, Math.min(MAP_HEIGHT - height, province.center.y - height / 2)), width, height });
     }
-    handleRef.current?.scene?.centerOn(focusProvinceId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusProvinceId]);
 
-  const handleWheel = (event: React.WheelEvent<SVGSVGElement>) => {
+  const handleWheel = (event: WheelEvent<SVGSVGElement>) => {
     event.preventDefault();
     const factor = event.deltaY > 0 ? 1.15 : 0.87;
     setView((old) => {
@@ -72,23 +44,22 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
       return { x, y, width, height };
     });
   };
-  const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
+  const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
     dragRef.current = { x: event.clientX, y: event.clientY, viewX: view.x, viewY: view.y, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
-  const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const drag = dragRef.current;
     if (!drag || !(event.buttons & 1)) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const dx = (event.clientX - drag.x) * view.width / rect.width;
     const dy = (event.clientY - drag.y) * view.height / rect.height;
-    if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; setDragging(true); }
+    if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; suppressClickRef.current = true; setDragging(true); }
     if (drag.moved) setView((old) => ({ ...old, x: Math.max(0, Math.min(MAP_WIDTH - old.width, drag.viewX - dx)), y: Math.max(0, Math.min(MAP_HEIGHT - old.height, drag.viewY - dy)) }));
   };
   const handlePointerUp = () => { dragRef.current = null; setDragging(false); };
 
   return <div className="absolute inset-0 h-full w-full min-h-[320px] min-w-[320px] overflow-hidden bg-[#cdbf9a]" style={{ minHeight: 320 }}>
-    <div ref={containerRef} className="absolute inset-0" />
     <svg viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-0 z-[2] h-full w-full select-none" role="img" aria-label="Bản đồ chiến lược Đại Việt và các nước lân bang" onWheel={handleWheel} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} style={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}>
       <rect x="0" y="0" width={MAP_WIDTH} height={MAP_HEIGHT} fill="#e6d8b5" />
       <polygon points={SEA_AREA.polygon.map(p => p.x + ',' + p.y).join(' ')} fill="#9bb8b8" stroke="#5d8b91" strokeWidth="5" />
@@ -100,7 +71,7 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
         const population = state.provinceEconomy?.[province.id]?.population ?? 0;
         const army = state.provinceArmies[province.id] ?? 0;
         const settlement = SETTLEMENTS_BY_PROVINCE[province.id]?.find(item => item.kind === 'citadel');
-        return <g key={province.id} onClick={(event) => { if (dragRef.current?.moved) { event.stopPropagation(); return; } onProvinceClick(province.id); }} style={{ cursor: 'pointer' }}>
+        return <g key={province.id} onClick={(event) => { if (suppressClickRef.current) { suppressClickRef.current = false; event.stopPropagation(); return; } onProvinceClick(province.id); }} style={{ cursor: 'pointer' }}>
           <polygon points={province.polygon.map(p => p.x + ',' + p.y).join(' ')} fill={fill} fillOpacity="0.88" stroke={selected ? '#fff1a8' : '#554936'} strokeWidth={selected ? 8 : layers.borders ? 3 : 1.2} />
           {layers.labels && <text x={province.center.x} y={province.center.y + 5} textAnchor="middle" fontFamily="Arial, Tahoma, sans-serif" fontSize={Math.max(13, view.width / 95)} fontWeight="700" fill="#30291f" stroke="#f3e7c9" strokeWidth="4" paintOrder="stroke">{province.name}</text>}
           {province.isCapital && <text x={province.center.x} y={province.center.y - 22} textAnchor="middle" fontSize={Math.max(20, view.width / 70)} fill="#8b2f1d" stroke="#fff0c8" strokeWidth="4" paintOrder="stroke">♛</text>}
