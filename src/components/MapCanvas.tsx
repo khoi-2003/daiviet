@@ -25,6 +25,7 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
   const handleRef = useRef<PhaserHandle | null>(null);
   const clickRef = useRef(onProvinceClick);
   const selectedRef = useRef(selectedProvinceId);
+  const currentYear = getState().currentYear;
 
   clickRef.current = onProvinceClick;
   selectedRef.current = selectedProvinceId;
@@ -51,7 +52,7 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
   useEffect(() => {
     const scene = handleRef.current?.scene;
     if (scene) scene.setCurrentYear(getState().currentYear);
-  }, [getState().currentYear]);
+  }, [currentYear]);
 
   useEffect(() => {
     const scene = handleRef.current?.scene;
