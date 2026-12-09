@@ -96,6 +96,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleAdvanceMonth = () => {
+    const pendingEdicts = court?.pendingEdicts?.length ?? 0;
+    if (state.pendingCrisis || pendingEdicts > 0 || activeEvent) {
+      flash('Chưa thể sang tháng mới: hãy xử lý hết tấu chương, biến cố và sự kiện đang chờ.');
+      setActivePanel('court');
+      setLeftTab('court');
+      return;
+    }
     if (!beginAction()) return;
     // Work on a copy so React receives a new state reference and can re-render safely.
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
@@ -685,6 +692,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               <section className="space-y-3">
                 <div className="rounded border border-[#b49a69] bg-[#f7efd9] p-3">
                   <p className="font-semibold text-base">Lục bộ và phép trị nước</p>
+                  {player.researchProject && <div className="mt-2 rounded border border-[#8a9a61] bg-[#e5ead4] p-2 text-xs"><strong>Đang nghiên cứu:</strong> {TECHNOLOGIES.find(t => t.id === player.researchProject?.technologyId)?.name ?? player.researchProject.technologyId} · còn {player.researchProject.monthsRemaining}/{player.researchProject.monthsTotal} tháng</div>}
                   <p className="mt-1 text-xs text-[#6b543c]">Cây phát triển được mở dần theo thời cuộc. Các hạng mục dưới đây là mô hình gameplay dựa trên tiến trình cải cách Lê sơ, không khẳng định toàn bộ cơ cấu Lục bộ đã hoàn chỉnh ngay từ năm 1428.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-[10px]">
                     {[
@@ -713,11 +721,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     </div>
                     <div className="space-y-2">
                       {TECHNOLOGIES.filter(tech => tech.ministry === ministry).map(tech => {
-                        const level = state.technologies?.[tech.id] ?? 0;
+                        const level = player.technologies?.[tech.id] ?? state.technologies?.[tech.id] ?? 0;
                         const copperCost = 180 + level * 140;
                         const riceCost = 25 + level * 15;
                         const eraLocked = state.currentYear < tech.unlockYear;
-                        const prerequisiteLocked = tech.prerequisites?.some(id => (state.technologies?.[id] ?? 0) < 1) ?? false;
+                        const prerequisiteLocked = tech.prerequisites?.some(id => ((player.technologies?.[id] ?? state.technologies?.[id]) ?? 0) < 1) ?? false;
+                        const research = player.researchProject;
+                        const researchingThis = research?.technologyId === tech.id;
+                        const researchBusy = Boolean(research);
                         const locked = eraLocked || prerequisiteLocked;
                         const progress = level / tech.maxLevel * 100;
                         return <div key={tech.id} className="border-t border-[#d2c19a] pt-2">
@@ -732,15 +743,15 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                               <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-[#d8c9a8]">
                                 <div className="h-full bg-[#718653]" style={{width: `${progress}%`}} />
                               </div>
-                              <p className="mt-0.5 text-[10px] text-[#806b4b]">Cấp {level}/{tech.maxLevel} · {level >= tech.maxLevel ? 'Đã hoàn tất' : eraLocked ? `Chưa đến năm ${tech.unlockYear}` : prerequisiteLocked ? 'Thiếu nghiên cứu tiền đề' : `Kinh phí: ${copperCost} đồng, ${riceCost} lúa`}</p>
+                              <p className="mt-0.5 text-[10px] text-[#806b4b]">Cấp {level}/{tech.maxLevel} · {level >= tech.maxLevel ? 'Đã hoàn tất' : researchingThis ? `Đang nghiên cứu · còn ${research?.monthsRemaining} tháng` : researchBusy ? 'Đang chờ nghiên cứu khác hoàn thành' : eraLocked ? `Chưa đến năm ${tech.unlockYear}` : prerequisiteLocked ? 'Thiếu nghiên cứu tiền đề' : `Kinh phí: ${copperCost} đồng, ${riceCost} lúa`}</p>
                             </div>
-                            <button disabled={level >= tech.maxLevel || locked || player.resources.copperCash < copperCost || player.resources.rice < riceCost} onClick={() => {
+                            <button disabled={level >= tech.maxLevel || locked || researchBusy || player.resources.copperCash < copperCost || player.resources.rice < riceCost} onClick={() => {
                               const next = JSON.parse(JSON.stringify(state)) as GameState;
                               const result = researchTechnology(next, tech.id);
                               if (result.success) onStateChange(next);
                               flash(result.message);
                             }} className="shrink-0 rounded bg-[#6d7f4d] px-2 py-1 text-[10px] text-white disabled:cursor-not-allowed disabled:bg-[#b7aa8d]">
-                              {level >= tech.maxLevel ? 'Hoàn tất' : eraLocked ? 'Chưa mở' : prerequisiteLocked ? 'Khóa' : 'Nghiên cứu'}
+                              {level >= tech.maxLevel ? 'Hoàn tất' : researchingThis ? 'Đang nghiên cứu' : researchBusy ? 'Đang bận' : eraLocked ? 'Chưa mở' : prerequisiteLocked ? 'Khóa' : 'Nghiên cứu'}
                             </button>
                           </div>
                         </div>;
@@ -873,7 +884,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             </div>
             <div className="w-52 rounded-lg border-2 border-[#9b835e] bg-[#f4ead3]/95 p-2 shadow-xl">
               <div className="mb-1 flex items-center justify-between"><span className="text-[10px] font-bold tracking-wider text-[#715536]">ĐỊNH VỊ TOÀN CÕI</span><span className="text-[9px] text-[#8a7355]">Bấm để tới tỉnh</span></div>
-              <svg viewBox={"0 0 " + MAP_WIDTH + " " + MAP_HEIGHT} className="h-36 w-full rounded bg-[#d9cba9]" role="img" aria-label="Bản đồ thu nhỏ toàn cõi">
+              <svg viewBox={"0 0 " + MAP_WIDTH + " " + MAP_HEIGHT} preserveAspectRatio="xMidYMid meet" className="block h-36 w-full rounded border border-[#8e7957] bg-[#d9cba9]" role="img" aria-label="Bản đồ thu nhỏ toàn cõi">
                 {PROVINCES.map(province => {
                   const owner = state.provinceOwners[province.id];
                   const order = state.provinceAdministration?.[province.id]?.order ?? 50;
