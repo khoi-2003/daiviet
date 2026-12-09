@@ -138,7 +138,7 @@ export default function BattleScreen(props: Props) {
   const board = useMemo(() => makeBoard(width, height, props.fortLevel, battleTerrain, props.provinceId, plan), [width, height, props.fortLevel, battleTerrain, props.provinceId, scenarioId, props.currentMonth]);
   const createArmies = () => [
     ...makeArmy('player', props.playerForce, !props.playerIsAttacker, width, height, hasWater, Math.min(15, (props.technologies?.military_rites ?? 0) * 5) + Math.round((props.playerSupply - 50) * 0.22)),
-    ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater, 0),
+    ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater, Math.round((props.enemySupply - 50) * 0.22)),
   ];
   const [units, setUnits] = useState<Unit[]>(createArmies);
   const [structures, setStructures] = useState<Record<string, FieldStructure>>({});
