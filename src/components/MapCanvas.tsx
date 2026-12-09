@@ -53,5 +53,15 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
     if (scene) scene.setLayers(layers);
   }, [layers]);
 
+  useEffect(() => {
+    const scene = handleRef.current?.scene;
+    if (scene) scene.setOverlay(overlay);
+  }, [overlay]);
+
+  useEffect(() => {
+    if (!focusProvinceId) return;
+    handleRef.current?.scene?.centerOn(focusProvinceId);
+  }, [focusProvinceId]);
+
   return <div ref={containerRef} className="absolute inset-0 h-full w-full min-h-[320px] overflow-hidden bg-[#cdbf9a]" style={{ minWidth: 0 }} />;
 }
