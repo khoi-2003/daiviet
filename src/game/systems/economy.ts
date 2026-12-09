@@ -114,7 +114,16 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
   ns.resources.horses = (ns.resources.horses ?? 8) + report.horseIncome;
   ns.resources.cloth = (ns.resources.cloth ?? 20) + report.clothIncome;
   ns.resources.fish = (ns.resources.fish ?? 15) + report.fishIncome;
-  if (ns.resources.rice <= 0) ns.stability = Math.max(0, ns.stability - 2);
+  if (ns.resources.rice <= 0) {
+    ns.stability = Math.max(0, ns.stability - 2);
+    // A prolonged grain shortage damages local order and prosperity, not just the treasury.
+    for (const provinceId of provincesOf(state, nation)) {
+      const administration = state.provinceAdministration?.[provinceId];
+      if (!administration) continue;
+      administration.order = Math.max(0, administration.order - 0.35);
+      administration.prosperity = Math.max(0, administration.prosperity - 0.25);
+    }
+  }
   const policies = nation === state.playerNation ? state.ministryPolicies ?? {} : {};
   const stabilityPolicy = (policies.rites === 'village_education' ? 0.15 : 0) + (policies.justice === 'strict_law' ? 0.15 : 0);
   ns.stability = Math.min(100, ns.stability + stabilityPolicy);

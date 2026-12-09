@@ -1,5 +1,5 @@
 import { PROVINCE_BY_ID } from '../data/nations';
-import type { BuildingType, ConstructionProject, GameState } from '../types';
+import type { BuildingType, ConstructionProject, GameState, NationId } from '../types';
 
 export const BUILDING_DEFINITIONS: Record<BuildingType, {
   name: string;
@@ -56,12 +56,13 @@ export function getBuildingDuration(type: BuildingType, targetLevel: number): nu
   return BUILDING_DEFINITIONS[type].baseMonths + (targetLevel - 1) * 2;
 }
 
-export function buildProvinceBuilding(
+export function buildProvinceBuildingForNation(
   state: GameState,
+  nation: NationId,
   provinceId: string,
   type: BuildingType,
 ): { success: boolean; message: string } {
-  if (state.provinceOwners[provinceId] !== state.playerNation) {
+  if (state.provinceOwners[provinceId] !== nation) {
     return { success: false, message: 'Chỉ có thể xây dựng tại tỉnh thuộc quyền kiểm soát của bạn.' };
   }
 
@@ -86,7 +87,7 @@ export function buildProvinceBuilding(
   const copperCost = definition.baseCost * multiplier;
   const woodCost = definition.woodCost * multiplier;
   const ironCost = definition.ironCost * multiplier;
-  const treasury = state.nations[state.playerNation].resources;
+  const treasury = state.nations[nation].resources;
   if (treasury.copperCash < copperCost || (treasury.wood ?? 0) < woodCost || (treasury.iron ?? 0) < ironCost) {
     return { success: false, message: `Thiếu vật tư. Cần ${copperCost} đồng, ${woodCost} gỗ và ${ironCost} sắt.` };
   }
@@ -134,4 +135,13 @@ export function advanceConstruction(state: GameState): void {
     });
     delete projects[provinceId];
   }
+}
+
+/** Player-facing wrapper; AI uses the same construction rules and costs. */
+export function buildProvinceBuilding(
+  state: GameState,
+  provinceId: string,
+  type: BuildingType,
+): { success: boolean; message: string } {
+  return buildProvinceBuildingForNation(state, state.playerNation, provinceId, type);
 }
