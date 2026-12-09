@@ -112,3 +112,24 @@ export const RESOURCES_BY_PROVINCE: Record<string, ResourceDeposit[]> = Object.f
     return [province.id, resources];
   }),
 );
+
+
+export interface PortRecord {
+  name: string;
+  note: string;
+  evidence: 'regional-name' | 'gameplay-placeholder';
+}
+
+/** Indicative trade/river landing points for gameplay; not a claim that every site was a formal 1428 port. */
+export const PORTS_BY_PROVINCE: Record<string, PortRecord> = {
+  qinhou: { name: 'Bến Khâm Châu', note: 'Cửa ngõ ven biển và trao đổi hàng hóa khu vực', evidence: 'regional-name' },
+  thanglong: { name: 'Bến Đông Bộ Đầu', note: 'Bến sông phục vụ vận tải về kinh thành', evidence: 'regional-name' },
+  thanhhoa: { name: 'Bến cửa sông Mã', note: 'Điểm tập kết lương thực và thuyền vận tải', evidence: 'gameplay-placeholder' },
+  hue: { name: 'Bến Hóa Châu', note: 'Bến sông và cửa biển vùng Thuận Hóa', evidence: 'regional-name' },
+  quangnam: { name: 'Cảng ven biển Quảng Nam', note: 'Điểm giao thương ven biển mô phỏng', evidence: 'gameplay-placeholder' },
+  vijaya: { name: 'Cảng Thị Nại', note: 'Vùng cảng gắn với trung tâm Vijaya', evidence: 'regional-name' },
+  kauthara: { name: 'Cảng Kauthara', note: 'Điểm giao thương ven biển mô phỏng', evidence: 'regional-name' },
+  panduranga: { name: 'Cảng Panduranga', note: 'Điểm giao thương ven biển mô phỏng', evidence: 'regional-name' },
+  mekong_delta: { name: 'Cảng cửa sông Mê Kông', note: 'Bến thuyền và trao đổi đường thủy mô phỏng', evidence: 'gameplay-placeholder' },
+  angkor: { name: 'Bến hồ Tonle Sap', note: 'Đầu mối vận tải hồ và sông', evidence: 'gameplay-placeholder' },
+};
