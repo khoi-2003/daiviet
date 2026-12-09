@@ -10,18 +10,23 @@ export interface ProvinceSupplyReport {
   granaryLevel: number;
   roadLevel: number;
   dockLevel: number;
+  riceReserve: number;
+  riceCapacity: number;
 }
 
 /** Strategic approximation of local supply: ownership links, granaries and transport works. */
 export function getProvinceSupplyReadiness(state: GameState, provinceId: string, nation: NationId): ProvinceSupplyReport {
   const province = PROVINCE_BY_ID[provinceId];
   if (!province || state.provinceOwners[provinceId] !== nation) {
-    return { score: 30, label: 'Thiếu tiếp tế', connected: false, granaryLevel: 0, roadLevel: 0, dockLevel: 0 };
+    return { score: 30, label: 'Thiếu tiếp tế', connected: false, granaryLevel: 0, roadLevel: 0, dockLevel: 0, riceReserve: 0, riceCapacity: 0 };
   }
   const levels = (id: string, types: string[]) => (state.provinceBuildings?.[id] ?? [])
     .filter((building) => types.includes(building.type))
     .reduce((sum, building) => sum + building.level, 0);
   const granaryLevel = levels(provinceId, ['granary']);
+  const economyProfile = state.provinceEconomy?.[provinceId];
+  const riceReserve = economyProfile?.riceReserve ?? 0;
+  const riceCapacity = 30 + (economyProfile?.population ?? 0) * 0.012 + granaryLevel * 90;
   const roadLevel = levels(provinceId, ['road']);
   const dockLevel = levels(provinceId, ['river_dock', 'port']);
   const isHub = (id: string) => {
@@ -51,7 +56,8 @@ export function getProvinceSupplyReadiness(state: GameState, provinceId: string,
   }
   const connected = routeDistance !== null;
   const routeBonus = connected ? Math.max(-12, 14 - routeDistance! * 7) : -20;
-  const score = Math.max(20, Math.min(100, Math.round(48 + granaryLevel * 12 + roadLevel * 7 + dockLevel * 7 + routeBonus)));
+  const reserveRatio = riceCapacity > 0 ? riceReserve / riceCapacity : 0;
+  const score = Math.max(15, Math.min(100, Math.round(38 + granaryLevel * 8 + roadLevel * 7 + dockLevel * 7 + routeBonus + reserveRatio * 32)));
   return {
     score,
     label: score >= 80 ? 'Tiếp tế tốt' : score >= 60 ? 'Đủ tiếp tế' : score >= 40 ? 'Tiếp tế yếu' : 'Thiếu tiếp tế',
@@ -59,6 +65,8 @@ export function getProvinceSupplyReadiness(state: GameState, provinceId: string,
     granaryLevel,
     roadLevel,
     dockLevel,
+    riceReserve,
+    riceCapacity,
   };
 }
 
@@ -134,6 +142,15 @@ export function moveArmy(
     return { success: false, message: 'Quân số điều chuyển không hợp lệ hoặc vượt quá quân đồn trú.' };
   }
 
+  const travelCost = amount * 0.08;
+  const sourceProfile = state.provinceEconomy?.[fromProvinceId];
+  const localGrain = Math.min(sourceProfile?.riceReserve ?? 0, travelCost);
+  const treasuryGrain = travelCost - localGrain;
+  if ((state.nations[nation].resources.rice ?? 0) < treasuryGrain) {
+    return { success: false, message: `Không đủ quân lương cho chuyến điều quân (cần thêm ${treasuryGrain.toFixed(1)} thạch gạo).` };
+  }
+  if (sourceProfile) sourceProfile.riceReserve = Math.max(0, sourceProfile.riceReserve - localGrain);
+  state.nations[nation].resources.rice -= treasuryGrain;
   state.provinceArmies[fromProvinceId] -= amount;
   state.provinceArmies[toProvinceId] = (state.provinceArmies[toProvinceId] ?? 0) + amount;
   state.history.push({
