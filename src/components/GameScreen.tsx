@@ -28,7 +28,7 @@ interface Props {
   onExit: () => void;
 }
 
-type LeftTab = 'nation' | 'court' | 'technology' | 'diplomacy' | 'log';
+type LeftTab = 'nation' | 'economy' | 'court' | 'technology' | 'diplomacy' | 'log';
 type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: NationId; defender: NationId; attackerForce: number; defenderForce: number; attackerCommandCapacity: number; defenderCommandCapacity: number; fortLevel: number; settlementSize: 'small' | 'medium' | 'large'; attackerGeneral: string; attackerSkill: number; defenderGeneral: string; defenderSkill: number; attackerTemperament?: string; defenderTemperament?: string };
 
 export default function GameScreen({ state, onStateChange, onExit }: Props) {
@@ -453,6 +453,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             {(
               [
                 ['nation', 'Quốc gia', Crown],
+                ['economy', 'Kinh tế', Coins],
                 ['court', 'Triều đình', Users],
                 ['technology', 'Công nghệ', BookOpen],
                 ['diplomacy', 'Ngoại giao', ScrollText],
@@ -497,10 +498,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="font-medium">Bộ binh +{ARMY_RECRUITMENT.units} nghìn</p>
-                        <p className="text-[11px] text-[#8a7355]">150 đồng · 30 lương · 10 nhân lực</p>
+                        <p className="text-[11px] text-[#8a7355]">150 đồng · 30 lương · 10 nhân lực · 3 sắt · 2 vải</p>
                       </div>
                       <button
-                        disabled={player.resources.copperCash < ARMY_RECRUITMENT.copperCash || player.resources.rice < ARMY_RECRUITMENT.rice || player.resources.manpower < ARMY_RECRUITMENT.manpower}
+                        disabled={player.resources.copperCash < ARMY_RECRUITMENT.copperCash || player.resources.rice < ARMY_RECRUITMENT.rice || player.resources.manpower < ARMY_RECRUITMENT.manpower || (player.resources.iron ?? 0) < ARMY_RECRUITMENT.iron || (player.resources.cloth ?? 0) < ARMY_RECRUITMENT.cloth}
                         onClick={() => handleRecruit('army')}
                         className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white disabled:bg-[#b7aa8d]"
                       >Tuyển</button>
@@ -508,10 +509,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="font-medium">Thuỷ quân +{NAVY_RECRUITMENT.units} thuyền</p>
-                        <p className="text-[11px] text-[#8a7355]">250 đồng · 20 lương · 8 nhân lực</p>
+                        <p className="text-[11px] text-[#8a7355]">250 đồng · 20 lương · 8 nhân lực · 8 gỗ · 3 sắt</p>
                       </div>
                       <button
-                        disabled={player.resources.copperCash < NAVY_RECRUITMENT.copperCash || player.resources.rice < NAVY_RECRUITMENT.rice || player.resources.manpower < NAVY_RECRUITMENT.manpower}
+                        disabled={player.resources.copperCash < NAVY_RECRUITMENT.copperCash || player.resources.rice < NAVY_RECRUITMENT.rice || player.resources.manpower < NAVY_RECRUITMENT.manpower || (player.resources.iron ?? 0) < NAVY_RECRUITMENT.iron || (player.resources.wood ?? 0) < NAVY_RECRUITMENT.wood}
                         onClick={() => handleRecruit('navy')}
                         className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white disabled:bg-[#b7aa8d]"
                       >Tuyển</button>
@@ -530,6 +531,59 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                   </ul>
                 </div>
               </>
+            )}
+
+            {leftTab === 'economy' && (
+              <section className="space-y-3">
+                <div>
+                  <p className="font-semibold text-base">Quốc khố và sản xuất</p>
+                  <p className="mt-1 text-[11px] text-[#6b543c]">Sổ thu chi mô phỏng theo tháng. Sản lượng được tính từ đất đai, địa hình, công trình và tình trạng cai trị từng tỉnh.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    ['Tiền đồng', player.resources.copperCash.toFixed(0) + ' đồng'],
+                    ['Bạc', (player.resources.silver ?? 0).toFixed(1)],
+                    ['Lương thực', player.resources.rice.toFixed(1) + ' đơn vị'],
+                    ['Nhân lực', player.resources.manpower.toFixed(1) + ' nghìn'],
+                    ['Gỗ', (player.resources.wood ?? 0).toFixed(1)],
+                    ['Sắt', (player.resources.iron ?? 0).toFixed(1)],
+                    ['Ngựa', (player.resources.horses ?? 0).toFixed(1)],
+                    ['Vải', (player.resources.cloth ?? 0).toFixed(1)],
+                    ['Thủy sản', (player.resources.fish ?? 0).toFixed(1)],
+                    ['Uy danh', player.resources.prestige.toFixed(0)],
+                  ].map(([label, value]) => <div key={label} className="rounded border border-[#c4ab7a] bg-[#eee3c8] px-2.5 py-2"><p className="text-[10px] text-[#8a7355]">{label}</p><p className="font-semibold">{value}</p></div>)}
+                </div>
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="font-semibold">Thu chi dự kiến mỗi tháng</p>
+                  <div className="mt-2 space-y-1 text-[11px] text-[#6b543c]">
+                    <div className="flex justify-between"><span>Thu thuế và chợ</span><b>+{economy.copperIncome.toFixed(1)} đồng</b></div>
+                    <div className="flex justify-between"><span>Quân phí</span><b>-{economy.copperUpkeep.toFixed(1)} đồng</b></div>
+                    <div className="flex justify-between"><span>Hành chính địa phương</span><b>-{economy.administrationCost.toFixed(1)} đồng</b></div>
+                    <div className="flex justify-between border-t border-[#d0bd96] pt-1 font-bold"><span>Thặng dư tiền đồng</span><b>{economy.netCopper >= 0 ? '+' : ''}{economy.netCopper.toFixed(1)}</b></div>
+                    <div className="flex justify-between"><span>Lúa sản xuất</span><b>+{economy.riceIncome.toFixed(1)}</b></div>
+                    <div className="flex justify-between"><span>Lương quân đội và thủy quân</span><b>-{economy.riceConsumption.toFixed(1)}</b></div>
+                    <div className="flex justify-between border-t border-[#d0bd96] pt-1 font-bold"><span>Thặng dư lương thực</span><b>{economy.netRice >= 0 ? '+' : ''}{economy.netRice.toFixed(1)}</b></div>
+                  </div>
+                  <p className="mt-2 text-[10px] text-[#8a7355]">Sản lượng vật tư mỗi tháng: gỗ +{economy.woodIncome.toFixed(1)} · sắt +{economy.ironIncome.toFixed(1)} · ngựa +{economy.horseIncome.toFixed(2)} · vải +{economy.clothIncome.toFixed(1)} · thủy sản +{economy.fishIncome.toFixed(1)}.</p>
+                </section>
+                <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
+                  <p className="font-semibold">Sản lượng theo tỉnh</p>
+                  <div className="mt-2 space-y-2">
+                    {economy.provinces.map((entry) => {
+                      const province = PROVINCE_BY_ID[entry.provinceId];
+                      return <div key={entry.provinceId} className="border-t border-[#d0bd96] pt-2">
+                        <div className="flex items-center justify-between gap-2"><b>{province?.name ?? entry.provinceId}</b><span className="text-[10px] text-[#8a7355]">{entry.population.toLocaleString('vi-VN')} dân (mô hình)</span></div>
+                        <div className="mt-1 grid grid-cols-2 gap-x-2 text-[10px] text-[#6b543c]">
+                          <span>Thuế: {entry.taxIncome.toFixed(1)} đồng</span><span>Lúa: {entry.riceProduction.toFixed(1)}</span>
+                          <span>Gỗ: {entry.woodProduction.toFixed(1)}</span><span>Sắt: {entry.ironProduction.toFixed(1)}</span>
+                          <span>Ngựa: {entry.horseProduction.toFixed(2)}</span><span>Vải: {entry.clothProduction.toFixed(1)}</span>
+                          <span>Thủy sản: {entry.fishProduction.toFixed(1)}</span>
+                        </div>
+                      </div>;
+                    })}
+                  </div>
+                </section>
+              </section>
             )}
 
             {leftTab === 'court' && (
@@ -1085,17 +1139,17 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                             <p className="text-[11px] text-[#8a7355]">{definition.description}</p>
                           </div>
                           <button
-                            disabled={level >= 3 || player.resources.copperCash < cost}
+                            disabled={level >= 3 || player.resources.copperCash < cost || (player.resources.wood ?? 0) < definition.woodCost * (level + 1) || (player.resources.iron ?? 0) < definition.ironCost * (level + 1)}
                             onClick={() => handleBuild(type)}
                             className="shrink-0 rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white hover:bg-[#6a8550] disabled:cursor-not-allowed disabled:bg-[#b7aa8d]"
                           >
-                            {level >= 3 ? 'Tối đa' : `Xây · ${cost}`}
+                            {level >= 3 ? 'Tối đa' : `Xây · ${cost}đ / ${definition.woodCost * (level + 1)}g / ${definition.ironCost * (level + 1)}s`}
                           </button>
                         </div>
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-[11px] text-[#8a7355]">Chi phí tăng theo cấp công trình. Tiền xây dựng được trừ ngay khi xác nhận.</p>
+                  <p className="mt-2 text-[11px] text-[#8a7355]">Chi phí tăng theo cấp công trình; xây dựng tiêu hao tiền đồng, gỗ và sắt theo từng loại công trình.</p>
                 </section>
               )}
             </div>

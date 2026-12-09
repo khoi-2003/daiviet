@@ -61,7 +61,7 @@ export function loadGame(slotId: string): GameState | undefined {
     const legacy = slot.data as unknown as Omit<GameState, 'nations' | 'provinceArmies' | 'provinceBuildings' | 'mode' | 'triggeredEvents' | 'courtModel' | 'campaignEra' | 'difficulty' | 'rulerJourney' | 'rulerStatus'> & {
       nations: Record<string, {
         army: number;
-        resources: { gold?: number; copperCash: number; silver: number };
+        resources: { gold?: number; copperCash: number; silver: number; wood?: number; iron?: number; horses?: number; cloth?: number; fish?: number };
         court?: GameState['nations'][NationId]['court'];
       }>;
       provinceArmies?: Record<string, number>;
@@ -80,6 +80,7 @@ export function loadGame(slotId: string): GameState | undefined {
       pendingCrisis?: GameState['pendingCrisis'];
       socialEventCooldown?: number;
       technologies?: Record<string, number>;
+      provinceEconomy?: GameState['provinceEconomy'];
     };
 
     if (slot.data.version === 1) {
@@ -94,6 +95,19 @@ export function loadGame(slotId: string): GameState | undefined {
     legacy.provinceBuildings = legacy.provinceBuildings ?? Object.fromEntries(
       Object.keys(legacy.provinceOwners).map((provinceId) => [provinceId, []]),
     );
+    legacy.provinceEconomy = legacy.provinceEconomy ?? Object.fromEntries(PROVINCES.map((province) => [province.id, {
+      population: Math.round(province.baseManpower * 18 + province.baseTax * 35),
+      arableLand: Math.round((province.baseTax + province.baseManpower * 0.7) * (province.terrain === 'river_delta' || province.terrain === 'plains' ? 1.25 : 0.65)),
+      fertility: province.terrain === 'river_delta' ? 88 : province.terrain === 'plains' ? 76 : province.terrain === 'hills' ? 58 : province.terrain === 'coast' ? 62 : 42,
+      riceReserve: 0,
+    }]));
+    for (const nation of Object.values(legacy.nations)) {
+      nation.resources.wood = nation.resources.wood ?? 35;
+      nation.resources.iron = nation.resources.iron ?? 18;
+      nation.resources.horses = nation.resources.horses ?? 8;
+      nation.resources.cloth = nation.resources.cloth ?? 20;
+      nation.resources.fish = nation.resources.fish ?? 15;
+    }
 
     const provinceArmies: Record<string, number> = Object.fromEntries(
       Object.keys(legacy.provinceOwners).map((provinceId) => [provinceId, 0]),
