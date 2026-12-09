@@ -1,6 +1,6 @@
 import { PROVINCE_BY_ID } from '../data/nations';
 import { areAtWar, provincesOf } from './state';
-import { computeStrength, declareWar, makePeace, resolveBattle } from './military';
+import { computeStrength, declareWar, makePeace, resolveBattle, beginSiege } from './military';
 import { improveRelations, listRelations } from './diplomacy';
 import { recruitArmy } from './recruitment';
 import { computeEconomy } from './economy';
@@ -289,6 +289,26 @@ export function runAiTurn(state: GameState, nation: NationId): void {
     }
   }
 
+  // Relieve besieged territory first: attack the enemy's field camp from a neighboring province.
+  for (const [besiegedId, siege] of Object.entries(state.provinceSieges ?? {})) {
+    if (siege.defender !== nation || state.provinceOwners[besiegedId] !== nation) continue;
+    const campId = siege.fromProvinceId;
+    const reliefForces = (PROVINCE_BY_ID[campId]?.neighbors ?? [])
+      .filter((id) => id !== besiegedId && state.provinceOwners[id] === nation)
+      .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
+    const reliefFrom = reliefForces.find((id) => (state.provinceArmies[id] ?? 0) >= Math.max(4, siege.force * 0.45));
+    if (!reliefFrom || !areAtWar(state, nation, siege.attacker)) continue;
+    const relieved = resolveBattle(state, nation, siege.attacker, campId, reliefFrom);
+    if (relieved) {
+      state.provinceArmies[campId] = (state.provinceArmies[campId] ?? 0) + siege.force * 0.7;
+      delete state.provinceSieges![besiegedId];
+      state.history.push({ year: state.currentYear, text: 'Quân cứu viện ' + ns.name + ' đánh tan vòng vây tại ' + (PROVINCE_BY_ID[besiegedId]?.name ?? besiegedId) + ', giải cứu thành bị cô lập.' });
+    } else {
+      state.history.push({ year: state.currentYear, text: 'Đạo quân cứu viện của ' + ns.name + ' bị chặn đánh khi tìm cách phá vòng vây tại ' + (PROVINCE_BY_ID[besiegedId]?.name ?? besiegedId) + '.' });
+    }
+    return;
+  }
+
   // A court may exploit an enemy already fighting another neighbor, creating an opportunistic second front.
   const coalitionTarget = [...borderingNations]
     .filter((other) => !areAtWar(state, nation, other))
@@ -332,7 +352,26 @@ export function runAiTurn(state: GameState, nation: NationId): void {
         state.pendingBattle = { attacker: nation, defender: chosen.targetNation, provinceId: chosen.targetProvince, fromProvinceId: chosen.fromProvince };
         state.history.push({ year: state.currentYear, text: `Quân ${state.nations[nation].name} tiến công ${PROVINCE_BY_ID[chosen.targetProvince]?.name ?? chosen.targetProvince}; triều đình phải tổ chức phòng thủ.` });
       } else {
-        resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+        const targetFort = (state.provinceBuildings?.[chosen.targetProvince] ?? [])
+          .filter((building) => building.type === 'fortress')
+          .reduce((sum, building) => sum + building.level, 0);
+        const localForce = state.provinceArmies[chosen.fromProvince] ?? 0;
+        const enemyForce = state.provinceArmies[chosen.targetProvince] ?? 0;
+        const shouldBesiege = !state.provinceSieges?.[chosen.targetProvince]
+          && localForce >= 8
+          && (targetFort + (PROVINCE_BY_ID[chosen.targetProvince]?.fortLevel ?? 0) >= 1 || enemyForce >= localForce * 0.55)
+          && (profile.traits.wisdom + profile.traits.military) >= 105;
+        if (shouldBesiege) {
+          const committed = Math.min(localForce * 0.62, Math.max(5, enemyForce * 0.85));
+          const siege = beginSiege(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince, committed);
+          if (siege.success) {
+            state.history.push({ year: state.currentYear, text: 'Hội đồng quân cơ ' + ns.name + ' chọn vây hãm ' + (PROVINCE_BY_ID[chosen.targetProvince]?.name ?? chosen.targetProvince) + ' thay vì công thành trực diện.' });
+          } else {
+            resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+          }
+        } else {
+          resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+        }
       }
     }
     return;
