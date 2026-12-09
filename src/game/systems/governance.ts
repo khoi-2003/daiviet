@@ -357,7 +357,26 @@ export function interactWithMinister(state: GameState, ministerId: string, actio
     minister.loyalty = clamp(minister.loyalty - 15);
     social.happiness = clamp(social.happiness - 20);
     social.affinity = clamp(social.affinity - 15);
-    state.history.push({ year: state.currentYear, text: `Nhà vua bãi chức ${minister.name}. Quan này có thể cáo lui, ôm hận hoặc tìm phe phái khác.` });
+    const replacementNames = ['Phạm Văn Kính', 'Nguyễn Đức Hòa', 'Trần Công Đạt', 'Lê Hữu Tín', 'Đỗ Minh Chính', 'Vũ Quốc An'];
+    const seed = state.currentYear * 13 + state.currentMonth * 7 + court.ministers.length * 3;
+    const replacement = {
+      id: `replacement-${minister.role}-${state.currentYear}-${state.currentMonth}-${court.ministers.length}`,
+      name: replacementNames[Math.abs(seed) % replacementNames.length],
+      role: minister.role,
+      skill: clamp(Math.round(minister.skill * 0.65 + 25 + (seed % 11)), 35, 82),
+      loyalty: 65,
+      ambition: 35 + Math.abs(seed * 3) % 35,
+      integrity: 55 + Math.abs(seed * 5) % 35,
+      office: minister.office?.replace(/^Đã bãi chức:?\s*/, '') || 'Quan phụ trách',
+      branch: minister.branch,
+      historical: false,
+    };
+    court.ministers.push(replacement);
+    if (court.chiefMinister?.id === minister.id || court.chancellorId === minister.id) {
+      court.chiefMinister = { ...replacement, office: 'Tể tướng / Tả tướng quốc' };
+      court.chancellorId = replacement.id;
+    }
+    state.history.push({ year: state.currentYear, text: `Nhà vua bãi chức ${minister.name} và bổ nhiệm ${replacement.name} tạm thay giữ chức ${replacement.office}. Có thể khảo xét, bổ nhiệm người tài hơn sau này.` });
   }
   return true;
 }
