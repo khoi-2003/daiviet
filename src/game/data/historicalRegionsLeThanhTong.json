@@ -71,7 +71,22 @@
       ],
       "thuaTuyenCount": 13,
       "capitalAdministration": "Phủ Trung Đô (kinh thành)",
-      "confidence": "documented"
+      "confidence": "documented",
+      "thuaTuyen": [
+        "Sơn Nam",
+        "Kinh Bắc",
+        "Hải Dương",
+        "Sơn Tây",
+        "An Bang",
+        "Lạng Sơn",
+        "Thái Nguyên",
+        "Tuyên Quang",
+        "Hưng Hóa",
+        "Thanh Hóa",
+        "Nghệ An",
+        "Thuận Hóa",
+        "Quảng Nam"
+      ]
     },
     {
       "year": 1490,
