@@ -391,13 +391,15 @@ export class StrategicMapScene extends Phaser.Scene {
               };
           const candidates = strategicAnchors.filter((anchor) => {
             if (country.code === 'VNM') {
-              // Modern Vietnamese province shapes are only a geographic scaffold.
-              // Keep the historical gameplay realms separated by broad latitude bands:
-              // Đại Việt in the north/central north, Champa on the south-central coast,
-              // and Khmer influence in the lower Mekong.
-              if (centroid.lat < 11.7) return anchor.id === 'mekong_delta';
-              if (centroid.lat < 16.2) return ['vijaya', 'kauthara', 'panduranga'].includes(anchor.id);
-              return ['thanglong', 'thainguyen', 'thanhhoa', 'hue', 'quangnam', 'ai_lao'].includes(anchor.id);
+              // Assign Vietnamese ADM1 shapes to the nearest strategic anchor across
+              // the whole coast. Fixed latitude bands incorrectly pushed the modern
+              // Quang Nam area into Champa even though the game's Quang Nam region
+              // has its own anchor. This remains a gameplay approximation, not a
+              // reconstruction of the historical Đại Việt–Champa frontier.
+              return [
+                'thanglong', 'thainguyen', 'thanhhoa', 'hue', 'quangnam', 'ai_lao',
+                'vijaya', 'kauthara', 'panduranga', 'mekong_delta',
+              ].includes(anchor.id);
             }
             if (country.code === 'CHN') return ['dienlac', 'qinhou', 'cao_bang', 'yunnan', 'guizhou'].includes(anchor.id);
             if (country.code === 'LAO') return ['luangprabang', 'vientiane', 'lanxang_highlands'].includes(anchor.id);
