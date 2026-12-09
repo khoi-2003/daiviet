@@ -15,7 +15,8 @@ export default function NationSelect({ onStart, onBack, hasSaves, onLoadGame }: 
   const [mode, setMode] = useState<GameMode>('historical');
   const [era, setEra] = useState<CampaignEra>(1428);
   const [difficulty, setDifficulty] = useState<GameDifficulty>('normal');
-  const selected = NATIONS.find((n) => n.id === picked)!;
+  const playableNations = NATIONS.filter((nation) => nation.id !== 'minh');
+  const selected = playableNations.find((nation) => nation.id === picked) ?? playableNations[0];
 
   return (
     <main className="dv-screen">
@@ -24,7 +25,7 @@ export default function NationSelect({ onStart, onBack, hasSaves, onLoadGame }: 
         <header className="mt-7 border-b border-[#b9a681] pb-5">
           <p className="dv-eyebrow">Thiết lập quốc gia và thời cuộc</p>
           <h1 className="dv-heading mt-2">Thiết lập chiến dịch</h1>
-          <p className="dv-subtitle mt-2">Chọn niên đại, thể thức và quốc gia trước khi bước vào triều chính.</p>
+          <p className="dv-subtitle mt-2">Chọn niên đại, thể thức và quốc gia trước khi bước vào triều chính. Nhà Minh vẫn hiện diện trên bản đồ với vai trò thế lực NPC, không thể chọn làm quốc gia khởi đầu.</p>
         </header>
 
         <section className="mt-6">
@@ -70,10 +71,10 @@ export default function NationSelect({ onStart, onBack, hasSaves, onLoadGame }: 
 
         <div className="dv-divider my-8" />
         <section>
-          <h2 className="dv-panel-title">04 · Chọn quốc gia</h2>
+          <h2 className="dv-panel-title">04 · Chọn quốc gia có thể điều khiển</h2>
           <p className="dv-subtitle mt-1">Mỗi nước có vị thế, nguồn lực và thử thách riêng.</p>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {NATIONS.map((n) => {
+            {playableNations.map((n) => {
               const active = n.id === picked;
               return (
                 <button key={n.id} aria-pressed={active} onClick={() => setPicked(n.id)} className="dv-option">
