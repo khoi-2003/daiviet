@@ -52,6 +52,9 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   const owned = provincesOf(state, nation);
   const ns = state.nations[nation];
   const stabilityFactor = 0.65 + ns.stability / 285;
+  const policies = nation === state.playerNation ? state.ministryPolicies ?? {} : {};
+  const taxPolicyFactor = policies.finance === 'land_register' ? 1.05 : 1;
+  const worksPolicyFactor = policies.works === 'public_works' ? 1.08 : 1;
   const buildings = owned.flatMap((id) => state.provinceBuildings?.[id] ?? []);
   const levelAt = (provinceId: string, type: string) => (state.provinceBuildings?.[provinceId] ?? [])
     .filter((building) => building.type === type).reduce((sum, building) => sum + building.level, 0);
@@ -71,11 +74,11 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
     const orderFactor = 0.45 + admin.order / 180;
     const prosperityFactor = 0.55 + admin.prosperity / 220;
     const integrityFactor = Math.max(0.55, 1 - admin.corruption / 180);
-    const taxIncome = province.baseTax * (admin.taxRate / 10) * 7.5 * orderFactor * integrityFactor * stabilityFactor * (0.9 + financeSkill / 500);
+    const taxIncome = province.baseTax * (admin.taxRate / 10) * 7.5 * orderFactor * integrityFactor * stabilityFactor * (0.9 + financeSkill / 500) * taxPolicyFactor;
     const fertilityFactor = profile.fertility / 70;
     const riceProduction = Math.max(0, (profile.arableLand * 0.34 + province.baseTax * 0.8 + farm * 12 + irrigation * 5) * fertilityFactor * prosperityFactor * stabilityFactor / 2.2);
-    const woodProduction = (province.terrain === 'mountains' || province.terrain === 'hills' ? 1.8 : province.terrain === 'coast' ? 0.6 : 0.15) * prosperityFactor;
-    const ironProduction = (province.terrain === 'mountains' ? 0.9 : province.terrain === 'hills' ? 0.45 : 0.05) + smithy * 0.35;
+    const woodProduction = (province.terrain === 'mountains' || province.terrain === 'hills' ? 1.8 : province.terrain === 'coast' ? 0.6 : 0.15) * prosperityFactor * worksPolicyFactor;
+    const ironProduction = ((province.terrain === 'mountains' ? 0.9 : province.terrain === 'hills' ? 0.45 : 0.05) + smithy * 0.35) * worksPolicyFactor;
     const horseProduction = province.terrain === 'hills' || province.terrain === 'plains' ? 0.12 * prosperityFactor : 0.02;
     const clothProduction = Math.max(0, profile.population / 5000 * 0.18 + market * 0.3);
     const fishProduction = province.terrain === 'coast' || province.terrain === 'river_delta' ? 1.1 * prosperityFactor : 0.08;
@@ -112,5 +115,8 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
   ns.resources.cloth = (ns.resources.cloth ?? 20) + report.clothIncome;
   ns.resources.fish = (ns.resources.fish ?? 15) + report.fishIncome;
   if (ns.resources.rice <= 0) ns.stability = Math.max(0, ns.stability - 2);
+  const policies = nation === state.playerNation ? state.ministryPolicies ?? {} : {};
+  const stabilityPolicy = (policies.rites === 'village_education' ? 0.15 : 0) + (policies.justice === 'strict_law' ? 0.15 : 0);
+  ns.stability = Math.min(100, ns.stability + stabilityPolicy);
   ns.warExhaustion = Math.max(0, ns.warExhaustion - 0.2);
 }

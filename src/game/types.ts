@@ -250,6 +250,8 @@ export interface GameState {
   provinceEconomy?: Record<string, ProvinceEconomyState>;
   /** Levels of the six-ministry technology tracks, keyed by technology id. */
   technologies?: Record<string, number>;
+  /** One active court policy for each ministry branch. */
+  ministryPolicies?: Partial<Record<'personnel' | 'finance' | 'rites' | 'military' | 'justice' | 'works', string>>;
   localGovernors?: Record<string, LocalGovernor>;
   provinceAdministration?: Record<string, { taxRate: number; order: number; prosperity: number; corruption: number }>;
   administrativeReform?: 'five-circuits' | 'twelve-circuits' | 'thirteen-circuits';

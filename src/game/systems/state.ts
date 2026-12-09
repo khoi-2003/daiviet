@@ -213,6 +213,7 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
       riceReserve: 0,
     }])),
     technologies: {},
+    ministryPolicies: {},
     localGovernors,
     provinceAdministration,
     administrativeReform: campaignEra >= 1471 ? 'thirteen-circuits' : campaignEra >= 1466 ? 'twelve-circuits' : 'five-circuits',
