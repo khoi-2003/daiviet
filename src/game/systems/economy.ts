@@ -92,7 +92,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   const manpowerGrowth = Math.max(0.2, totalPopulation * MANPOWER_RECOVERY_RATE / 100 * stabilityFactor);
   return {
     copperIncome, copperUpkeep, administrationCost, riceIncome, riceConsumption, manpowerGrowth,
-    woodIncome: sum('woodProduction), ironIncome: sum('ironProduction'), horseIncome: sum('horseProduction'),
+    woodIncome: sum('woodProduction'), ironIncome: sum('ironProduction'), horseIncome: sum('horseProduction'),
     clothIncome: sum('clothProduction'), fishIncome: sum('fishProduction'),
     netCopper: copperIncome - copperUpkeep - administrationCost,
     netRice: riceIncome - riceConsumption,
