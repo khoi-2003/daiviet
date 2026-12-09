@@ -1,6 +1,6 @@
 {
   "title": "Các mốc tổ chức hành chính thời Lê Thánh Tông",
-  "sourceNote": "Danh mục theo các mốc được Trung tâm Lưu trữ quốc gia I tổng hợp. Chỉ là metadata lịch sử; chưa phải polygon địa giới. Không suy ra ranh giới bằng tỉnh hiện đại.",
+  "sourceNote": "Danh mục mốc dựa trên Cục Văn thư và Lưu trữ nhà nước và danh mục hiện vật Hồng Đức bản đồ của Viện Nghiên cứu Hán Nôm. Các dị danh năm 1490 được giữ riêng theo nguồn, không âm thầm hợp nhất.",
   "snapshots": [
     {
       "year": 1466,
@@ -99,7 +99,7 @@
         "Hải Dương",
         "An Bang",
         "Lạng Sơn",
-        "Ninh Sóc",
+        "Thái Nguyên",
         "Tuyên Quang",
         "Hưng Hóa",
         "Thanh Hóa",
@@ -108,7 +108,19 @@
         "Quảng Nam"
       ],
       "capitalAdministration": "Phủ Phụng Thiên / khu vực kinh thành",
-      "confidence": "documented_names_require_primary_map_digitization"
+      "confidence": "documented_names_with_source_variants",
+      "sourceNameVariants": [
+        {
+          "unit": "Thái Nguyên",
+          "variant": "Ninh Sóc",
+          "note": "Nguồn Cục Văn thư và Lưu trữ nhà nước ghi Ninh Sóc (Thái Nguyên đổi tên); danh mục giới thiệu bản Hồng Đức tại Viện Nghiên cứu Hán Nôm ghi Thái Nguyên."
+        },
+        {
+          "unit": "An Bang",
+          "variant": "An Quảng",
+          "note": "Một số bảng tổng hợp hiện đại ghi An Quảng; danh mục bản Hồng Đức tại Viện Nghiên cứu Hán Nôm ghi An Bang."
+        }
+      ]
     }
   ],
   "renderingRules": [
