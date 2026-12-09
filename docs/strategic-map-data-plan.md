@@ -122,3 +122,10 @@ Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại
 - 1428–1465: hiển thị 5 đạo và danh sách lộ/trấn trực thuộc lấy từ `historicalRegions1428.json`.
 - Từ 1466: lấy danh mục thừa tuyên từ snapshot gần nhất không vượt quá năm hiện tại trong `historicalRegionsLeThanhTong.json`. Snapshot 1471 chứa đầy đủ 13 tên, không chỉ tên Quảng Nam mới lập.
 - Bảng chỉ hiển thị danh mục tên gọi và chú giải nguồn; không giả lập đường biên polygon. Khi chưa có dữ liệu địa giới lịch sử đáng tin cậy, giao diện cảnh báo rõ giới hạn này.
+
+
+### Dị danh trong danh mục năm 1490
+
+- Không tự ý chuẩn hóa mọi bản ghi thành một tên duy nhất: Cục Văn thư và Lưu trữ nhà nước ghi **Ninh Sóc (Thái Nguyên đổi tên)** và **An Quảng**; danh mục hiện vật Hồng Đức bản đồ của Viện Nghiên cứu Hán Nôm ghi **Thái Nguyên** và **An Bang**.
+- Dữ liệu 1490 lấy tên Thái Nguyên và An Bang theo danh mục hiện vật Hồng Đức bản đồ, đồng thời lưu dị danh Ninh Sóc và An Quảng trong `sourceNameVariants`. Giao diện có chú thích khi người chơi ở năm 1490 trở đi.
+- Hai nguồn có thể đang phản ánh cách ghi tên khác nhau trong các bản sao/tổng hợp; cần đối chiếu trực tiếp các trang bản đồ và mục lục gốc trước khi chốt nhãn chính thức.
