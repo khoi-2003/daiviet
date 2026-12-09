@@ -14,10 +14,6 @@ export interface MapSceneConfig {
   callbacks: MapSceneCallbacks;
 }
 
-// Phaser may recreate/boot a Scene instance through its SceneManager. Keep the
-// latest mount configuration outside the instance as a safe fallback for init().
-let pendingMapSceneConfig: MapSceneConfig | null = null;
-
 interface ProvinceRender {
   id: string;
   graphics: Phaser.GameObjects.Graphics;
@@ -75,6 +71,9 @@ export class StrategicMapScene extends Phaser.Scene {
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private adminBoundaryGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
+  private cameraInitialized = false;
+  private minimapContainer: Phaser.GameObjects.Container | null = null;
+  private minimapViewport: Phaser.GameObjects.Graphics | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private pendingProvinceClick: string | null = null;
   private layers: { labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean; ports: boolean } = { labels: true, borders: true, terrain: true, settlements: true, resources: true, ports: true };
@@ -84,20 +83,25 @@ export class StrategicMapScene extends Phaser.Scene {
     super('StrategicMap');
   }
 
-  /** Phaser constructs scene classes without forwarding custom constructor arguments. */
+  /** Configure this exact Scene instance before Phaser boots it. */
   configure(cfg: MapSceneConfig): void {
-    pendingMapSceneConfig = cfg;
+    if (!cfg || typeof cfg.getState !== 'function' || !cfg.callbacks
+      || typeof cfg.callbacks.onProvinceClick !== 'function'
+      || typeof cfg.callbacks.onProvinceHover !== 'function') {
+      throw new Error('StrategicMapScene.configure cần getState và đủ hai callback bản đồ.');
+    }
     this.cfg = cfg;
   }
 
   init(cfg?: MapSceneConfig): void {
-    const suppliedConfig = cfg && typeof cfg.getState === 'function' ? cfg : null;
-    if (suppliedConfig) pendingMapSceneConfig = suppliedConfig;
-    this.cfg = suppliedConfig ?? this.cfg ?? pendingMapSceneConfig!;
+    // Phaser passes scene-start data to init(); support it, but never borrow a
+    // module-global config from another mounted game instance.
+    if (cfg) this.configure(cfg);
     if (!this.cfg || typeof this.cfg.getState !== 'function' || !this.cfg.callbacks) {
-      throw new Error('StrategicMapScene thiếu cấu hình getState/callbacks. Kiểm tra createGame() trước khi khởi tạo Phaser.');
+      throw new Error('StrategicMapScene chưa được configure trước khi Phaser khởi tạo. Hãy gọi scene.configure(...) trước new Phaser.Game(...).');
     }
     this.mapReady = false;
+    this.cameraInitialized = false;
     this.provinceRenders = [];
     this.geographicProvinceRenders = [];
     this.geographicHitZones = [];
@@ -114,6 +118,8 @@ export class StrategicMapScene extends Phaser.Scene {
     this.resourceIconPool = [];
     this.adminBoundaryGraphics = null;
     this.terrainBaseImage = null;
+    this.minimapContainer = null;
+    this.minimapViewport = null;
   }
 
   preload(): void {
@@ -194,21 +200,21 @@ export class StrategicMapScene extends Phaser.Scene {
       world.add(g);
       this.provinceRenders.push({ id: province.id, graphics: g, fill: 0xffffff });
 
-      // Use an invisible Zone with a polygon hit area. Polygon points are local
-      // to the hit area, avoiding the world-coordinate offset of add.polygon().
-      const minX = Math.min(...province.polygon.map((p) => p.x));
-      const maxX = Math.max(...province.polygon.map((p) => p.x));
-      const minY = Math.min(...province.polygon.map((p) => p.y));
-      const maxY = Math.max(...province.polygon.map((p) => p.y));
-      const width = Math.max(1, maxX - minX);
-      const height = Math.max(1, maxY - minY);
-      const hitArea = new Phaser.Geom.Polygon(
-        province.polygon.map((p) => new Phaser.Geom.Point(p.x - minX, p.y - minY))
+      // Legacy province polygons belong to the old schematic map and do not
+      // align with the supplied geographic raster. Use a small geographic
+      // anchor hit target until historically grounded province geometry exists.
+      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      if (!anchor) continue;
+      const point = projectGeoPoint(anchor.lon, anchor.lat);
+      // These gameplay regions use the same projected map coordinate system
+      // as GEO_ANCHORS. Polygon hit areas make the whole region selectable.
+      const polygon = new Phaser.Geom.Polygon(
+        province.polygon.map(({ x, y }) => new Phaser.Geom.Point(x, y))
       );
       const shape = this.add
-        .zone(minX, minY, width, height)
+        .zone(0, 0, MAP_WIDTH, MAP_HEIGHT)
         .setOrigin(0)
-        .setInteractive(hitArea, Phaser.Geom.Polygon.Contains);
+        .setInteractive(polygon, Phaser.Geom.Polygon.Contains);
       if (shape.input) shape.input.cursor = 'pointer';
       shape.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (pointer.leftButtonDown()) this.pendingProvinceClick = province.id;
@@ -235,7 +241,17 @@ export class StrategicMapScene extends Phaser.Scene {
     this.drawSettlementAndArmyMarkers(world);
     this.drawBorders(world);
 
+    // Render the geographic reference layers on the main campaign map.
+    // Keep physical geography in its own container so the terrain toggle works
+    // without hiding the base map artwork or province ownership overlays.
+    this.drawHistoricalPhysicalFeatures(this.terrainContainer!);
+    this.drawRealmLabels(world);
+    this.drawCompassRose(world);
+    this.geographicMapReady = true;
+    this.drawAdministrativeEraLabels(world);
+
     this.setupCamera();
+    this.createMinimap();
     this.mapReady = true;
     this.redrawProvinces();
     this.setLayers(this.layers);
@@ -342,6 +358,7 @@ export class StrategicMapScene extends Phaser.Scene {
       {name:'ĐẠI MINH',lon:105.2,lat:26.5,size:22},
       {name:'ĐẠI VIỆT',lon:106.0,lat:19.0,size:24},
       {name:'LAN XANG',lon:102.4,lat:18.6,size:18},
+      {name:'BỒN MAN',lon:103.1,lat:19.5,size:14},
       {name:'CHÂN LẠP',lon:103.8,lat:12.1,size:18},
       {name:'CHAMPA',lon:109.1,lat:14.3,size:18},
     ];
@@ -628,17 +645,9 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private drawBorders(world: Phaser.GameObjects.Container): void {
     const g = this.add.graphics();
-    // Legacy strategic-region outlines stay faint during the geographic transition.
-    // The visible administrative reference layer is drawn separately above them.
-    g.lineStyle(1.6, PALETTE.ink, 0.62);
-    for (const province of PROVINCES) {
-      g.beginPath();
-      province.polygon.forEach((p: { x: number; y: number }, i: number) =>
-        i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
-      );
-      g.closePath();
-      g.strokePath();
-    }
+    // Do not draw legacy province polygons here: they were authored in a
+    // different schematic coordinate space and visibly misrepresent borders
+    // on the geographic campaign artwork. Real border geometry is still pending.
     g.setDepth(3);
     g.setVisible(this.layers.borders);
     this.borderGraphics = g;
@@ -669,6 +678,71 @@ export class StrategicMapScene extends Phaser.Scene {
     this.redrawProvinces();
   }
 
+  /**
+   * Read-only minimap preview. It mirrors the campaign artwork and current
+   * camera viewport; it deliberately has no pointer handlers or hit targets.
+   */
+  private createMinimap(): void {
+    if (!this.textures.exists(this.terrainBaseKey)) return;
+    const width = 108;
+    const height = width * MAP_HEIGHT / MAP_WIDTH;
+    const padding = 6;
+    const panelWidth = width + padding * 2;
+    const panelHeight = height + padding * 2;
+
+    const panel = this.add.graphics();
+    panel.fillStyle(0x17251e, 0.88);
+    panel.fillRoundedRect(0, 0, panelWidth, panelHeight, 5);
+    panel.lineStyle(1, 0xd9c9a2, 0.9);
+    panel.strokeRoundedRect(0, 0, panelWidth, panelHeight, 5);
+
+    const preview = this.add.image(padding, padding, this.terrainBaseKey)
+      .setOrigin(0)
+      .setDisplaySize(width, height);
+    const viewport = this.add.graphics();
+
+    this.minimapContainer = this.add.container(0, 0, [panel, preview, viewport]);
+    this.minimapContainer.setScrollFactor(0).setDepth(10000);
+    this.minimapViewport = viewport;
+    this.layoutMinimap();
+  }
+
+  private layoutMinimap(): void {
+    if (!this.minimapContainer) return;
+    const width = 108;
+    const height = width * MAP_HEIGHT / MAP_WIDTH;
+    const padding = 6;
+    const margin = 12;
+    this.minimapContainer.setPosition(
+      Math.max(margin, this.scale.width - width - padding * 2 - margin),
+      Math.max(margin, this.scale.height - height - padding * 2 - margin),
+    );
+  }
+
+  update(): void {
+    if (!this.minimapContainer || !this.minimapViewport || !this.cameras?.main) return;
+    this.layoutMinimap();
+
+    const width = 108;
+    const height = width * MAP_HEIGHT / MAP_WIDTH;
+    const padding = 6;
+    const view = this.cameras.main.worldView;
+    const left = Phaser.Math.Clamp(view.x / MAP_WIDTH, 0, 1);
+    const top = Phaser.Math.Clamp(view.y / MAP_HEIGHT, 0, 1);
+    const right = Phaser.Math.Clamp((view.x + view.width) / MAP_WIDTH, 0, 1);
+    const bottom = Phaser.Math.Clamp((view.y + view.height) / MAP_HEIGHT, 0, 1);
+    const x = padding + left * width;
+    const y = padding + top * height;
+    const w = Math.max(0, right - left) * width;
+    const h = Math.max(0, bottom - top) * height;
+
+    this.minimapViewport.clear();
+    this.minimapViewport.fillStyle(0xf8e9b8, 0.12);
+    this.minimapViewport.fillRect(x, y, w, h);
+    this.minimapViewport.lineStyle(1.5, 0xffe8a3, 1);
+    this.minimapViewport.strokeRect(x, y, w, h);
+  }
+
   private setupCamera(): void {
     const cam = this.cameras.main;
     cam.setBackgroundColor('#a9c6c5');
@@ -686,6 +760,7 @@ export class StrategicMapScene extends Phaser.Scene {
         const worldPointAfter = cam.getWorldPoint(pointer.x, pointer.y);
         cam.scrollX += worldPointBefore.x - worldPointAfter.x;
         cam.scrollY += worldPointBefore.y - worldPointAfter.y;
+        this.refreshMapDetail(next);
       }
     });
 
@@ -734,10 +809,17 @@ export class StrategicMapScene extends Phaser.Scene {
     const width = Math.max(1, this.scale.width);
     const height = Math.max(1, this.scale.height);
     const fit = Math.min(width / MAP_WIDTH, height / MAP_HEIGHT);
-    cam.setZoom(Math.max(0.2, Math.min(fit, 1.25)));
-    cam.centerOn(MAP_WIDTH / 2, MAP_HEIGHT / 2);
+
+    // Fit once on first boot. A responsive resize must not unexpectedly reset
+    // the player's zoom and pan position in the middle of inspecting a province.
+    if (!this.cameraInitialized) {
+      cam.setZoom(Math.max(0.2, Math.min(fit, 1.25)));
+      cam.centerOn(MAP_WIDTH / 2, MAP_HEIGHT / 2);
+      this.cameraInitialized = true;
+    }
     this.refreshMapDetail(cam.zoom);
-    this.cameras.main.setDeadzone(0, 0);
+    cam.setDeadzone(0, 0);
+    this.layoutMinimap();
   }
 
   /** Repaint every province based on owner + hover + selection. */
@@ -759,26 +841,25 @@ export class StrategicMapScene extends Phaser.Scene {
       const isHovered = this.hoveredId === province.id;
 
       const g = render.graphics;
+      // These are strategic gameplay regions, not surveyed 15th-century
+      // administrative borders. Their centers are calibrated to the geographic
+      // raster; use a restrained fill so ownership covers the whole region.
       g.clear();
-      // Keep ownership tint subtle so the real terrain and modern geographic outlines
-      // remain readable. Selection/hover still provide a clear interaction cue.
-      g.fillStyle(baseColor, isSelected ? 0.78 : isHovered ? 0.48 : 0.19);
-      g.beginPath();
-      province.polygon.forEach((p: { x: number; y: number }, i: number) =>
-        i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
+      if (province.polygon.length < 3) continue;
+      g.fillStyle(baseColor, isSelected ? 0.30 : isHovered ? 0.22 : 0.075);
+      g.lineStyle(
+        isSelected ? 3 : isHovered ? 2 : 1.15,
+        isSelected ? PALETTE.selected : baseColor,
+        this.layers.borders ? (isSelected || isHovered ? 1 : 0.58) : 0,
       );
+      g.beginPath();
+      province.polygon.forEach((point, index) => {
+        if (index === 0) g.moveTo(point.x, point.y);
+        else g.lineTo(point.x, point.y);
+      });
       g.closePath();
       g.fillPath();
-
-      if (isSelected) {
-        g.lineStyle(4, PALETTE.selected, 1);
-        g.beginPath();
-        province.polygon.forEach((p: { x: number; y: number }, i: number) =>
-          i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
-        );
-        g.closePath();
-        g.strokePath();
-      }
+      g.strokePath();
     }
     for (const render of this.geographicProvinceRenders) {
       const province = PROVINCES.find((item) => item.id === render.provinceId);
@@ -794,11 +875,11 @@ export class StrategicMapScene extends Phaser.Scene {
           : PALETTE.nation[owner as NationId] ?? 0x9a8d6e;
       const graphics = render.graphics;
       graphics.clear();
-      graphics.fillStyle(tint, selected ? 0.48 : hovered ? 0.3 : 0.14);
+      graphics.fillStyle(tint, selected ? 0.46 : hovered ? 0.2 : 0.035);
       graphics.lineStyle(
         selected ? 3.5 : 1.25,
         selected ? PALETTE.selected : render.borderColor,
-        selected ? 1 : this.layers.borders ? 0.9 : 0,
+        selected ? 1 : this.layers.borders ? 0.38 : 0,
       );
       graphics.beginPath();
       render.points.forEach((point, index) => index === 0 ? graphics.moveTo(point.x, point.y) : graphics.lineTo(point.x, point.y));
