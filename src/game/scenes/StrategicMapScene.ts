@@ -14,6 +14,10 @@ export interface MapSceneConfig {
   callbacks: MapSceneCallbacks;
 }
 
+// Phaser may recreate/boot a Scene instance through its SceneManager. Keep the
+// latest mount configuration outside the instance as a safe fallback for init().
+let pendingMapSceneConfig: MapSceneConfig | null = null;
+
 interface ProvinceRender {
   id: string;
   graphics: Phaser.GameObjects.Graphics;
@@ -82,13 +86,16 @@ export class StrategicMapScene extends Phaser.Scene {
 
   /** Phaser constructs scene classes without forwarding custom constructor arguments. */
   configure(cfg: MapSceneConfig): void {
+    pendingMapSceneConfig = cfg;
     this.cfg = cfg;
   }
 
   init(cfg?: MapSceneConfig): void {
-    if (cfg) this.cfg = cfg;
+    const suppliedConfig = cfg && typeof cfg.getState === 'function' ? cfg : null;
+    if (suppliedConfig) pendingMapSceneConfig = suppliedConfig;
+    this.cfg = suppliedConfig ?? this.cfg ?? pendingMapSceneConfig!;
     if (!this.cfg || typeof this.cfg.getState !== 'function' || !this.cfg.callbacks) {
-      throw new Error('StrategicMapScene chưa được cấu hình trước khi Phaser khởi tạo scene.');
+      throw new Error('StrategicMapScene thiếu cấu hình getState/callbacks. Kiểm tra createGame() trước khi khởi tạo Phaser.');
     }
     this.mapReady = false;
     this.provinceRenders = [];
