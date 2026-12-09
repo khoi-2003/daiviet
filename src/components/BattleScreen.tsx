@@ -17,7 +17,8 @@ interface Props {
   provinceId: string; provinceName: string; provinceTerrain: 'plains' | 'hills' | 'mountains' | 'coast' | 'river_delta'; currentMonth: number; currentYear: number; playerName: string; enemyName: string;
   playerForce: number; enemyForce: number; fortLevel: number; settlementSize: 'small' | 'medium' | 'large'; playerIsAttacker: boolean;
   playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; playerTemperament?: string; enemyTemperament?: string;
-  playerCommandCapacity: number; enemyCommandCapacity: number;\n  playerSupply: number; enemySupply: number;
+  playerCommandCapacity: number; enemyCommandCapacity: number;
+  playerSupply: number; enemySupply: number;
   technologies?: Record<string, number>;
   onFinish: (result: BattleResult) => void;
 }
