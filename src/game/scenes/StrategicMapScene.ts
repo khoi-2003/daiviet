@@ -37,6 +37,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
+  private pendingProvinceClick: string | null = null;
   private layers = { labels: true, borders: true, terrain: true };
   private overlay: 'nation' | 'terrain' | 'order' = 'nation';
 
@@ -147,10 +148,8 @@ export class StrategicMapScene extends Phaser.Scene {
         .setOrigin(0)
         .setInteractive(hitArea, Phaser.Geom.Polygon.Contains);
       if (shape.input) shape.input.cursor = 'pointer';
-      shape.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-        if (!this.dragState.dragged && pointer.leftButtonReleased()) {
-          this.cfg.callbacks.onProvinceClick(province.id);
-        }
+      shape.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        if (pointer.leftButtonDown()) this.pendingProvinceClick = province.id;
       });
       shape.on('pointerover', () => {
         this.hoveredId = province.id;
@@ -463,10 +462,15 @@ export class StrategicMapScene extends Phaser.Scene {
       this.dragState.y = pointer.y;
     });
 
-    this.input.on('pointerup', () => {
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (this.pendingProvinceClick && !this.dragState.dragged && pointer.leftButtonReleased()) {
+        this.cfg.callbacks.onProvinceClick(this.pendingProvinceClick);
+      }
+      this.pendingProvinceClick = null;
       this.dragState.active = false;
     });
     this.input.on('pointerupoutside', () => {
+      this.pendingProvinceClick = null;
       this.dragState.active = false;
     });
   }
