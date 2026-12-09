@@ -2,7 +2,7 @@ import { NATIONS, PROVINCES, START_YEAR, CAPITAL_PROVINCE } from '../data/nation
 import type { CourtProfile, DiplomaticState, GameState, NationId, NationState, ResourceState } from '../types';
 
 export const SAVE_KEY = 'daiviet1428:saves';
-export const GAME_STATE_VERSION = 11;
+export const GAME_STATE_VERSION = 12;
 
 const OTHER_NATIONS: NationId[] = ['daiviet', 'minh', 'lanxang', 'khmer', 'champa'];
 
@@ -98,6 +98,11 @@ function buildNationState(id: NationId): NationState {
       rice: def.base.rice,
       manpower: def.base.manpower,
       prestige: def.base.prestige,
+      wood: 35,
+      iron: 18,
+      horses: 8,
+      cloth: 20,
+      fish: 15,
     },
     army: def.base.army,
     navy: def.base.navy,
@@ -200,6 +205,12 @@ export function createNewGame(playerNation: NationId, mode: 'historical' | 'sand
     provinceOwners,
     provinceArmies,
     provinceBuildings: Object.fromEntries(PROVINCES.map((province) => [province.id, []])),
+    provinceEconomy: Object.fromEntries(PROVINCES.map((province) => [province.id, {
+      population: Math.round(province.baseManpower * 18 + province.baseTax * 35),
+      arableLand: Math.round((province.baseTax + province.baseManpower * 0.7) * (province.terrain === 'river_delta' || province.terrain === 'plains' ? 1.25 : 0.65)),
+      fertility: province.terrain === 'river_delta' ? 88 : province.terrain === 'plains' ? 76 : province.terrain === 'hills' ? 58 : province.terrain === 'coast' ? 62 : 42,
+      riceReserve: 0,
+    }])),
     technologies: {},
     localGovernors,
     provinceAdministration,
