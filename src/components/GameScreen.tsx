@@ -46,7 +46,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [movementAmount, setMovementAmount] = useState('5');
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
-  const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
+  const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true, settlements: true, resources: true });
   const [showLayerMenu, setShowLayerMenu] = useState(false);
   const [showHistoricalAdminPanel, setShowHistoricalAdminPanel] = useState(false);
   const [mapOverlay, setMapOverlay] = useState<'nation' | 'terrain' | 'order'>('nation');
@@ -882,6 +882,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 ['labels', 'Tên tỉnh', Tag],
                 ['borders', 'Biên giới tỉnh', Flag],
                 ['terrain', 'Địa hình', Mountain],
+                ['settlements', 'Thành · thôn · cảng', Castle],
+                ['resources', 'Khoáng sản · nông sản · lâm sản', Gem],
               ] as const).map(([key, label, Icon]) => (
                 <label key={key} className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-xs text-[#3b2d1c] hover:bg-[#e2d3b2]">
                   <input type="checkbox" checked={layers[key]} onChange={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))} />
