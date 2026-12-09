@@ -289,9 +289,13 @@ export function tickSieges(state: GameState): void {
 }
 
 function recalculateArmyTotal(state: GameState, nation: NationId): void {
-  state.nations[nation].army = Object.entries(state.provinceArmies)
+  const garrisons = Object.entries(state.provinceArmies)
     .filter(([provinceId]) => state.provinceOwners[provinceId] === nation)
     .reduce((total, [, count]) => total + count, 0);
+  const besiegingForces = Object.values(state.provinceSieges ?? {})
+    .filter((siege) => siege.attacker === nation)
+    .reduce((total, siege) => total + siege.force, 0);
+  state.nations[nation].army = garrisons + besiegingForces;
 }
 
 /** Resolve a battle at an enemy province using the attacking border province's local garrison. */
