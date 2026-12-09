@@ -5,6 +5,8 @@ import {
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import BattleScreen from './BattleScreen';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID, MAP_WIDTH, MAP_HEIGHT } from '@/game/data/nations';
+import historicalRegions1428 from '@/game/data/historicalRegions1428.json';
+import historicalRegionsLeThanhTong from '@/game/data/historicalRegionsLeThanhTong.json';
 import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
 import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision, interactWithMinister, interactWithGovernor, resolveSocialCrisis } from '@/game/systems/governance';
@@ -45,7 +47,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
-  const [showLayerMenu, setShowLayerMenu] = useState(false);
+  const [showLayerMenu, setShowLayerMenu] = useState(false);\n  const [showHistoricalAdminPanel, setShowHistoricalAdminPanel] = useState(false);
   const [mapOverlay, setMapOverlay] = useState<'nation' | 'terrain' | 'order'>('nation');
   const [mapFocusProvinceId, setMapFocusProvinceId] = useState<string | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
@@ -97,6 +99,12 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         : state.currentYear < 1490
           ? { title: '13 thừa tuyên', detail: 'Năm 1471 lập thêm thừa tuyên Quảng Nam', status: '1471–1489' }
           : { title: '13 xứ thừa tuyên thời Hồng Đức', detail: 'Mốc bản đồ 1490; khác hệ thống 5 đạo năm 1428', status: 'Từ 1490' };
+
+  const historicalAdministrativeUnits: string[] = state.currentYear < 1466
+    ? historicalRegions1428.units.map((unit) => `${unit.name}: ${unit.subdivisions.map((item) => item.name).join(' · ')}`)
+    : (historicalRegionsLeThanhTong.snapshots
+        .filter((snapshot) => snapshot.year <= state.currentYear)
+        .slice(-1)[0]?.thuaTuyen ?? []);
 
   const ownedProvinces = PROVINCES.filter((p) => state.provinceOwners[p.id] === state.playerNation);
 
@@ -880,6 +888,30 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 </label>
               ))}
             </div>}
+            <button
+              onClick={() => setShowHistoricalAdminPanel((open) => !open)}
+              className="mt-2 flex w-full items-center gap-2 rounded border border-[#b09869] bg-[#f0e6cf]/95 px-3 py-2 text-xs font-semibold text-[#3b2d1c] shadow hover:bg-white"
+              aria-expanded={showHistoricalAdminPanel}
+            >
+              <BookOpen size={14} /> Địa giới theo niên đại
+            </button>
+            {showHistoricalAdminPanel && (
+              <div className="mt-2 w-[min(330px,calc(100vw-2rem))] max-h-[52vh] overflow-y-auto rounded-lg border border-[#b09869] bg-[#f4ead3]/98 p-3 text-[#3b2d1c] shadow-xl">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#806b4b]">Danh mục hành chính · {administrativeEra.status}</p>
+                <p className="mt-1 text-sm font-bold">{administrativeEra.title}</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-[#806b4b]">{administrativeEra.detail}</p>
+                <div className="mt-2 space-y-2">
+                  {historicalAdministrativeUnits.map((unit, index) => (
+                    <div key={unit} className="rounded border border-[#d2c3a2] bg-[#fff9e9]/75 px-2 py-1.5 text-[11px]">
+                      {state.currentYear < 1466 ? unit : <><span className="mr-1 text-[#9a805a]">{index + 1}.</span>{unit}</>}
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 border-t border-[#d2c3a2] pt-2 text-[10px] leading-relaxed text-[#9a4a2d]">
+                  Danh mục tên gọi theo tư liệu. Chưa phải polygon ranh giới đã phục dựng; không suy ra đường biên từ tỉnh hiện đại.
+                </p>
+              </div>
+            )}
           </div>
           <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
             <div className="rounded-lg border border-[#b09869] bg-[#f4ead3]/95 p-2 shadow-lg">
