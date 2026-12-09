@@ -641,12 +641,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="flex justify-between"><span>Thu thuế và chợ</span><b>+{economy.copperIncome.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between"><span>Quân phí</span><b>-{economy.copperUpkeep.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between"><span>Hành chính địa phương</span><b>-{economy.administrationCost.toFixed(1)} đồng</b></div>
+                    <div className="flex justify-between"><span>Giao thương cảng, bến</span><b>+{economy.portTradeIncome.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between border-t border-[#d0bd96] pt-1 font-bold"><span>Thặng dư tiền đồng</span><b>{economy.netCopper >= 0 ? '+' : ''}{economy.netCopper.toFixed(1)}</b></div>
                     <div className="flex justify-between"><span>Lúa sản xuất</span><b>+{economy.riceIncome.toFixed(1)}</b></div>
                     <div className="flex justify-between"><span>Lương quân đội và thủy quân</span><b>-{economy.riceConsumption.toFixed(1)}</b></div>
                     <div className="flex justify-between border-t border-[#d0bd96] pt-1 font-bold"><span>Thặng dư lương thực</span><b>{economy.netRice >= 0 ? '+' : ''}{economy.netRice.toFixed(1)}</b></div>
                   </div>
-                  <p className="mt-2 text-[10px] text-[#8a7355]">Sản lượng vật tư mỗi tháng: gỗ +{economy.woodIncome.toFixed(1)} · sắt +{economy.ironIncome.toFixed(1)} · ngựa +{economy.horseIncome.toFixed(2)} · vải +{economy.clothIncome.toFixed(1)} · thủy sản +{economy.fishIncome.toFixed(1)}.</p>
+                  <p className="mt-2 text-[10px] text-[#8a7355]">Sản lượng mỗi tháng: bạc +{economy.silverIncome.toFixed(2)} · gỗ +{economy.woodIncome.toFixed(1)} · sắt +{economy.ironIncome.toFixed(1)} · ngựa +{economy.horseIncome.toFixed(2)} · vải +{economy.clothIncome.toFixed(1)} · thủy sản +{economy.fishIncome.toFixed(1)}.</p>
                 </section>
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
                   <p className="font-semibold">Sản lượng theo tỉnh</p>
@@ -660,6 +661,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                           <span>Gỗ: {entry.woodProduction.toFixed(1)}</span><span>Sắt: {entry.ironProduction.toFixed(1)}</span>
                           <span>Ngựa: {entry.horseProduction.toFixed(2)}</span><span>Vải: {entry.clothProduction.toFixed(1)}</span>
                           <span>Thủy sản: {entry.fishProduction.toFixed(1)}</span>
+                          <span>Bạc khai khoáng: {entry.silverProduction.toFixed(2)}</span><span>Thương cảng: {entry.portTradeIncome.toFixed(1)} đồng</span>
                         </div>
                       </div>;
                     })}
