@@ -959,13 +959,13 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             </div>
             <div className="w-52 rounded-lg border-2 border-[#9b835e] bg-[#f4ead3]/95 p-2 shadow-xl">
               <div className="mb-1 flex items-center justify-between"><span className="text-[10px] font-bold tracking-wider text-[#715536]">ĐỊNH VỊ TOÀN CÕI</span><span className="text-[9px] text-[#8a7355]">Bấm để tới tỉnh</span></div>
-              <svg viewBox={"0 0 " + MAP_WIDTH + " " + MAP_HEIGHT} preserveAspectRatio="xMidYMid meet" className="block h-36 w-full rounded border border-[#8e7957] bg-[#d9cba9]" role="img" aria-label="Bản đồ thu nhỏ toàn cõi">
+              <svg viewBox={"0 0 " + MAP_WIDTH + " " + MAP_HEIGHT} preserveAspectRatio="xMidYMid meet" className="block h-36 w-full rounded border border-[#8e7957] bg-[#d9cba9]" role="img" aria-label="Bản đồ thu nhỏ toàn cõi, chỉ dùng để quan sát">
                 {PROVINCES.map(province => {
                   const owner = state.provinceOwners[province.id];
                   const order = state.provinceAdministration?.[province.id]?.order ?? 50;
                   const terrainColors: Record<string,string> = {plains:"#8eaa69",hills:"#b49a64",mountains:"#88847b",coast:"#6e9eaa",river_delta:"#72a77d"};
                   const fill = mapOverlay === "terrain" ? terrainColors[province.terrain] : mapOverlay === "order" ? (order >= 70 ? "#4f8b55" : order >= 45 ? "#c5a94d" : "#b85b49") : owner ? hexColor(owner) : "#b8a987";
-                  return <polygon key={province.id} points={province.polygon.map(point => point.x+","+point.y).join(" ")} fill={fill} stroke={selectedProvinceId===province.id?"#fff4bf":"#5a4935"} strokeWidth={selectedProvinceId===province.id?7:2} onClick={() => {setSelectedProvinceId(province.id);setMapFocusProvinceId(province.id);setShowProvinceInspector(true);}} style={{cursor:"pointer"}} />;
+                  return <polygon key={province.id} points={province.polygon.map(point => point.x+","+point.y).join(" ")} fill={fill} stroke={selectedProvinceId===province.id?"#fff4bf":"#5a4935"} strokeWidth={selectedProvinceId===province.id?7:2} style={{cursor:"default"}} />;
                 })}
               {PROVINCES.filter(province => province.isCapital).map(province => <text key={'capital-'+province.id} x={province.center.x} y={province.center.y} textAnchor="middle" fontSize="34" fill="#8b2f1d" stroke="#fff0c8" strokeWidth="5" paintOrder="stroke">♛</text>)}
                 {PROVINCES.filter(province => (state.provinceArmies[province.id] ?? 0) > 0).map(province => <circle key={'army-'+province.id} cx={province.center.x} cy={province.center.y} r="13" fill="#9b2f22" stroke="#fff0c8" strokeWidth="4" />)}
