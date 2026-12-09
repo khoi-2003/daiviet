@@ -14,7 +14,7 @@ import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
 import { areAtWar } from '@/game/systems/state';
-import { declareWar, makePeace, moveArmy } from '@/game/systems/military';
+import { declareWar, makePeace, moveArmy, getProvinceSupplyReadiness } from '@/game/systems/military';
 import { recruitArmy, recruitNavy, ARMY_RECRUITMENT, NAVY_RECRUITMENT } from '@/game/systems/recruitment';
 import { applyEventEffects, canChooseEventChoice, markEventResolved, pickEventForYear } from '@/game/systems/events';
 import { saveGame } from '@/game/systems/save';
@@ -1074,7 +1074,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               </div>
               {provinceInfo.isPlayerOwned && (
                 <section className="rounded border border-[#9eaf83] bg-[#edf0df] p-3">
-                  <p className="font-semibold mb-1">Quân đồn trú: {(state.provinceArmies[provinceInfo.province.id] ?? 0).toFixed(1)} nghìn</p>
+                  <p className="font-semibold mb-1">Quân đồn trú: {(state.provinceArmies[provinceInfo.province.id] ?? 0).toFixed(1)} nghìn</p>\n                  {(() => { const supply = getProvinceSupplyReadiness(state, provinceInfo.province.id, state.playerNation); return <div className="mb-3 rounded border border-[#b9aa86] bg-[#f7efd9] p-2"><div className="flex justify-between text-xs"><strong>🚚 {supply.label}</strong><span>{supply.score}/100</span></div><div className="mt-1 h-2 overflow-hidden rounded bg-[#d8c9a8]"><div className="h-full bg-[#718653]" style={{ width: `${supply.score}%` }} /></div><p className="mt-1 text-[10px] text-[#806b4b]">Kho lương +{supply.granaryLevel} · Đường +{supply.roadLevel} · Bến thủy/cảng +{supply.dockLevel} · {supply.connected ? 'Có tuyến liên kết hậu cần' : 'Chưa nối được tuyến hậu cần'}</p></div>; })()}
                   <button onClick={() => { setMovementMode(true); setShowProvinceInspector(false); }} className="mb-3 w-full rounded bg-[#526d45] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3d5635]">Chọn đích di chuyển trực tiếp trên bản đồ</button>
                   {movementMode && <p className="mb-2 rounded border border-[#9eaf83] bg-white/70 p-2 text-xs font-semibold text-[#3d5635]">Đang chọn đường hành quân: hãy bấm một tỉnh liền kề trên bản đồ để điều quân từ tỉnh này.</p>}
                   <label className="block text-xs text-[#6b543c] mb-1" htmlFor="movement-amount">Số quân muốn điều chuyển (nghìn)</label>
@@ -1209,7 +1209,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           enemyTemperament={state.playerNation === activeBattle.attacker ? activeBattle.defenderTemperament : activeBattle.attackerTemperament}
           playerCommandCapacity={state.playerNation === activeBattle.attacker ? activeBattle.attackerCommandCapacity : activeBattle.defenderCommandCapacity}
           enemyCommandCapacity={state.playerNation === activeBattle.attacker ? activeBattle.defenderCommandCapacity : activeBattle.attackerCommandCapacity}
-          technologies={state.technologies}
+          playerSupply={getProvinceSupplyReadiness(state, activeBattle.fromProvinceId, activeBattle.attacker).score}\n          enemySupply={getProvinceSupplyReadiness(state, activeBattle.provinceId, activeBattle.defender).score}\n          technologies={state.technologies}
           onFinish={handleBattleFinish}
         />
       )}
