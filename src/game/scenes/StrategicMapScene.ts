@@ -780,6 +780,9 @@ export class StrategicMapScene extends Phaser.Scene {
     // Keep them visible when the player switches off the border overlay.
     this.terrainContainer?.setVisible(this.layers.terrain);
     this.terrainBaseImage?.setVisible(this.layers.terrain);
+    // Repaint geographic province outlines immediately; their stroke alpha is
+    // controlled by the border-layer toggle.
+    this.redrawProvinces();
   }
 
   private setupCamera(): void {
