@@ -498,10 +498,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="font-medium">Bộ binh +{ARMY_RECRUITMENT.units} nghìn</p>
-                        <p className="text-[11px] text-[#8a7355]">150 đồng · 30 lương · 10 nhân lực</p>
+                        <p className="text-[11px] text-[#8a7355]">150 đồng · 30 lương · 10 nhân lực · 3 sắt · 2 vải</p>
                       </div>
                       <button
-                        disabled={player.resources.copperCash < ARMY_RECRUITMENT.copperCash || player.resources.rice < ARMY_RECRUITMENT.rice || player.resources.manpower < ARMY_RECRUITMENT.manpower}
+                        disabled={player.resources.copperCash < ARMY_RECRUITMENT.copperCash || player.resources.rice < ARMY_RECRUITMENT.rice || player.resources.manpower < ARMY_RECRUITMENT.manpower || (player.resources.iron ?? 0) < ARMY_RECRUITMENT.iron || (player.resources.cloth ?? 0) < ARMY_RECRUITMENT.cloth}
                         onClick={() => handleRecruit('army')}
                         className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white disabled:bg-[#b7aa8d]"
                       >Tuyển</button>
@@ -509,10 +509,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="font-medium">Thuỷ quân +{NAVY_RECRUITMENT.units} thuyền</p>
-                        <p className="text-[11px] text-[#8a7355]">250 đồng · 20 lương · 8 nhân lực</p>
+                        <p className="text-[11px] text-[#8a7355]">250 đồng · 20 lương · 8 nhân lực · 8 gỗ · 3 sắt</p>
                       </div>
                       <button
-                        disabled={player.resources.copperCash < NAVY_RECRUITMENT.copperCash || player.resources.rice < NAVY_RECRUITMENT.rice || player.resources.manpower < NAVY_RECRUITMENT.manpower}
+                        disabled={player.resources.copperCash < NAVY_RECRUITMENT.copperCash || player.resources.rice < NAVY_RECRUITMENT.rice || player.resources.manpower < NAVY_RECRUITMENT.manpower || (player.resources.iron ?? 0) < NAVY_RECRUITMENT.iron || (player.resources.wood ?? 0) < NAVY_RECRUITMENT.wood}
                         onClick={() => handleRecruit('navy')}
                         className="rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white disabled:bg-[#b7aa8d]"
                       >Tuyển</button>
@@ -1139,17 +1139,17 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                             <p className="text-[11px] text-[#8a7355]">{definition.description}</p>
                           </div>
                           <button
-                            disabled={level >= 3 || player.resources.copperCash < cost}
+                            disabled={level >= 3 || player.resources.copperCash < cost || (player.resources.wood ?? 0) < definition.woodCost * (level + 1) || (player.resources.iron ?? 0) < definition.ironCost * (level + 1)}
                             onClick={() => handleBuild(type)}
                             className="shrink-0 rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white hover:bg-[#6a8550] disabled:cursor-not-allowed disabled:bg-[#b7aa8d]"
                           >
-                            {level >= 3 ? 'Tối đa' : `Xây · ${cost}`}
+                            {level >= 3 ? 'Tối đa' : `Xây · ${cost}đ / ${definition.woodCost * (level + 1)}g / ${definition.ironCost * (level + 1)}s`}
                           </button>
                         </div>
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-[11px] text-[#8a7355]">Chi phí tăng theo cấp công trình. Tiền xây dựng được trừ ngay khi xác nhận.</p>
+                  <p className="mt-2 text-[11px] text-[#8a7355]">Chi phí tăng theo cấp công trình; xây dựng tiêu hao tiền đồng, gỗ và sắt theo từng loại công trình.</p>
                 </section>
               )}
             </div>
