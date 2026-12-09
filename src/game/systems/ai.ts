@@ -1,6 +1,6 @@
 import { PROVINCE_BY_ID } from '../data/nations';
 import { areAtWar, provincesOf } from './state';
-import { computeStrength, declareWar, makePeace, resolveBattle, beginSiege } from './military';
+import { computeStrength, declareWar, makePeace, resolveBattle, beginSiege, moveArmy } from './military';
 import { improveRelations, listRelations } from './diplomacy';
 import { recruitArmy } from './recruitment';
 import { computeEconomy } from './economy';
@@ -347,8 +347,56 @@ export function runAiTurn(state: GameState, nation: NationId): void {
   }
 
   if (warTargets.length > 0) {
-    warTargets.sort((a, b) => (state.provinceArmies[b.fromProvince ?? ''] ?? 0) - (state.provinceArmies[a.fromProvince ?? ''] ?? 0));
+    const strategicValue = (provinceId: string) => {
+      const province = PROVINCE_BY_ID[provinceId];
+      if (!province) return 0;
+      return (province.isCapital ? 100 : 0)
+        + province.baseTax * 0.08
+        + province.baseManpower * 0.05
+        + province.fortLevel * 8;
+    };
+    warTargets.sort((a, b) => {
+      const aForce = state.provinceArmies[a.fromProvince ?? ''] ?? 0;
+      const bForce = state.provinceArmies[b.fromProvince ?? ''] ?? 0;
+      const aEnemy = state.provinceArmies[a.targetProvince ?? ''] ?? 0;
+      const bEnemy = state.provinceArmies[b.targetProvince ?? ''] ?? 0;
+      const aScore = strategicValue(a.targetProvince ?? '') + Math.min(30, aForce - aEnemy) * 0.6;
+      const bScore = strategicValue(b.targetProvince ?? '') + Math.min(30, bForce - bEnemy) * 0.6;
+      return bScore - aScore;
+    });
     const chosen = warTargets[0];
+
+    // Concentrate reserves on the most valuable front before committing to battle.
+    // Keep capitals and exposed border garrisons intact; only draw from safe rear provinces.
+    if (chosen.fromProvince && chosen.targetProvince) {
+      const frontId = chosen.fromProvince;
+      const frontForce = state.provinceArmies[frontId] ?? 0;
+      const targetForce = state.provinceArmies[chosen.targetProvince] ?? 0;
+      const rearDonors = owned
+        .filter((id) => id !== frontId && !PROVINCE_BY_ID[id]?.isCapital)
+        .filter((id) => !PROVINCE_BY_ID[id]?.neighbors.some((neighborId) => {
+          const owner = state.provinceOwners[neighborId];
+          return owner && owner !== nation && areAtWar(state, nation, owner);
+        }))
+        .filter((id) => (state.provinceArmies[id] ?? 0) >= 9)
+        .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
+      const donor = rearDonors.find((id) => {
+        const routeLength = Math.abs((PROVINCE_BY_ID[id]?.center.x ?? 0) - (PROVINCE_BY_ID[frontId]?.center.x ?? 0))
+          + Math.abs((PROVINCE_BY_ID[id]?.center.y ?? 0) - (PROVINCE_BY_ID[frontId]?.center.y ?? 0));
+        return routeLength >= 0 && state.provinceOwners[id] === nation;
+      });
+      if (donor && frontForce < Math.max(12, targetForce * 1.35)) {
+        const reserve = state.provinceArmies[donor] ?? 0;
+        const reinforcement = Math.min(reserve - 3, Math.max(3, Math.min(12, targetForce * 0.45)));
+        if (reinforcement >= 3) {
+          const moved = moveArmy(state, nation, donor, frontId, reinforcement);
+          if (moved.success) {
+            state.history.push({ year: state.currentYear, text: 'Bộ chỉ huy ' + ns.name + ' điều viện binh từ ' + (PROVINCE_BY_ID[donor]?.name ?? donor) + ' đến ' + (PROVINCE_BY_ID[frontId]?.name ?? frontId) + ', tập trung binh lực cho hướng tiến công trọng yếu.' });
+            return;
+          }
+        }
+      }
+    }
     if (chosen.targetNation && chosen.targetProvince && chosen.fromProvince) {
       if (chosen.targetNation === state.playerNation) {
         state.pendingBattle = { attacker: nation, defender: chosen.targetNation, provinceId: chosen.targetProvince, fromProvinceId: chosen.fromProvince };
