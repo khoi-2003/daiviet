@@ -511,6 +511,8 @@ export class StrategicMapScene extends Phaser.Scene {
       }
     } catch (error) {
       graphics.destroy();
+      // Keep gameplay readable even when the external boundary service is unavailable.
+      this.drawSettlementAndArmyMarkers(world);
       console.warn('[StrategicMap] Could not load geoBoundaries ADM1 reference:', error);
     }
   }
@@ -629,11 +631,14 @@ export class StrategicMapScene extends Phaser.Scene {
   private addSettlementLabels(world: Phaser.GameObjects.Container): void {
     for (const province of PROVINCES) {
       const settlements = SETTLEMENTS_BY_PROVINCE[province.id] ?? [];
+      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      if (!anchor) continue;
+      const projected = projectGeoPoint(anchor.lon, anchor.lat);
       settlements.forEach((settlement, index) => {
         const local = settlement.kind === 'village';
         const citadel = settlement.kind === 'citadel';
-        const x = province.center.x + (citadel ? 0 : (index % 2) ? 34 : -34);
-        const y = province.center.y + (citadel ? 16 : 27 + Math.floor(index / 2) * 13);
+        const x = projected.x + (citadel ? 0 : (index % 2) ? 28 : -28);
+        const y = projected.y + (citadel ? 20 : 31 + Math.floor(index / 2) * 12);
         const label = this.add.text(x, y, settlement.name, {
           fontFamily: 'Arial, Tahoma, sans-serif',
           fontSize: citadel ? '10px' : local ? '8px' : '9px',
