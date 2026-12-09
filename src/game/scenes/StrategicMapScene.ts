@@ -21,7 +21,7 @@ interface ProvinceRender {
 }
 
 const WORLD_BOUNDS = { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT };
-const MIN_ZOOM = 0.5;
+const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 3.0;
 
 export class StrategicMapScene extends Phaser.Scene {
@@ -370,7 +370,8 @@ export class StrategicMapScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBackgroundColor('#cdbf9a');
     cam.setBounds(WORLD_BOUNDS.x, WORLD_BOUNDS.y, WORLD_BOUNDS.width, WORLD_BOUNDS.height);
-    cam.setZoom(1);
+    this.fitWorldToViewport();
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.fitWorldToViewport, this);
     this.refreshMapDetail(cam.zoom);
 
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
@@ -418,6 +419,16 @@ export class StrategicMapScene extends Phaser.Scene {
     this.input.on('pointerupoutside', () => {
       this.dragState.active = false;
     });
+  }
+
+  private fitWorldToViewport(): void {
+    const cam = this.cameras.main;
+    const width = Math.max(1, this.scale.width);
+    const height = Math.max(1, this.scale.height);
+    const fit = Math.min(width / MAP_WIDTH, height / MAP_HEIGHT);
+    cam.setZoom(Phaser.Math.Clamp(fit, MIN_ZOOM, 1.25));
+    cam.centerOn(MAP_WIDTH / 2, MAP_HEIGHT / 2);
+    this.refreshMapDetail(cam.zoom);
   }
 
   /** Repaint every province based on owner + hover + selection. */
