@@ -118,6 +118,46 @@ export function canAttack(state: GameState, from: NationId, to: NationId): boole
   return areAtWar(state, from, to);
 }
 
+/** Shortest owned-territory route. Enemy-held provinces sever the land supply corridor. */
+export function findProvinceRoute(state: GameState, nation: NationId, fromProvinceId: string, toProvinceId: string): string[] | null {
+  if (!PROVINCE_BY_ID[fromProvinceId] || !PROVINCE_BY_ID[toProvinceId]) return null;
+  if (state.provinceOwners[fromProvinceId] !== nation || state.provinceOwners[toProvinceId] !== nation) return null;
+  const distance = new Map<string, number>([[fromProvinceId, 0]]);
+  const previous = new Map<string, string>();
+  const pending = new Set<string>([fromProvinceId]);
+  while (pending.size) {
+    let current: string | null = null;
+    for (const id of pending) if (current === null || (distance.get(id) ?? Infinity) < (distance.get(current) ?? Infinity)) current = id;
+    if (!current) break;
+    pending.delete(current);
+    if (current === toProvinceId) break;
+    const road = (state.provinceBuildings?.[current] ?? []).filter(b => b.type === 'road').reduce((s,b)=>s+b.level,0);
+    const water = (state.provinceBuildings?.[current] ?? []).filter(b => b.type === 'port' || b.type === 'river_dock').reduce((s,b)=>s+b.level,0);
+    for (const next of PROVINCE_BY_ID[current]?.neighbors ?? []) {
+      if (state.provinceOwners[next] !== nation) continue;
+      const nextRoad = (state.provinceBuildings?.[next] ?? []).filter(b => b.type === 'road').reduce((s,b)=>s+b.level,0);
+      const nextWater = (state.provinceBuildings?.[next] ?? []).filter(b => b.type === 'port' || b.type === 'river_dock').reduce((s,b)=>s+b.level,0);
+      const terrainCost = PROVINCE_BY_ID[next]?.terrain === 'mountains' ? 1.45 : PROVINCE_BY_ID[next]?.terrain === 'hills' ? 1.18 : 1;
+      const infrastructureDiscount = Math.min(0.45, (road + nextRoad) * 0.07 + (water + nextWater) * 0.045);
+      const candidate = (distance.get(current) ?? 0) + Math.max(0.5, terrainCost - infrastructureDiscount);
+      if (candidate >= (distance.get(next) ?? Infinity)) continue;
+      distance.set(next, candidate);
+      previous.set(next, current);
+      pending.add(next);
+    }
+  }
+  if (!distance.has(toProvinceId)) return null;
+  const route = [toProvinceId];
+  let cursor = toProvinceId;
+  while (cursor !== fromProvinceId) {
+    const parent = previous.get(cursor);
+    if (!parent) return null;
+    route.unshift(parent);
+    cursor = parent;
+  }
+  return route;
+}
+
 export interface ArmyMovementResult {
   success: boolean;
   message: string;
@@ -135,14 +175,15 @@ export function moveArmy(
   if (!from || !to || state.provinceOwners[fromProvinceId] !== nation || state.provinceOwners[toProvinceId] !== nation) {
     return { success: false, message: 'Chỉ được điều quân giữa các tỉnh thuộc quyền kiểm soát.' };
   }
-  if (!from.neighbors.includes(toProvinceId)) {
-    return { success: false, message: 'Hai tỉnh không giáp ranh, không thể điều quân trực tiếp.' };
+  const route = findProvinceRoute(state, nation, fromProvinceId, toProvinceId);
+  if (!route || route.length < 2) {
+    return { success: false, message: 'Không có tuyến hành quân an toàn: đường đi đã bị đối phương chiếm hoặc bị chia cắt.' };
   }
   if (!Number.isFinite(amount) || amount <= 0 || amount > (state.provinceArmies[fromProvinceId] ?? 0)) {
     return { success: false, message: 'Quân số điều chuyển không hợp lệ hoặc vượt quá quân đồn trú.' };
   }
 
-  const travelCost = amount * 0.08;
+  const routeDistance = route.slice(1).reduce((total, id) => total + (PROVINCE_BY_ID[id]?.terrain === 'mountains' ? 1.45 : PROVINCE_BY_ID[id]?.terrain === 'hills' ? 1.18 : 1), 0);\n  const travelCost = amount * (0.08 + routeDistance * 0.035);
   const sourceProfile = state.provinceEconomy?.[fromProvinceId];
   const localGrain = Math.min(sourceProfile?.riceReserve ?? 0, travelCost);
   const treasuryGrain = travelCost - localGrain;
@@ -155,9 +196,9 @@ export function moveArmy(
   state.provinceArmies[toProvinceId] = (state.provinceArmies[toProvinceId] ?? 0) + amount;
   state.history.push({
     year: state.currentYear,
-    text: `Điều ${amount} nghìn quân từ ${from.name} đến ${to.name}.`,
+    text: `Điều ${amount} nghìn quân từ ${from.name} đến ${to.name} qua ${route.length - 1} chặng; tiêu hao ${travelCost.toFixed(1)} thạch quân lương.`,
   });
-  return { success: true, message: `Đã điều ${amount} nghìn quân đến ${to.name}.` };
+  return { success: true, message: `Đã điều ${amount} nghìn quân đến ${to.name} qua ${route.length - 1} chặng; quân lương tiêu hao ${travelCost.toFixed(1)} thạch.` };
 }
 
 function recalculateArmyTotal(state: GameState, nation: NationId): void {
