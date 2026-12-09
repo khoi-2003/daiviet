@@ -222,7 +222,7 @@ export interface LogEntry {
   text: string;
 }
 
-export type BuildingType = 'farm' | 'granary' | 'market' | 'smithy' | 'fortress';
+export type BuildingType = 'farm' | 'granary' | 'market' | 'smithy' | 'mine' | 'port' | 'fortress';
 
 export interface ProvinceBuilding {
   type: BuildingType;
