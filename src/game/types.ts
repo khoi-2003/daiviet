@@ -136,6 +136,15 @@ export interface CourtProfile {
   audienceCooldowns?: Record<string, string>;
 }
 
+export interface ResearchProject {
+  technologyId: string;
+  targetLevel: number;
+  monthsTotal: number;
+  monthsRemaining: number;
+  startedYear: number;
+  startedMonth: number;
+}
+
 export interface NationState {
   id: NationId;
   name: string;
@@ -147,6 +156,8 @@ export interface NationState {
   warExhaustion: number;
   aiAggression: number;
   court?: CourtProfile;
+  technologies?: Record<string, number>;
+  researchProject?: ResearchProject;
 }
 
 export interface Province {
