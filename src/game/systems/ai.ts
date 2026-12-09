@@ -6,6 +6,7 @@ import { recruitArmy } from './recruitment';
 import { computeEconomy } from './economy';
 import { BUILDING_DEFINITIONS, buildProvinceBuildingForNation, getBuildingRequirement } from './buildings';
 import type { BuildingType, CourtMinister, CourtProfile, GameState, NationId, MinisterRole } from '../types';
+import { TECHNOLOGIES } from './technology';
 
 export type PolicyId = 'farm' | 'granary' | 'market' | 'smithy' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
 
@@ -244,6 +245,28 @@ export function runAiTurn(state: GameState, nation: NationId): void {
   }
   // The court makes one domestic decision before considering external threats.
   enactBestPolicy(state, nation);
+
+  // Independent kingdoms also fund a single long-term research project at a time.
+  ns.technologies ??= {};
+  if (!ns.researchProject) {
+    const candidate = TECHNOLOGIES
+      .filter((tech) => state.currentYear >= tech.unlockYear)
+      .filter((tech) => (ns.technologies?.[tech.id] ?? 0) < tech.maxLevel)
+      .filter((tech) => !tech.prerequisites?.some((id) => (ns.technologies?.[id] ?? 0) < 1))
+      .sort((a, b) => (a.unlockYear - b.unlockYear) || a.name.localeCompare(b.name))[0];
+    if (candidate) {
+      const level = ns.technologies[candidate.id] ?? 0;
+      const copperCost = 180 + level * 140;
+      const riceCost = 25 + level * 15;
+      if (ns.resources.copperCash >= copperCost && ns.resources.rice >= riceCost) {
+        ns.resources.copperCash -= copperCost;
+        ns.resources.rice -= riceCost;
+        const monthsTotal = 3 + level * 2 + Math.ceil((candidate.unlockYear - 1428) / 20);
+        ns.researchProject = { technologyId: candidate.id, targetLevel: level + 1, monthsTotal, monthsRemaining: monthsTotal, startedYear: state.currentYear, startedMonth: state.currentMonth };
+        state.history.push({ year: state.currentYear, text: `Triều đình ${ns.name} cấp kinh phí nghiên cứu “${candidate.name}”.` });
+      }
+    }
+  }
 
   const strength = computeStrength(state, nation);
   const warTargets: WarDecision[] = [];

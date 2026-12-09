@@ -59,7 +59,8 @@ export const MINISTRY_POLICIES: MinistryPolicy[] = [
 export const POLICY_CHANGE_COST = { copper: 120, rice: 15 };
 
 export function technologyLevel(state: GameState, id: string, nation: NationId = state.playerNation): number {
-  return nation === state.playerNation ? state.technologies?.[id] ?? 0 : 0;
+  const levels = state.nations[nation]?.technologies ?? (nation === state.playerNation ? state.technologies : undefined);
+  return levels?.[id] ?? 0;
 }
 
 export function commandCapacity(state: GameState, generalSkill: number, nation: NationId = state.playerNation): number {
@@ -72,20 +73,25 @@ export function commandCapacity(state: GameState, generalSkill: number, nation: 
 export function researchTechnology(state: GameState, id: string): { success: boolean; message: string } {
   const tech = TECHNOLOGIES.find(item => item.id === id);
   if (!tech) return { success: false, message: 'Không tìm thấy hạng mục nghiên cứu.' };
-  const levels = state.technologies ?? (state.technologies = {});
-  const level = levels[id] ?? 0;
+  const nation = state.nations[state.playerNation];
+  nation.technologies ??= { ...(state.technologies ?? {}) };
+  state.technologies ??= nation.technologies;
+  const levels = nation.technologies;
+  const level = levels[id] ?? state.technologies[id] ?? 0;
+  if (nation.researchProject) return { success: false, message: 'Triều đình đang có một công trình nghiên cứu. Hãy chờ hoàn thành trước khi mở nghiên cứu mới.' };
   if (state.currentYear < tech.unlockYear) return { success: false, message: `Chỉ có thể triển khai từ năm ${tech.unlockYear} – ${tech.phase}.` };
   if (level >= tech.maxLevel) return { success: false, message: 'Hạng mục này đã đạt cấp tối đa.' };
   if (tech.prerequisites?.some(required => (levels[required] ?? 0) < 1)) return { success: false, message: 'Cần hoàn thành nghiên cứu tiền đề trước.' };
   const copperCost = 180 + level * 140;
   const riceCost = 25 + level * 15;
-  const resources = state.nations[state.playerNation].resources;
+  const resources = nation.resources;
   if (resources.copperCash < copperCost || resources.rice < riceCost) return { success: false, message: 'Không đủ tiền đồng hoặc lương thực để cấp kinh phí nghiên cứu.' };
   resources.copperCash -= copperCost;
   resources.rice -= riceCost;
-  levels[id] = level + 1;
-  state.history.push({ year: state.currentYear, text: `Triều đình hoàn thành cấp ${levels[id]} nghiên cứu “${tech.name}” do ${tech.ministryName} phụ trách.` });
-  return { success: true, message: `Đã nâng ${tech.name} lên cấp ${levels[id]}.` };
+  const monthsTotal = 3 + level * 2 + Math.ceil((tech.unlockYear - 1428) / 20);
+  nation.researchProject = { technologyId: id, targetLevel: level + 1, monthsTotal, monthsRemaining: monthsTotal, startedYear: state.currentYear, startedMonth: state.currentMonth };
+  state.history.push({ year: state.currentYear, text: `Triều đình khởi công nghiên cứu “${tech.name}”, dự kiến hoàn thành sau ${monthsTotal} tháng.` });
+  return { success: true, message: `Đã khởi công nghiên cứu ${tech.name}; còn ${monthsTotal} tháng.` };
 }
 
 export function adoptMinistryPolicy(state: GameState, id: string): { success: boolean; message: string } {

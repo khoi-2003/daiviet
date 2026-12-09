@@ -191,6 +191,7 @@ export class StrategicMapScene extends Phaser.Scene {
     // Labels + borders drawn last so they sit on top
     this.addProvinceLabels(world);
     this.addSettlementLabels(world);
+    this.drawSettlementAndArmyMarkers(world);
     this.drawBorders(world);
 
     this.setupCamera();
@@ -202,6 +203,54 @@ export class StrategicMapScene extends Phaser.Scene {
   }
 
   /** Modern reference markers requested for the maritime map; they are not claims about 15th-century administrative borders. */
+
+  private drawSettlementAndArmyMarkers(world: Phaser.GameObjects.Container): void {
+    const state = this.cfg.getState();
+    for (const province of PROVINCES) {
+      const settlement = SETTLEMENTS_BY_PROVINCE[province.id]?.find((item) => item.kind === 'citadel');
+      const x = province.center.x;
+      const y = province.center.y - 18;
+      const marker = this.add.graphics();
+      const size = province.isCapital ? 12 : province.fortLevel >= 2 ? 9 : 7;
+      marker.fillStyle(province.isCapital ? 0x9b3b25 : 0x6d5637, 1);
+      marker.lineStyle(2, 0xf5e5bd, 1);
+      marker.fillRect(x - size, y - size, size * 2, size * 2);
+      marker.strokeRect(x - size, y - size, size * 2, size * 2);
+      marker.fillStyle(0xf5e5bd, 1);
+      marker.fillRect(x - 2, y - size - 5, 4, 5);
+      world.add(marker);
+      if (settlement) {
+        const label = this.add.text(x, y - size - 8, province.isCapital ? '♛' : '▣', {
+          fontFamily: 'Arial, Tahoma, sans-serif', fontSize: province.isCapital ? '18px' : '13px',
+          color: province.isCapital ? '#8b2f1d' : '#59442d', stroke: '#f3e7c9', strokeThickness: 3,
+        }).setOrigin(0.5).setResolution(2);
+        label.setDepth(5);
+        world.add(label);
+      }
+      const population = state.provinceEconomy?.[province.id]?.population ?? 0;
+      if (population > 0) {
+        const popLabel = this.add.text(x, y + size + 15, Math.round(population).toLocaleString('vi-VN') + 'k dân', {
+          fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '9px', color: '#3d4a2c',
+          backgroundColor: '#f4ead3', padding: { x: 2, y: 1 },
+        }).setOrigin(0.5).setResolution(2);
+        popLabel.setDepth(5);
+        popLabel.setVisible(false);
+        this.detailPool.push({ label: popLabel, minZoom: 0.72 });
+        world.add(popLabel);
+      }
+      const army = state.provinceArmies[province.id] ?? 0;
+      if (army > 0.1) {
+        const amount = army >= 1000 ? (army / 1000).toFixed(0) + 'k' : army.toFixed(1) + 'k';
+        const troop = this.add.text(x + 18, y + 12, '⚔ ' + amount, {
+          fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '10px', color: '#5b241b',
+          backgroundColor: '#f7efd9', padding: { x: 3, y: 2 }, stroke: '#f7efd9', strokeThickness: 2,
+        }).setOrigin(0, 0.5).setResolution(2);
+        troop.setDepth(5);
+        world.add(troop);
+      }
+    }
+  }
+
   private drawModernSovereigntyMarkers(world: Phaser.GameObjects.Container): void {
     const g = this.add.graphics();
     const islands = [{ x: 1245, y: 500 }, { x: 1305, y: 745 }];
@@ -427,9 +476,10 @@ export class StrategicMapScene extends Phaser.Scene {
     const width = Math.max(1, this.scale.width);
     const height = Math.max(1, this.scale.height);
     const fit = Math.min(width / MAP_WIDTH, height / MAP_HEIGHT);
-    cam.setZoom(Phaser.Math.Clamp(fit, MIN_ZOOM, 1.25));
+    cam.setZoom(Math.max(0.2, Math.min(fit, 1.25)));
     cam.centerOn(MAP_WIDTH / 2, MAP_HEIGHT / 2);
     this.refreshMapDetail(cam.zoom);
+    this.cameras.main.setDeadzone(0, 0);
   }
 
   /** Repaint every province based on owner + hover + selection. */
