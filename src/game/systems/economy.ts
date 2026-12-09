@@ -14,6 +14,8 @@ export interface ProvinceEconomyReport {
   fishProduction: number;
   silverProduction: number;
   portTradeIncome: number;
+  tradeGoodsIncome: number;
+  tradeAccess: number;
   population: number;
 }
 
@@ -31,6 +33,7 @@ export interface EconomyReport {
   fishIncome: number;
   silverIncome: number;
   portTradeIncome: number;
+  tradeGoodsIncome: number;
   netCopper: number;
   netRice: number;
   provinces: ProvinceEconomyReport[];
@@ -53,6 +56,25 @@ function provinceProfile(state: GameState, provinceId: string): ProvinceEconomyS
 }
 
 
+function tradeDistance(state: GameState, nation: NationId, startId: string, ownedSet: Set<string>): number | null {
+  const queue: Array<{ id: string; distance: number }> = [{ id: startId, distance: 0 }];
+  const visited = new Set<string>([startId]);
+  while (queue.length) {
+    const current = queue.shift()!;
+    const marketLevel = (state.provinceBuildings?.[current.id] ?? []).filter((building) => building.type === 'market').reduce((sum, building) => sum + building.level, 0);
+    const portLevel = (state.provinceBuildings?.[current.id] ?? []).filter((building) => building.type === 'port').reduce((sum, building) => sum + building.level, 0);
+    const hasTradeHub = marketLevel > 0 || portLevel > 0 || Boolean(PORTS_BY_PROVINCE[current.id]);
+    if (hasTradeHub) return current.distance;
+    if (current.distance >= 4) continue;
+    for (const neighborId of PROVINCE_BY_ID[current.id]?.neighbors ?? []) {
+      if (visited.has(neighborId) || !ownedSet.has(neighborId)) continue;
+      visited.add(neighborId);
+      queue.push({ id: neighborId, distance: current.distance + 1 });
+    }
+  }
+  return null;
+}
+
 function abundanceFactor(provinceId: string, kind: string): number {
   const deposits = RESOURCES_BY_PROVINCE[provinceId] ?? [];
   const abundance = deposits.filter((deposit) => deposit.kind === kind).reduce((best, deposit) => {
@@ -65,6 +87,7 @@ function abundanceFactor(provinceId: string, kind: string): number {
 /** Monthly output is a gameplay model, not a claim of exact 15th-century tax records. */
 export function computeEconomy(state: GameState, nation: NationId): EconomyReport {
   const owned = provincesOf(state, nation);
+  const ownedSet = new Set(owned);
   const ns = state.nations[nation];
   const stabilityFactor = 0.65 + ns.stability / 285;
   const policies = nation === state.playerNation ? state.ministryPolicies ?? {} : {};
@@ -80,7 +103,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   const financeSkill = financeMinister?.skill ?? 55;
   const provinces: ProvinceEconomyReport[] = owned.map((provinceId) => {
     const province = PROVINCE_BY_ID[provinceId];
-    if (!province) return { provinceId, taxIncome: 0, riceProduction: 0, woodProduction: 0, ironProduction: 0, horseProduction: 0, clothProduction: 0, fishProduction: 0, silverProduction: 0, portTradeIncome: 0, population: 0 };
+    if (!province) return { provinceId, taxIncome: 0, riceProduction: 0, woodProduction: 0, ironProduction: 0, horseProduction: 0, clothProduction: 0, fishProduction: 0, silverProduction: 0, portTradeIncome: 0, tradeGoodsIncome: 0, tradeAccess: 0, population: 0 };
     const profile = provinceProfile(state, provinceId);
     const admin = state.provinceAdministration?.[provinceId] ?? { taxRate: 10, order: 65, prosperity: 55, corruption: 20 };
     const farm = levelAt(provinceId, 'farm');
@@ -104,11 +127,15 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
     const hasPort = Boolean(PORTS_BY_PROVINCE[provinceId]) || port > 0;
     const tradeResource = abundanceFactor(provinceId, 'trade');
     const portTradeIncome = hasPort ? (2.5 + market * 1.5 + port * 5) * prosperityFactor * tradeResource * (1 + trade * 0.04) : 0;
-    return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, silverProduction, portTradeIncome, population: profile.population };
+    const distance = tradeDistance(state, nation, provinceId, ownedSet);
+    const tradeAccess = distance === null ? 0 : Math.max(0.25, 1 - distance * 0.18);
+    const tradeGoodsIncome = (riceProduction * 0.12 + woodProduction * 0.24 + ironProduction * 0.42 + clothProduction * 0.3 + fishProduction * 0.18) * tradeAccess * (1 + trade * 0.08) * prosperityFactor;
+    return { provinceId, taxIncome, riceProduction, woodProduction, ironProduction, horseProduction, clothProduction, fishProduction, silverProduction, portTradeIncome, tradeGoodsIncome, tradeAccess, population: profile.population };
   });
   const sum = (key: keyof ProvinceEconomyReport) => provinces.reduce((total, province) => total + (typeof province[key] === 'number' ? province[key] as number : 0), 0);
   const portTradeIncome = sum('portTradeIncome');
-  const copperIncome = sum('taxIncome') + buildings.filter((b) => b.type === 'market').reduce((total, b) => total + b.level * 9, 0) + trade * 12 + portTradeIncome;
+  const tradeGoodsIncome = sum('tradeGoodsIncome');
+  const copperIncome = sum('taxIncome') + buildings.filter((b) => b.type === 'market').reduce((total, b) => total + b.level * 9, 0) + trade * 12 + portTradeIncome + tradeGoodsIncome;
   const copperUpkeep = (ns.army * ARMY_UPKEEP_PER_UNIT + ns.navy * NAVY_UPKEEP_PER_UNIT) * 10;
   const administrationCost = owned.length * 1.8;
   const riceIncome = sum('riceProduction');
@@ -119,7 +146,7 @@ export function computeEconomy(state: GameState, nation: NationId): EconomyRepor
   return {
     copperIncome, copperUpkeep, administrationCost, riceIncome, riceConsumption, manpowerGrowth,
     woodIncome: sum('woodProduction'), ironIncome: sum('ironProduction'), horseIncome: sum('horseProduction'),
-    clothIncome: sum('clothProduction'), fishIncome: sum('fishProduction'), silverIncome: sum('silverProduction'), portTradeIncome,
+    clothIncome: sum('clothProduction'), fishIncome: sum('fishProduction'), silverIncome: sum('silverProduction'), portTradeIncome, tradeGoodsIncome,
     netCopper: copperIncome - copperUpkeep - administrationCost,
     netRice: riceIncome - riceConsumption,
     provinces,
