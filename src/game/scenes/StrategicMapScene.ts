@@ -94,11 +94,19 @@ export class StrategicMapScene extends Phaser.Scene {
   }
 
   init(cfg?: MapSceneConfig): void {
-    // Phaser passes scene-start data to init(); support it, but never borrow a
-    // module-global config from another mounted game instance.
-    if (cfg) this.configure(cfg);
-    if (!this.cfg || typeof this.cfg.getState !== 'function' || !this.cfg.callbacks) {
-      throw new Error('StrategicMapScene chưa được configure trước khi Phaser khởi tạo. Hãy gọi scene.configure(...) trước new Phaser.Game(...).');
+    // Phaser calls init(data) with arbitrary scene-start data (often an empty
+    // object). The game dependencies are configured on this exact Scene
+    // instance by createGame() before new Phaser.Game(...), so only accept
+    // init data when it is genuinely a MapSceneConfig.
+    const isMapSceneConfig = cfg
+      && typeof cfg.getState === 'function'
+      && typeof cfg.callbacks?.onProvinceClick === 'function'
+      && typeof cfg.callbacks?.onProvinceHover === 'function';
+    if (isMapSceneConfig) this.configure(cfg);
+    if (!this.cfg || typeof this.cfg.getState !== 'function'
+      || typeof this.cfg.callbacks?.onProvinceClick !== 'function'
+      || typeof this.cfg.callbacks?.onProvinceHover !== 'function') {
+      throw new Error('StrategicMapScene chưa được configure trước khi Phaser khởi tạo. Hãy kiểm tra createGame() và MapCanvas.');
     }
     this.mapReady = false;
     this.cameraInitialized = false;
