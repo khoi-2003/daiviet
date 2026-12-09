@@ -149,7 +149,7 @@ function getPolicyOptions(state: GameState, nation: NationId, randomize = true):
 export function getCouncilAdvice(state: GameState, nation: NationId): CouncilAdvice[] {
   const profile = profileFor(state, nation);
   return getPolicyOptions(state, nation, false).slice(0, 3).map((option) => {
-    const role: MinisterRole = option.id === 'farm' || option.id === 'market' ? 'finance'
+    const role: MinisterRole = option.id === 'farm' || option.id === 'granary' || option.id === 'market' || option.id === 'smithy' ? 'finance'
       : option.id === 'fortress' || option.id === 'recruit' ? 'military'
         : option.id === 'relief' ? 'interior' : 'diplomacy';
     return { id: option.id, title: option.title, reason: option.reason, minister: ministerFor(profile, role).name, score: Math.round(option.score) };
@@ -161,7 +161,6 @@ function buildForNation(state: GameState, nation: NationId, type: BuildingType):
   const candidates = owned
     .filter((provinceId) => !state.provinceConstruction?.[provinceId])
     .sort((a, b) => {
-      const pa = PROVINCE_BY_ID[a], pb = PROVINCE_BY_ID[b];
       const score = (provinceId: string) => {
         const province = PROVINCE_BY_ID[provinceId];
         return (province?.isCapital ? 4 : 0)
@@ -185,7 +184,6 @@ export function enactCouncilPolicy(state: GameState, nation: NationId, policyId:
   const profile = profileFor(state, nation);
   const ns = state.nations[nation];
   const owned = provincesOf(state, nation);
-  const capital = owned.find((id) => PROVINCE_BY_ID[id]?.isCapital) ?? owned[0];
   let enacted = false;
 
   if (['farm', 'granary', 'market', 'smithy', 'fortress'].includes(selected.id)) {
