@@ -220,7 +220,8 @@ export class StrategicMapScene extends Phaser.Scene {
     this.drawSettlementResourceIcons(world);
     this.drawSettlementAndArmyMarkers(world);
     this.drawBorders(world);
-    void this.loadModernAdminBoundaries(world);
+    this.drawHistoricalPhysicalFeatures(world);
+    this.drawRealmLabels(world);
 
     this.setupCamera();
     this.mapReady = true;
@@ -269,283 +270,83 @@ export class StrategicMapScene extends Phaser.Scene {
   }
 
   /**
-   * Modern ADM1 polygons provide geographic gameplay hit areas, aggregated onto
-   * stable legacy province IDs. They are a modern geographic proxy, not authentic
-   * 1428 administrative boundaries.
+   * Physical geography layer for the 1428 campaign map.
+   * Coast and relief come from the terrain raster; these river and mountain
+   * traces are strategic illustrations placed in geographic coordinates.
    */
-  private async loadModernAdminBoundaries(world: Phaser.GameObjects.Container): Promise<void> {
-    type GeoGeometry = { type?: string; coordinates?: number[][][][] | number[][][] };
-    type GeoFeature = { geometry?: GeoGeometry; properties?: Record<string, unknown> };
-    type GeoCollection = { features?: GeoFeature[] };
-    type BoundaryMetadata = { simplifiedGeometryGeoJSON?: string };
-
-    const countries = [
-      { code: 'VNM', color: 0x263c2b },
-      { code: 'CHN', color: 0x473c31 },
-      { code: 'LAO', color: 0x594a32 },
-      { code: 'KHM', color: 0x594a32 },
+  private drawHistoricalPhysicalFeatures(world: Phaser.GameObjects.Container): void {
+    const rivers = [
+      { name: 'SÔNG HỒNG', width: 4, points: [[102.2,22.4],[103.1,22.0],[104.0,21.7],[104.7,21.4],[105.3,21.2],[105.85,21.03],[106.2,20.9],[106.6,20.8]] },
+      { name: 'SÔNG MÃ', width: 3, points: [[103.8,20.8],[104.4,20.5],[105.0,20.1],[105.5,19.8],[105.9,19.6]] },
+      { name: 'SÔNG CẢ', width: 2.5, points: [[103.8,19.3],[104.4,18.9],[105.0,18.5],[105.5,18.2]] },
+      { name: 'SÔNG HƯƠNG', width: 2.5, points: [[107.0,16.5],[107.4,16.45],[107.7,16.45],[108.0,16.5]] },
+      { name: 'THU BỒN', width: 2.5, points: [[107.8,15.9],[108.1,15.8],[108.4,15.7],[108.7,15.6]] },
+      { name: 'MÊ KÔNG', width: 5, points: [[100.0,21.0],[101.0,19.5],[102.0,18.0],[103.0,16.8],[104.0,15.3],[104.8,13.8],[105.4,12.4],[105.8,11.0],[106.0,10.0]] },
+      { name: 'TONLE SAP', width: 3, points: [[103.2,13.5],[103.7,13.2],[104.2,13.0],[104.8,13.2]] },
     ];
-    const graphics = this.add.graphics();
-    const strategicAnchors = GEO_ANCHORS;
-
-    const minX = 10797990.6069;
-    const maxX = 12523442.7142;
-    const minY = 781182.2142;
-    const maxY = 2937284.4374;
-    const project = (longitude: number, latitude: number) => {
-      const x = longitude * 20037508.342789244 / 180;
-      const safeLatitude = Phaser.Math.Clamp(latitude, -85, 85);
-      const y = Math.log(Math.tan((90 + safeLatitude) * Math.PI / 360)) / (Math.PI / 180) * 20037508.342789244 / 180;
-      return {
-        x: ((x - minX) / (maxX - minX)) * MAP_WIDTH,
-        y: ((maxY - y) / (maxY - minY)) * MAP_HEIGHT,
-      };
-    };
-
-    const drawRing = (ring: number[][]) => {
-      if (ring.length < 2) return;
-      graphics.beginPath();
-      ring.forEach(([longitude, latitude], index) => {
-        const point = project(longitude, latitude);
-        if (index === 0) graphics.moveTo(point.x, point.y);
-        else graphics.lineTo(point.x, point.y);
-      });
-      graphics.strokePath();
-    };
-
-    const drawGeometry = (geometry: GeoGeometry | undefined, color: number, width: number) => {
-      if (!geometry?.coordinates) return;
-      graphics.lineStyle(width, color, 0.82);
-      if (geometry.type === 'Polygon') {
-        for (const ring of geometry.coordinates as number[][][]) drawRing(ring);
-      } else if (geometry.type === 'MultiPolygon') {
-        for (const polygon of geometry.coordinates as number[][][][]) {
-          for (const ring of polygon) drawRing(ring);
-        }
-      }
-    };
-
-    try {
-      // Use a versioned geoBoundaries release response; the simplified GeoJSON is
-      // smaller and suitable for a strategic overview. These are modern reference
-      // lines only, never authoritative 1428 borders.
-      for (const country of countries) {
-        const metadataResponse = await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${country.code}/ADM1/`);
-        if (!metadataResponse.ok) throw new Error(`geoBoundaries metadata unavailable for ${country.code}`);
-        const metadata = await metadataResponse.json() as BoundaryMetadata;
-        if (!metadata.simplifiedGeometryGeoJSON) continue;
-
-        const geometryResponse = await fetch(metadata.simplifiedGeometryGeoJSON);
-        if (!geometryResponse.ok) throw new Error(`geoBoundaries geometry unavailable for ${country.code}`);
-        const collection = await geometryResponse.json() as GeoCollection;
-        // Use real ADM1 geometry as the clickable map surface. Each modern unit is
-        // attached to the nearest historically named strategic region, preserving save/gameplay keys.
-        // This is an explicit gameplay aggregation, not a claim that modern borders
-        // reproduce the 1428 lộ/trấn boundaries.
-        for (const feature of collection.features ?? []) {
-          const geometry = feature.geometry;
-          if (!geometry?.coordinates) continue;
-          // Keep only each polygon's exterior ring. Interior rings are holes,
-          // not separate selectable land areas.
-          const outerRings: number[][][] = geometry.type === 'Polygon'
-            ? [(geometry.coordinates as number[][][])[0]]
-            : geometry.type === 'MultiPolygon'
-              ? (geometry.coordinates as number[][][][]).map((polygon) => polygon[0])
-              : [];
-          const validOuterRings = outerRings.filter((ring) => ring && ring.length >= 4);
-          if (!validOuterRings.length) continue;
-
-          // Vertex averages are misleading: detailed coastlines contain many more
-          // points than straight borders, so they pull the "center" toward the
-          // most densely sampled edge. Use an area-weighted polygon centroid
-          // instead, including every outer component of a MultiPolygon.
-          let weightedLon = 0;
-          let weightedLat = 0;
-          let totalArea = 0;
-          for (const ring of validOuterRings) {
-            let twiceArea = 0;
-            let centroidLonNumerator = 0;
-            let centroidLatNumerator = 0;
-            for (let index = 0; index < ring.length; index += 1) {
-              const current = ring[index];
-              const next = ring[(index + 1) % ring.length];
-              const cross = current[0] * next[1] - next[0] * current[1];
-              twiceArea += cross;
-              centroidLonNumerator += (current[0] + next[0]) * cross;
-              centroidLatNumerator += (current[1] + next[1]) * cross;
-            }
-            if (Math.abs(twiceArea) < 1e-10) continue;
-            const area = Math.abs(twiceArea / 2);
-            const ringCentroidLon = centroidLonNumerator / (3 * twiceArea);
-            const ringCentroidLat = centroidLatNumerator / (3 * twiceArea);
-            weightedLon += ringCentroidLon * area;
-            weightedLat += ringCentroidLat * area;
-            totalArea += area;
-          }
-
-          const allPoints = validOuterRings.flat();
-          const centroid = totalArea > 0
-            ? { lon: weightedLon / totalArea, lat: weightedLat / totalArea }
-            : {
-                lon: allPoints.reduce((sum, point) => sum + point[0], 0) / allPoints.length,
-                lat: allPoints.reduce((sum, point) => sum + point[1], 0) / allPoints.length,
-              };
-          const candidates = strategicAnchors.filter((anchor) => {
-            if (country.code === 'VNM') {
-              // Assign Vietnamese ADM1 shapes to the nearest strategic anchor across
-              // the whole coast. Fixed latitude bands incorrectly pushed the modern
-              // Quang Nam area into Champa even though the game's Quang Nam region
-              // has its own anchor. This remains a gameplay approximation, not a
-              // reconstruction of the historical Đại Việt–Champa frontier.
-              return [
-                'thanglong', 'thainguyen', 'thanhhoa', 'hue', 'quangnam', 'ai_lao',
-                'vijaya', 'kauthara', 'panduranga', 'mekong_delta',
-              ].includes(anchor.id);
-            }
-            if (country.code === 'CHN') return ['dienlac', 'qinhou', 'cao_bang', 'yunnan', 'guizhou'].includes(anchor.id);
-            if (country.code === 'LAO') return ['luangprabang', 'vientiane', 'lanxang_highlands'].includes(anchor.id);
-            return ['angkor', 'tonle_sap', 'mekong_delta'].includes(anchor.id);
-          });
-          const nearest = candidates.reduce((best, item) => {
-            const d = Math.pow(item.lon-centroid.lon,2)+Math.pow(item.lat-centroid.lat,2);
-            return d < best.distance ? { id:item.id, distance:d } : best;
-          }, { id:candidates[0]?.id ?? 'thanglong', distance:Number.POSITIVE_INFINITY });
-          const province = PROVINCES.find((p) => p.id === nearest.id);
-          if (!province) continue;
-          const owner = this.cfg.getState().provinceOwners[province.id] ?? province.owner;
-          const tint = PALETTE.nation[owner as NationId] ?? 0x9a8d6e;
-          for (const ring of validOuterRings) {
-            const projected = ring.map(([lon,lat]) => project(lon,lat));
-            const shapeGraphics = this.add.graphics();
-            shapeGraphics.fillStyle(tint, 0.42);
-            shapeGraphics.lineStyle(1.25, country.color, 0.88);
-            shapeGraphics.beginPath();
-            projected.forEach((point,index) => index===0 ? shapeGraphics.moveTo(point.x,point.y) : shapeGraphics.lineTo(point.x,point.y));
-            shapeGraphics.closePath(); shapeGraphics.fillPath(); shapeGraphics.strokePath();
-            shapeGraphics.setDepth(4); world.add(shapeGraphics);
-            this.geographicProvinceRenders.push({ provinceId: province.id, graphics: shapeGraphics, points: projected, borderColor: country.color });
-            const minX = Math.min(...projected.map(p=>p.x)), maxX = Math.max(...projected.map(p=>p.x));
-            const minY = Math.min(...projected.map(p=>p.y)), maxY = Math.max(...projected.map(p=>p.y));
-            const local = projected.map(p=>new Phaser.Geom.Point(p.x-minX,p.y-minY));
-            const hit = new Phaser.Geom.Polygon(local);
-            const zone = this.add.zone(minX,minY,Math.max(1,maxX-minX),Math.max(1,maxY-minY))
-              .setOrigin(0).setInteractive(hit,Phaser.Geom.Polygon.Contains);
-            if (zone.input) zone.input.cursor='pointer';
-            zone.on('pointerdown',(pointer: Phaser.Input.Pointer)=>{
-              if(pointer.leftButtonDown()){
-                this.selectedId=province.id;
-                this.cfg.callbacks.onProvinceClick(province.id);
-                this.redrawProvinces();
-              }
-            });
-            zone.on('pointerover',()=>{
-              this.hoveredId=province.id; this.cfg.callbacks.onProvinceHover(province.id);
-              shapeGraphics.setAlpha(0.75);
-            });
-            zone.on('pointerout',()=>{
-              if(this.hoveredId===province.id)this.hoveredId=null;
-              this.cfg.callbacks.onProvinceHover(null); shapeGraphics.setAlpha(1);
-            });
-            zone.setDepth(8); world.add(zone);
-            this.geographicHitZones.push(zone);
-          }
-        }
-
-        const countryMetadataResponse = await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${country.code}/ADM0/`);
-        if (countryMetadataResponse.ok) {
-          const countryMetadata = await countryMetadataResponse.json() as BoundaryMetadata;
-          if (countryMetadata.simplifiedGeometryGeoJSON) {
-            const outlineResponse = await fetch(countryMetadata.simplifiedGeometryGeoJSON);
-            if (outlineResponse.ok) {
-              const outline = await outlineResponse.json() as GeoCollection;
-              for (const feature of outline.features ?? []) {
-                drawGeometry(feature.geometry, 0x18271f, 2.5);
-              }
-            }
-          }
-        }
-      }
-
-      // Markers now use the same geographic projection as the clickable polygons.
-      this.drawSettlementAndArmyMarkers(world);
-
-      // Switch off the old schematic hit areas and fills only after real geometry loaded.
-      for (const render of this.provinceRenders) render.graphics.setVisible(false);
-      Object.values(this.provinceShapes).forEach((shape) => shape.disableInteractive());
-      this.labelPool.forEach((label) => label.destroy());
-      this.labelPool = [];
-      this.borderGraphics?.destroy();
-      this.borderGraphics = null;
-      graphics.setDepth(6);
-      graphics.setVisible(this.layers.borders);
-      this.adminBoundaryGraphics = graphics;
-      world.add(graphics);
-
-      // Strategic region names are positioned with the same geographic projection
-      // as the real ADM1 polygons, rather than the retired schematic coordinates.
-      const labelOffsets: Record<string, { x: number; y: number }> = {
-        dienlac: { x: -12, y: -12 }, qinhou: { x: 20, y: 2 }, cao_bang: { x: -12, y: -18 },
-        thanglong: { x: 0, y: 23 }, thainguyen: { x: 24, y: -5 }, thanhhoa: { x: -10, y: 18 },
-        hue: { x: -20, y: 15 }, quangnam: { x: 20, y: 10 }, ai_lao: { x: -22, y: 0 },
-        vijaya: { x: 18, y: 0 }, kauthara: { x: 20, y: 0 }, panduranga: { x: 20, y: 0 },
-        angkor: { x: -10, y: 18 }, tonle_sap: { x: 18, y: -15 }, mekong_delta: { x: 20, y: 16 },
-        luangprabang: { x: -20, y: -12 }, vientiane: { x: -20, y: 15 }, lanxang_highlands: { x: -20, y: -10 },
-        yunnan: { x: -15, y: -10 }, guizhou: { x: -15, y: -10 }, beijing: { x: 0, y: 0 },
-      };
-      for (const province of PROVINCES) {
-        const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
-        if (!anchor || province.id === 'beijing') continue;
-        const point = project(anchor.lon, anchor.lat);
-        const offset = labelOffsets[province.id] ?? { x: 0, y: 14 };
-        const label = this.add.text(point.x + offset.x, point.y + offset.y, province.name, {
-          fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '11px', fontStyle: 'bold',
-          color: '#2c3025', backgroundColor: '#f3e8cecc', padding: { x: 3, y: 2 },
-          stroke: '#f3e8ce', strokeThickness: 2,
-        }).setOrigin(0.5).setResolution(2);
-        label.setDepth(7);
-        label.setVisible(this.layers.labels);
-        world.add(label);
-        this.labelPool.push(label);
-      }
-      this.geographicMapReady = true;
-      this.drawAdministrativeEraLabels(world);
-
-      const realmLabels = [
-        { name: 'NHÀ MINH', lon: 105.8, lat: 24.1 },
-        { name: 'ĐẠI VIỆT', lon: 105.9, lat: 19.0 },
-        { name: 'LAN XANG', lon: 102.8, lat: 18.8 },
-        { name: 'CHÂN LẠP', lon: 103.7, lat: 12.4 },
-        { name: 'CHAMPA', lon: 109.1, lat: 14.7 },
-      ];
-      for (const realm of realmLabels) {
-        const realmPoint = project(realm.lon, realm.lat);
-        const label = this.add.text(realmPoint.x, realmPoint.y, realm.name, {
-          fontFamily: 'Arial, Tahoma, sans-serif',
-          fontSize: '19px',
-          fontStyle: 'bold',
-          color: '#fff2d5',
-          backgroundColor: '#24372dcc',
-          padding: { x: 9, y: 5 },
-          stroke: '#17251e',
-          strokeThickness: 3,
-        }).setOrigin(0.5).setResolution(2);
-        label.setDepth(7);
-        label.setVisible(this.layers.labels);
-        world.add(label);
-        this.labelPool.push(label);
-      }
-    } catch (error) {
-      graphics.destroy();
-      // A partial country download must not leave half a modern map over the
-      // fallback strategic map. Remove every polygon and hit target created so far.
-      this.geographicProvinceRenders.forEach((render) => render.graphics.destroy());
-      this.geographicProvinceRenders = [];
-      this.geographicHitZones.forEach((zone) => zone.destroy());
-      this.geographicHitZones = [];
-      // Keep gameplay readable even when the external boundary service is unavailable.
-      this.drawSettlementAndArmyMarkers(world);
-      console.warn('[StrategicMap] Could not load geoBoundaries ADM1 reference:', error);
+    const g=this.add.graphics();
+    for(const river of rivers){
+      const pts=river.points.map(([lon,lat])=>projectGeoPoint(lon,lat));
+      g.lineStyle(river.width+2,0xd8e6df,0.7);
+      g.beginPath(); pts.forEach((p,i)=>i===0?g.moveTo(p.x,p.y):g.lineTo(p.x,p.y)); g.strokePath();
+      g.lineStyle(river.width,0x4b91a0,0.9);
+      g.beginPath(); pts.forEach((p,i)=>i===0?g.moveTo(p.x,p.y):g.lineTo(p.x,p.y)); g.strokePath();
+      const labelPoint=pts[Math.floor(pts.length*0.58)];
+      const label=this.add.text(labelPoint.x+8,labelPoint.y-8,river.name,{
+        fontFamily:'Georgia,serif',fontSize:'10px',fontStyle:'italic',color:'#315d68',
+        stroke:'#e8dfc8',strokeThickness:3,
+      }).setResolution(2);
+      label.setDepth(6); label.setVisible(this.layers.labels); world.add(label); this.labelPool.push(label);
     }
+
+    const ranges=[
+      {name:'HOÀNG LIÊN SƠN',points:[[102.1,22.7],[103.0,22.1],[103.8,21.5],[104.2,20.9]]},
+      {name:'TRƯỜNG SƠN',points:[[104.0,19.0],[105.0,18.0],[106.0,17.0],[107.0,16.0],[108.0,14.8],[108.4,13.5]]},
+      {name:'DÃY AN NAM',points:[[105.0,22.0],[106.0,20.8],[106.7,19.5],[107.2,18.2]]},
+    ];
+    for(const range of ranges){
+      const pts=range.points.map(([lon,lat])=>projectGeoPoint(lon,lat));
+      g.lineStyle(11,0x6c7257,0.16); g.beginPath();
+      pts.forEach((p,i)=>i===0?g.moveTo(p.x,p.y):g.lineTo(p.x,p.y)); g.strokePath();
+      g.lineStyle(2,0x59664a,0.55); g.beginPath();
+      pts.forEach((p,i)=>i===0?g.moveTo(p.x,p.y):g.lineTo(p.x,p.y)); g.strokePath();
+      for(let i=0;i<pts.length;i++){
+        const p=pts[i];
+        g.fillStyle(0x687354,0.75); g.fillTriangle(p.x-8,p.y+5,p.x,p.y-9,p.x+8,p.y+5);
+        g.fillStyle(0xd7d0b4,0.8); g.fillTriangle(p.x-2,p.y-5,p.x,p.y-9,p.x+2,p.y-5);
+      }
+      const mid=pts[Math.floor(pts.length/2)];
+      const label=this.add.text(mid.x-12,mid.y+13,range.name,{
+        fontFamily:'Georgia,serif',fontSize:'10px',fontStyle:'italic',color:'#4b5740',
+        stroke:'#e8dfc8',strokeThickness:3,
+      }).setResolution(2);
+      label.setDepth(6); label.setVisible(this.layers.labels); world.add(label); this.labelPool.push(label);
+    }
+    g.setDepth(5); world.add(g);
+  }
+
+  private drawRealmLabels(world: Phaser.GameObjects.Container): void {
+    const realms=[
+      {name:'ĐẠI MINH',lon:105.2,lat:26.5,size:22},
+      {name:'ĐẠI VIỆT',lon:106.0,lat:19.0,size:24},
+      {name:'LAN XANG',lon:102.4,lat:18.6,size:18},
+      {name:'CHÂN LẠP',lon:103.8,lat:12.1,size:18},
+      {name:'CHAMPA',lon:109.1,lat:14.3,size:18},
+    ];
+    for(const realm of realms){
+      const p=projectGeoPoint(realm.lon,realm.lat);
+      const label=this.add.text(p.x,p.y,realm.name,{
+        fontFamily:'Georgia,serif',fontSize:realm.size+'px',fontStyle:'bold',
+        color:'#f5e8c6',backgroundColor:'#293b2bcc',padding:{x:8,y:4},
+        stroke:'#18251e',strokeThickness:3,letterSpacing:2,
+      }).setOrigin(0.5).setResolution(2);
+      label.setDepth(9); label.setVisible(this.layers.labels); world.add(label); this.labelPool.push(label);
+    }
+    const sea=this.add.text(790,900,'BIỂN ĐÔNG',{
+      fontFamily:'Georgia,serif',fontSize:'26px',fontStyle:'italic',
+      color:'#e3eee5',stroke:'#527783',strokeThickness:3,letterSpacing:4,
+    }).setOrigin(0.5).setAlpha(0.88).setResolution(2);
+    sea.setAngle(-8); sea.setDepth(2); world.add(sea); this.labelPool.push(sea);
   }
 
   private drawAdministrativeEraLabels(world: Phaser.GameObjects.Container): void {
@@ -698,8 +499,11 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private addProvinceLabels(world: Phaser.GameObjects.Container): void {
     for (const province of PROVINCES) {
+      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      if (!anchor) continue;
+      const point = projectGeoPoint(anchor.lon, anchor.lat);
       const label = this.add
-        .text(province.center.x, province.center.y, province.name, {
+        .text(point.x, point.y, province.name, {
           fontFamily: 'Arial, Tahoma, sans-serif',
           fontSize: '13px',
           color: '#3b2d1c',
@@ -944,7 +748,7 @@ export class StrategicMapScene extends Phaser.Scene {
       g.clear();
       // Keep ownership tint subtle so the real terrain and modern geographic outlines
       // remain readable. Selection/hover still provide a clear interaction cue.
-      g.fillStyle(baseColor, isSelected ? 0.78 : isHovered ? 0.42 : 0.075);
+      g.fillStyle(baseColor, isSelected ? 0.78 : isHovered ? 0.48 : 0.19);
       g.beginPath();
       province.polygon.forEach((p: { x: number; y: number }, i: number) =>
         i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
