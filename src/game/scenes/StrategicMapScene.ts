@@ -49,6 +49,7 @@ const projectGeoPoint = (longitude: number, latitude: number) => {
 
 export class StrategicMapScene extends Phaser.Scene {
   private cfg!: MapSceneConfig;
+  private mapReady = false;
   private worldContainer!: Phaser.GameObjects.Container;
   private provinceRenders: ProvinceRender[] = [];
   private geographicProvinceRenders: GeographicProvinceRender[] = [];
@@ -76,13 +77,21 @@ export class StrategicMapScene extends Phaser.Scene {
   private layers: { labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean; ports: boolean } = { labels: true, borders: true, terrain: true, settlements: true, resources: true, ports: true };
   private overlay: 'nation' | 'terrain' | 'order' = 'nation';
 
-  constructor(cfg: MapSceneConfig) {
+  constructor() {
     super('StrategicMap');
+  }
+
+  /** Phaser constructs scene classes without forwarding custom constructor arguments. */
+  configure(cfg: MapSceneConfig): void {
     this.cfg = cfg;
   }
 
   init(cfg?: MapSceneConfig): void {
     if (cfg) this.cfg = cfg;
+    if (!this.cfg || typeof this.cfg.getState !== 'function' || !this.cfg.callbacks) {
+      throw new Error('StrategicMapScene chưa được cấu hình trước khi Phaser khởi tạo scene.');
+    }
+    this.mapReady = false;
     this.provinceRenders = [];
     this.geographicProvinceRenders = [];
     this.geographicHitZones = [];
@@ -214,7 +223,9 @@ export class StrategicMapScene extends Phaser.Scene {
     void this.loadModernAdminBoundaries(world);
 
     this.setupCamera();
+    this.mapReady = true;
     this.redrawProvinces();
+    this.setLayers(this.layers);
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.rightButtonDown()) this.cfg.callbacks.onProvinceHover(null);
@@ -587,7 +598,7 @@ export class StrategicMapScene extends Phaser.Scene {
   setCurrentYear(year: number): void {
     if (!Number.isFinite(year) || year === this.displayedYear) return;
     this.displayedYear = year;
-    if (this.geographicMapReady && this.worldContainer) {
+    if (this.mapReady && this.geographicMapReady && this.worldContainer) {
       this.drawAdministrativeEraLabels(this.worldContainer);
     }
   }
@@ -820,6 +831,8 @@ export class StrategicMapScene extends Phaser.Scene {
 
   setLayers(next: Partial<{ labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean; ports: boolean }>): void {
     this.layers = { ...this.layers, ...next };
+    // React effects can run before Phaser has created the camera and map objects.
+    if (!this.mapReady || !this.cameras?.main) return;
     const labelsVisible = this.layers.labels && this.cameras.main.zoom < 2.15;
     this.labelPool.forEach((label) => label.setVisible(labelsVisible));
     this.administrativeEraLabelPool.forEach((label) => label.setVisible(labelsVisible));
@@ -979,15 +992,16 @@ export class StrategicMapScene extends Phaser.Scene {
 
   setOverlay(overlay: 'nation' | 'terrain' | 'order'): void {
     this.overlay = overlay;
-    this.redrawProvinces();
+    if (this.mapReady) this.redrawProvinces();
   }
 
   setSelected(provinceId: string | null): void {
     this.selectedId = provinceId;
-    this.redrawProvinces();
+    if (this.mapReady) this.redrawProvinces();
   }
 
   centerOn(provinceId: string): void {
+    if (!this.mapReady || !this.cameras?.main) return;
     const province = PROVINCES.find((p) => p.id === provinceId);
     const anchor = GEO_ANCHORS.find((item) => item.id === provinceId);
     if (!province || !anchor) return;
