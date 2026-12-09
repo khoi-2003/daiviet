@@ -68,7 +68,6 @@ export class StrategicMapScene extends Phaser.Scene {
   private paperTextureKey = 'parchment';
   private terrainBaseImage: Phaser.GameObjects.Image | null = null;
   private readonly terrainBaseKey = 'indochina-terrain-base';
-  private readonly terrainBaseUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/export?bbox=10797991%2C781182%2C12523443%2C3186080&bboxSR=3857&imageSR=3857&size=900%2C1500&format=jpg&f=image';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private adminBoundaryGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
@@ -112,7 +111,8 @@ export class StrategicMapScene extends Phaser.Scene {
 
   preload(): void {
     this.makeParchmentTexture();
-    this.load.image(this.terrainBaseKey, this.terrainBaseUrl);
+    // Load the exact historical map artwork locally; do not depend on a remote terrain tile server.
+    this.load.image(this.terrainBaseKey, '/assets/maps/dai-viet-1428.webp');
   }
 
   private makeParchmentTexture(): void {
@@ -156,8 +156,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.worldContainer = world;
     this.displayedYear = this.cfg.getState().currentYear;
 
-    // Real shaded-relief base map (Esri World Terrain Base) replaces the schematic parchment.
-    // The map extent is the northern Indochina / southern China theatre used by the campaign.
+    // The supplied Đại Việt 1428 map image is the actual campaign board background.
     if (this.textures.exists(this.terrainBaseKey)) {
       this.terrainBaseImage = this.add.image(0, 0, this.terrainBaseKey).setOrigin(0);
       this.terrainBaseImage.setDisplaySize(MAP_WIDTH, MAP_HEIGHT);
@@ -167,8 +166,6 @@ export class StrategicMapScene extends Phaser.Scene {
       world.add(fallback);
     }
 
-    const mapNote = this.add.text(18, MAP_HEIGHT - 24, 'ĐỊA HÌNH: ESRI WORLD TERRAIN BASE · RANH GIỚI LỊCH SỬ ĐANG ĐƯỢC PHỤC DỰNG', { fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '11px', color: '#3f463c', backgroundColor: '#f0ead8', padding: { x: 5, y: 3 } });
-    world.add(mapNote);
 
     this.terrainContainer = this.add.container(0, 0);
     this.terrainContainer.setDepth(1);
@@ -220,8 +217,6 @@ export class StrategicMapScene extends Phaser.Scene {
     this.drawSettlementResourceIcons(world);
     this.drawSettlementAndArmyMarkers(world);
     this.drawBorders(world);
-    this.drawHistoricalPhysicalFeatures(world);
-    this.drawRealmLabels(world);
 
     this.setupCamera();
     this.mapReady = true;
