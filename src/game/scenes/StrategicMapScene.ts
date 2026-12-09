@@ -39,7 +39,7 @@ const GEO_ANCHORS: Array<{ id: string; lon: number; lat: number }> = [
   { id: 'yunnan', lon: 102.7, lat: 25.0 }, { id: 'guizhou', lon: 106.7, lat: 26.6 },
   { id: 'beijing', lon: 116.4, lat: 39.9 },
 ];
-const GEO_EXTENT = { minX: 10797990.6069, maxX: 12523442.7142, minY: 781182.2142, maxY: 2937284.4374 };
+const GEO_EXTENT = { minX: 10797990.6069, maxX: 12523442.7142, minY: 781182.2142, maxY: 3186080.2334 };
 const projectGeoPoint = (longitude: number, latitude: number) => {
   const x = longitude * 20037508.342789244 / 180;
   const safeLatitude = Phaser.Math.Clamp(latitude, -85, 85);
@@ -68,7 +68,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private paperTextureKey = 'parchment';
   private terrainBaseImage: Phaser.GameObjects.Image | null = null;
   private readonly terrainBaseKey = 'indochina-terrain-base';
-  private readonly terrainBaseUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/export?bbox=10797991%2C781182%2C12523443%2C2937284&bboxSR=3857&imageSR=3857&size=900%2C1500&format=jpg&f=image';
+  private readonly terrainBaseUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/export?bbox=10797991%2C781182%2C12523443%2C3186080&bboxSR=3857&imageSR=3857&size=900%2C1500&format=jpg&f=image';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private adminBoundaryGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
