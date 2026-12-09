@@ -202,6 +202,92 @@ export function moveArmy(
   return { success: true, message: `Đã điều ${amount} nghìn quân đến ${to.name} qua ${route.length - 1} chặng; quân lương tiêu hao ${travelCost.toFixed(1)} thạch.` };
 }
 
+
+export interface SiegeActionResult { success: boolean; message: string; }
+
+/** Commit troops to a prolonged blockade instead of immediately storming the settlement. */
+export function beginSiege(state: GameState, attacker: NationId, defender: NationId, provinceId: string, fromProvinceId: string, force: number): SiegeActionResult {
+  const target = PROVINCE_BY_ID[provinceId];
+  if (!target || state.provinceOwners[provinceId] !== defender || attacker === defender || !areAtWar(state, attacker, defender)) {
+    return { success: false, message: 'Không thể vây một tỉnh không thuộc đối phương đang giao chiến.' };
+  }
+  if (!target.neighbors.includes(fromProvinceId) || state.provinceOwners[fromProvinceId] !== attacker) {
+    return { success: false, message: 'Quân vây thành phải xuất phát từ một tỉnh ta giáp ranh.' };
+  }
+  if (state.provinceSieges?.[provinceId]) return { success: false, message: 'Tỉnh này đã bị vây.' };
+  const available = state.provinceArmies[fromProvinceId] ?? 0;
+  if (!Number.isFinite(force) || force < 1 || force > available) return { success: false, message: 'Quân số vây thành không hợp lệ hoặc vượt quá quân đồn trú.' };
+  state.provinceArmies[fromProvinceId] = available - force;
+  state.provinceSieges ??= {};
+  state.provinceSieges[provinceId] = { attacker, defender, fromProvinceId, force, months: 0, progress: 0 };
+  state.history.push({ year: state.currentYear, text: 'Quân ' + state.nations[attacker].name + ' bắt đầu vây hãm ' + target.name + ', cắt đường tiếp tế của thành.' });
+  return { success: true, message: 'Đã lập vòng vây ' + target.name + ' với ' + force.toFixed(1) + ' nghìn quân.' };
+}
+
+/** Lift a blockade and return the field force to its source province when possible. */
+export function liftSiege(state: GameState, provinceId: string, nation: NationId): SiegeActionResult {
+  const siege = state.provinceSieges?.[provinceId];
+  if (!siege || siege.attacker !== nation) return { success: false, message: 'Không có cuộc vây thành của quân ta tại đây.' };
+  const returnId = state.provinceOwners[siege.fromProvinceId] === nation
+    ? siege.fromProvinceId
+    : (PROVINCE_BY_ID[provinceId]?.neighbors ?? []).find(id => state.provinceOwners[id] === nation);
+  if (returnId) state.provinceArmies[returnId] = (state.provinceArmies[returnId] ?? 0) + siege.force;
+  else state.nations[nation].army = Math.max(0, state.nations[nation].army - siege.force);
+  delete state.provinceSieges![provinceId];
+  state.history.push({ year: state.currentYear, text: 'Quân ' + state.nations[nation].name + ' giải vây ' + (PROVINCE_BY_ID[provinceId]?.name ?? provinceId) + '.' });
+  return { success: true, message: returnId ? 'Đã giải vây và đưa quân về ' + PROVINCE_BY_ID[returnId].name + '.' : 'Đã giải vây; lực lượng không còn đường rút an toàn.' };
+}
+
+/** Monthly siege attrition, food pressure and capitulation. Called once per game month. */
+export function tickSieges(state: GameState): void {
+  for (const [provinceId, siege] of Object.entries(state.provinceSieges ?? {})) {
+    if (state.provinceOwners[provinceId] !== siege.defender || state.provinceOwners[siege.fromProvinceId] !== siege.attacker) {
+      liftSiege(state, provinceId, siege.attacker);
+      continue;
+    }
+    const attacker = state.nations[siege.attacker];
+    const defender = state.nations[siege.defender];
+    const target = PROVINCE_BY_ID[provinceId];
+    if (!target || siege.force <= 0) {
+      delete state.provinceSieges![provinceId];
+      continue;
+    }
+    siege.months += 1;
+    const rationNeed = siege.force * 0.3;
+    const supplied = (attacker.resources.rice ?? 0) >= rationNeed;
+    if (supplied) attacker.resources.rice -= rationNeed;
+    else {
+      const losses = Math.min(siege.force, Math.max(0.2, siege.force * 0.035));
+      siege.force -= losses;
+      attacker.army = Math.max(0, attacker.army - losses);
+    }
+
+    const reserve = state.provinceEconomy?.[provinceId]?.riceReserve ?? 0;
+    const defenders = state.provinceArmies[provinceId] ?? 0;
+    const fortress = (state.provinceBuildings?.[provinceId] ?? []).filter(b => b.type === 'fortress').reduce((sum,b)=>sum+b.level,0);
+    const defence = Math.max(8, defenders * 1.35 + (target.fortLevel + fortress) * 9 + 8);
+    const pressure = Math.max(2, Math.min(24, siege.force / defence * 18));
+    siege.progress = Math.min(100, siege.progress + pressure * (supplied ? 1 : 0.45) * (reserve <= 0 ? 1.55 : 0.62));
+
+    if (reserve <= 0 && defenders > 0) {
+      const losses = Math.min(defenders, Math.max(0.1, defenders * 0.035));
+      state.provinceArmies[provinceId] = defenders - losses;
+      defender.army = Math.max(0, defender.army - losses);
+    }
+
+    if (siege.progress >= 100 || ((state.provinceArmies[provinceId] ?? 0) <= 0 && reserve <= 0 && siege.months >= 2)) {
+      state.provinceOwners[provinceId] = siege.attacker;
+      state.provinceArmies[provinceId] = siege.force;
+      delete state.provinceSieges![provinceId];
+      defender.stability = Math.max(0, defender.stability - 8);
+      attacker.resources.prestige += 4;
+      attacker.army = Object.entries(state.provinceArmies).filter(([id]) => state.provinceOwners[id] === siege.attacker).reduce((sum,[,count])=>sum+count,0);
+      defender.army = Object.entries(state.provinceArmies).filter(([id]) => state.provinceOwners[id] === siege.defender).reduce((sum,[,count])=>sum+count,0);
+      state.history.push({ year: state.currentYear, text: target.name + ' đầu hàng sau ' + siege.months + ' tháng bị vây; quân ' + attacker.name + ' tiếp quản thành.' });
+    }
+  }
+}
+
 function recalculateArmyTotal(state: GameState, nation: NationId): void {
   state.nations[nation].army = Object.entries(state.provinceArmies)
     .filter(([provinceId]) => state.provinceOwners[provinceId] === nation)
