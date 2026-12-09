@@ -461,20 +461,34 @@ export class StrategicMapScene extends Phaser.Scene {
         world.add(label);
         this.labelPool.push(label);
       }
-      // Historical five-circuit labels are approximate map anchors, not asserted
-      // survey coordinates or reconstructed polygon borders.
-      const circuitLabels = [
-        { name: 'ĐÔNG ĐẠO', lon: 106.8, lat: 21.0 },
-        { name: 'BẮC ĐẠO', lon: 105.8, lat: 22.1 },
-        { name: 'TÂY ĐẠO', lon: 103.8, lat: 21.0 },
-        { name: 'NAM ĐẠO', lon: 105.4, lat: 19.2 },
-        { name: 'HẢI TÂY ĐẠO', lon: 106.4, lat: 17.1 },
-      ];
-      for (const circuit of circuitLabels) {
-        const point = project(circuit.lon, circuit.lat);
-        const label = this.add.text(point.x, point.y, circuit.name, {
+      // Administrative-era labels are deliberately schematic. Never leave the
+      // five early-Le dynasties' circuits on screen after the 1466 reform.
+      const currentYear = this.cfg.getState().currentYear;
+      const eraLabels = currentYear < 1466
+        ? [
+            { name: 'ĐÔNG ĐẠO', lon: 106.8, lat: 21.0 },
+            { name: 'BẮC ĐẠO', lon: 105.8, lat: 22.1 },
+            { name: 'TÂY ĐẠO', lon: 103.8, lat: 21.0 },
+            { name: 'NAM ĐẠO', lon: 105.4, lat: 19.2 },
+            { name: 'HẢI TÂY ĐẠO', lon: 106.4, lat: 17.1 },
+          ]
+        : [
+            {
+              name: currentYear >= 1471 ? '13 ĐẠO THỪA TUYÊN' : '12 ĐẠO THỪA TUYÊN',
+              lon: 105.65,
+              lat: 20.0,
+            },
+            {
+              name: currentYear >= 1490 ? 'PHỦ PHỤNG THIÊN' : 'PHỦ TRUNG ĐÔ',
+              lon: 105.85,
+              lat: 21.12,
+            },
+          ];
+      for (const eraLabel of eraLabels) {
+        const point = project(eraLabel.lon, eraLabel.lat);
+        const label = this.add.text(point.x, point.y, eraLabel.name, {
           fontFamily: 'Arial, Tahoma, sans-serif',
-          fontSize: '13px',
+          fontSize: currentYear < 1466 ? '13px' : '12px',
           fontStyle: 'bold',
           color: '#f8edcf',
           backgroundColor: '#344638cc',
