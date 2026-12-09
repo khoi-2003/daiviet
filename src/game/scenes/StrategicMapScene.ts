@@ -39,6 +39,8 @@ const GEO_ANCHORS: Array<{ id: string; lon: number; lat: number }> = [
   { id: 'yunnan', lon: 102.7, lat: 25.0 }, { id: 'guizhou', lon: 106.7, lat: 26.6 },
   { id: 'beijing', lon: 116.4, lat: 39.9 },
 ];
+const GEO_ANCHOR_BY_ID = new Map(GEO_ANCHORS.map((anchor) => [anchor.id, anchor]));
+const PROVINCE_BY_ID = new Map(PROVINCES.map((province) => [province.id, province]));
 const GEO_EXTENT = { minX: 10797990.6069, maxX: 12523442.7142, minY: 781182.2142, maxY: 3186080.2334 };
 const projectGeoPoint = (longitude: number, latitude: number) => {
   const x = longitude * 20037508.342789244 / 180;
@@ -210,7 +212,7 @@ export class StrategicMapScene extends Phaser.Scene {
       world.add(g);
       this.provinceRenders.push({ id: province.id, graphics: g, fill: 0xffffff });
 
-      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      const anchor = GEO_ANCHOR_BY_ID.get(province.id);
       if (!anchor) continue;
       const point = projectGeoPoint(anchor.lon, anchor.lat);
       const hitSize = province.isCapital ? 76 : 64;
@@ -272,7 +274,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private drawSettlementAndArmyMarkers(world: Phaser.GameObjects.Container): void {
     const state = this.cfg.getState();
     for (const province of PROVINCES) {
-      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      const anchor = GEO_ANCHOR_BY_ID.get(province.id);
       if (!anchor) continue;
       const projected = projectGeoPoint(anchor.lon, anchor.lat);
       const x = projected.x;
@@ -534,7 +536,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private addProvinceLabels(world: Phaser.GameObjects.Container): void {
     for (const province of PROVINCES) {
-      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      const anchor = GEO_ANCHOR_BY_ID.get(province.id);
       if (!anchor) continue;
       const point = projectGeoPoint(anchor.lon, anchor.lat);
       const label = this.add
@@ -557,7 +559,7 @@ export class StrategicMapScene extends Phaser.Scene {
    * are treated as historically grounded; local markets, villages, mines and ports are simulation markers. */
   private drawSettlementResourceIcons(world: Phaser.GameObjects.Container): void {
     for (const province of PROVINCES) {
-      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      const anchor = GEO_ANCHOR_BY_ID.get(province.id);
       if (!anchor) continue;
       const point = projectGeoPoint(anchor.lon, anchor.lat);
       const settlements = SETTLEMENTS_BY_PROVINCE[province.id] ?? [];
@@ -613,7 +615,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private addSettlementLabels(world: Phaser.GameObjects.Container): void {
     for (const province of PROVINCES) {
       const settlements = SETTLEMENTS_BY_PROVINCE[province.id] ?? [];
-      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      const anchor = GEO_ANCHOR_BY_ID.get(province.id);
       if (!anchor) continue;
       const projected = projectGeoPoint(anchor.lon, anchor.lat);
       settlements.forEach((settlement, index) => {
@@ -832,7 +834,7 @@ export class StrategicMapScene extends Phaser.Scene {
   redrawProvinces(): void {
     const state = this.cfg.getState();
     for (const render of this.provinceRenders) {
-      const province = PROVINCES.find((p) => p.id === render.id);
+      const province = PROVINCE_BY_ID.get(render.id);
       if (!province) continue;
 
       const owner = state.provinceOwners[province.id] as NationId | undefined;
@@ -851,7 +853,7 @@ export class StrategicMapScene extends Phaser.Scene {
       // only a compact geographic focus marker. Never paint the old schematic
       // polygon over the unrelated geographic raster.
       g.clear();
-      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      const anchor = GEO_ANCHOR_BY_ID.get(province.id);
       if (!anchor) continue;
       const point = projectGeoPoint(anchor.lon, anchor.lat);
       if (isSelected || isHovered) {
@@ -862,7 +864,7 @@ export class StrategicMapScene extends Phaser.Scene {
       }
     }
     for (const render of this.geographicProvinceRenders) {
-      const province = PROVINCES.find((item) => item.id === render.provinceId);
+      const province = PROVINCE_BY_ID.get(render.provinceId);
       if (!province) continue;
       const owner = state.provinceOwners[province.id] ?? province.owner;
       const selected = this.selectedId === province.id;
@@ -901,8 +903,8 @@ export class StrategicMapScene extends Phaser.Scene {
 
   centerOn(provinceId: string): void {
     if (!this.mapReady || !this.cameras?.main) return;
-    const province = PROVINCES.find((p) => p.id === provinceId);
-    const anchor = GEO_ANCHORS.find((item) => item.id === provinceId);
+    const province = PROVINCE_BY_ID.get(provinceId);
+    const anchor = GEO_ANCHOR_BY_ID.get(provinceId);
     if (!province || !anchor) return;
     const point = projectGeoPoint(anchor.lon, anchor.lat);
     this.cameras.main.pan(point.x, point.y, 350, 'Sine.easeInOut');
