@@ -241,7 +241,7 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
   // Move a portion of the national grain stock into provincial depots; it is a transfer, not new production.
   let grainBudget = Math.max(0, ns.resources.rice - 25) * 0.18;
   const grainBudgetInitial = grainBudget;
-  const depots = owned.map((provinceId) => {
+  const depots = owned.filter((provinceId) => !state.provinceSieges?.[provinceId]).map((provinceId) => {
     const profile = state.provinceEconomy?.[provinceId];
     if (!profile) return null;
     const granary = (state.provinceBuildings?.[provinceId] ?? []).filter((building) => building.type === 'granary')
