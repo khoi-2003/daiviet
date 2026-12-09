@@ -51,5 +51,5 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
     if (scene) scene.setLayers(layers);
   }, [layers]);
 
-  return <div ref={containerRef} className="w-full h-full overflow-hidden" />;
+  return <div ref={containerRef} className="absolute inset-0 h-full w-full min-h-[320px] overflow-hidden bg-[#cdbf9a]" style={{ minWidth: 0 }} />;
 }
