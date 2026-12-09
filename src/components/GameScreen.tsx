@@ -1046,8 +1046,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               );
             })}
           </div>
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-[#b09869] bg-[#f6f0e2]/95 px-4 py-2 text-center text-xs text-[#5b4931] shadow pointer-events-none">
-            Lăn chuột: phóng to · Kéo chuột: di chuyển bản đồ · Bấm tỉnh/thành: mở thanh tra
+          <div className={`absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border px-4 py-2 text-center text-xs shadow pointer-events-none ${movementMode ? 'border-[#526d45] bg-[#e7f0dc] text-[#35512e]' : 'border-[#b09869] bg-[#f6f0e2]/95 text-[#5b4931]'}`}>
+            {movementMode ? 'ĐANG ĐIỀU QUÂN · Bấm tỉnh liền kề để chọn đích hành quân' : 'Lăn chuột: phóng to · Kéo chuột: di chuyển bản đồ · Bấm tỉnh/thành: mở thanh tra'}
           </div>
           {toast && (
             <div className="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded bg-[#3b2d1c] text-[#f0e6cf] text-sm shadow-lg">
