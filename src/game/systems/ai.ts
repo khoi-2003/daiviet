@@ -4,7 +4,7 @@ import { computeStrength, declareWar, makePeace, resolveBattle } from './militar
 import { improveRelations, listRelations } from './diplomacy';
 import { recruitArmy } from './recruitment';
 import { computeEconomy } from './economy';
-import { buildProvinceBuildingForNation, getBuildingRequirement } from './buildings';
+import { BUILDING_DEFINITIONS, buildProvinceBuildingForNation, getBuildingRequirement } from './buildings';
 import type { BuildingType, CourtMinister, CourtProfile, GameState, NationId, MinisterRole } from '../types';
 
 export type PolicyId = 'farm' | 'granary' | 'market' | 'smithy' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
@@ -82,7 +82,14 @@ function getPolicyOptions(state: GameState, nation: NationId, randomize = true):
   const options: PolicyOption[] = [];
   const canBuild = (type: BuildingType) => owned.some((id) => {
     const level = (state.provinceBuildings[id] ?? []).find((building) => building.type === type)?.level ?? 0;
-    return !state.provinceConstruction?.[id] && level < 3 && !getBuildingRequirement(id, type);
+    const definition = BUILDING_DEFINITIONS[type];
+    const multiplier = level + 1;
+    return !state.provinceConstruction?.[id]
+      && level < 3
+      && !getBuildingRequirement(id, type)
+      && ns.resources.copperCash >= definition.baseCost * multiplier
+      && (ns.resources.wood ?? 0) >= definition.woodCost * multiplier
+      && (ns.resources.iron ?? 0) >= definition.ironCost * multiplier;
   });
 
   if (ns.resources.copperCash >= 180 && (ns.resources.wood ?? 0) >= 8 && canBuild('farm')) {
@@ -127,7 +134,7 @@ function getPolicyOptions(state: GameState, nation: NationId, randomize = true):
       cost: 100, score: scorePolicy(traits.benevolence, interior, (72 - ns.stability) * 0.8, goal === 'stability' ? 18 : 0, randomize),
     });
   }
-  if (ns.resources.copperCash >= 150 && ns.resources.rice >= 30 && ns.resources.manpower >= 10 && (ns.resources.iron ?? 0) >= 3 && (ns.resources.cloth ?? 0) >= 2) {
+  if (ns.resources.copperCash >= 150 && ns.resources.rice >= 80 && ns.resources.manpower >= 10 && (ns.resources.iron ?? 0) >= 3 && (ns.resources.cloth ?? 0) >= 2) {
     const relativeArmy = ns.army / Math.max(1, owned.length);
     options.push({
       id: 'recruit', title: 'Tuyển thêm quân và bổ sung quân ngũ',
