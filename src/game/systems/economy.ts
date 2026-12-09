@@ -117,7 +117,7 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
 
   // Keep every stored resource non-negative, including legacy saves and fractional monthly updates.
   for (const key of ['copperCash', 'silver', 'rice', 'manpower', 'prestige', 'wood', 'iron', 'horses', 'cloth', 'fish'] as const) {
-    const value = ns.resources[key];
+    const value = ns.resources[key] ?? 0;
     if (!Number.isFinite(value)) ns.resources[key] = 0;
     else ns.resources[key] = Math.max(0, value);
   }
