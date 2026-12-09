@@ -35,7 +35,18 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
       onProvinceClick: (id) => clickRef.current(id),
       onProvinceHover: () => {},
     };
-    handleRef.current = createGame(containerRef.current, getState, callbacks);
+    const host = containerRef.current;
+    host.style.position = 'absolute';
+    host.style.inset = '0';
+    host.style.width = '100%';
+    host.style.height = '100%';
+    handleRef.current = createGame(host, getState, callbacks);
+    const canvas = handleRef.current.game.canvas;
+    canvas.style.display = 'block';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.position = 'absolute';
+    canvas.style.inset = '0';
     return () => {
       handleRef.current?.destroy();
       handleRef.current = null;
@@ -63,5 +74,5 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
     handleRef.current?.scene?.centerOn(focusProvinceId);
   }, [focusProvinceId]);
 
-  return <div ref={containerRef} className="absolute inset-0 h-full w-full min-h-[320px] overflow-hidden bg-[#cdbf9a]" style={{ minWidth: 0 }} />;
+  return <div ref={containerRef} className="absolute inset-0 h-full w-full min-h-[320px] min-w-[320px] overflow-hidden bg-[#cdbf9a]" style={{ minWidth: 0, minHeight: 320 }} />;
 }
