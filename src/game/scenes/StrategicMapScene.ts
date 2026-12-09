@@ -34,6 +34,9 @@ export class StrategicMapScene extends Phaser.Scene {
   private labelPool: Phaser.GameObjects.Text[] = [];
   private detailPool: { label: Phaser.GameObjects.Text; minZoom: number }[] = [];
   private paperTextureKey = 'parchment';
+  private terrainBaseImage: Phaser.GameObjects.Image | null = null;
+  private readonly terrainBaseKey = 'indochina-terrain-base';
+  private readonly terrainBaseUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/export?bbox=10185733%2C501453%2C12746082%2C3186080&bboxSR=3857&imageSR=3857&size=1600%2C1000&format=jpg&f=image';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
@@ -58,6 +61,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
   preload(): void {
     this.makeParchmentTexture();
+    this.load.image(this.terrainBaseKey, this.terrainBaseUrl);
   }
 
   private makeParchmentTexture(): void {
@@ -100,31 +104,23 @@ export class StrategicMapScene extends Phaser.Scene {
     const world = this.add.container(0, 0);
     this.worldContainer = world;
 
-    // Parchment background
-    const paper = this.add.image(0, 0, this.paperTextureKey).setOrigin(0);
-    paper.setDisplaySize(MAP_WIDTH, MAP_HEIGHT);
-    world.add(paper);
+    // Real shaded-relief base map (Esri World Terrain Base) replaces the schematic parchment.
+    // The map extent is the northern Indochina / southern China theatre used by the campaign.
+    if (this.textures.exists(this.terrainBaseKey)) {
+      this.terrainBaseImage = this.add.image(0, 0, this.terrainBaseKey).setOrigin(0);
+      this.terrainBaseImage.setDisplaySize(MAP_WIDTH, MAP_HEIGHT);
+      world.add(this.terrainBaseImage);
+    } else {
+      const fallback = this.add.image(0, 0, this.paperTextureKey).setOrigin(0).setDisplaySize(MAP_WIDTH, MAP_HEIGHT);
+      world.add(fallback);
+    }
 
-    // Sea drawn beneath everything
-    const seaG = this.add.graphics();
-    seaG.fillStyle(PALETTE.sea, 1);
-    seaG.beginPath();
-    SEA_AREA.polygon.forEach((p, i) => (i === 0 ? seaG.moveTo(p.x, p.y) : seaG.lineTo(p.x, p.y)));
-    seaG.closePath();
-    seaG.fillPath();
-    // coastline
-    seaG.lineStyle(2, PALETTE.inkFaded, 0.8);
-    seaG.strokePath();
-    world.add(seaG);
-    this.drawModernSovereigntyMarkers(world);
-    const mapNote = this.add.text(28, MAP_HEIGHT - 26, 'SƠ ĐỒ CHIẾN LƯỢC · ĐỊA GIỚI LÊ SƠ ĐANG ĐƯỢC HIỆU CHỈNH THEO TƯ LIỆU', { fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '12px', color: '#5b4a31', backgroundColor: '#e6d8b5', padding: { x: 5, y: 3 } });
+    const mapNote = this.add.text(18, MAP_HEIGHT - 24, 'ĐỊA HÌNH: ESRI WORLD TERRAIN BASE · RANH GIỚI LỊCH SỬ ĐANG ĐƯỢC PHỤC DỰNG', { fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '11px', color: '#3f463c', backgroundColor: '#f0ead8', padding: { x: 5, y: 3 } });
     world.add(mapNote);
 
-    this.drawCompassRose(world);
     this.terrainContainer = this.add.container(0, 0);
     this.terrainContainer.setDepth(1);
     world.add(this.terrainContainer);
-    this.drawTerrainDecorations(this.terrainContainer);
 
     // Province polygons
     for (const province of PROVINCES) {
@@ -165,27 +161,6 @@ export class StrategicMapScene extends Phaser.Scene {
       this.provinceShapes[province.id] = shape;
     }
 
-    // Rivers on top of provinces
-    const riverG = this.add.graphics();
-    for (const river of RIVERS) {
-      riverG.lineStyle(river.width, PALETTE.river, 0.85);
-      riverG.beginPath();
-      river.path.forEach((p, i) => (i === 0 ? riverG.moveTo(p.x, p.y) : riverG.lineTo(p.x, p.y)));
-      riverG.strokePath();
-    }
-    this.terrainContainer.add(riverG);
-
-    // Mountain ranges
-    for (const range of MOUNTAINS) {
-      const g = this.add.graphics();
-      for (let i = 0; i < range.path.length - 1; i++) {
-        const a = range.path[i];
-        const b = range.path[i + 1];
-        this.drawMountain(g, (a.x + b.x) / 2, (a.y + b.y) / 2, 14 + (i % 3) * 4);
-      }
-      for (const peak of range.peaks) this.drawMountain(g, peak.x, peak.y, 10 + peak.height * 1.5);
-      this.terrainContainer.add(g);
-    }
 
     // Labels + borders drawn last so they sit on top
     this.addProvinceLabels(world);
@@ -393,7 +368,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private drawBorders(world: Phaser.GameObjects.Container): void {
     const g = this.add.graphics();
-    g.lineStyle(3, PALETTE.ink, 0.55);
+    g.lineStyle(2, PALETTE.ink, 0.72);
     for (const province of PROVINCES) {
       g.beginPath();
       province.polygon.forEach((p: { x: number; y: number }, i: number) =>
@@ -413,11 +388,12 @@ export class StrategicMapScene extends Phaser.Scene {
     this.labelPool.forEach((l) => l.setVisible(this.layers.labels && this.cameras.main.zoom < 2.15));
     this.borderGraphics?.setVisible(this.layers.borders);
     this.terrainContainer?.setVisible(this.layers.terrain);
+    this.terrainBaseImage?.setVisible(this.layers.terrain);
   }
 
   private setupCamera(): void {
     const cam = this.cameras.main;
-    cam.setBackgroundColor('#cdbf9a');
+    cam.setBackgroundColor('#a9c6c5');
     cam.setBounds(WORLD_BOUNDS.x, WORLD_BOUNDS.y, WORLD_BOUNDS.width, WORLD_BOUNDS.height);
     this.fitWorldToViewport();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitWorldToViewport, this);
@@ -506,7 +482,7 @@ export class StrategicMapScene extends Phaser.Scene {
 
       const g = render.graphics;
       g.clear();
-      g.fillStyle(baseColor, isSelected ? 1 : isHovered ? 0.92 : 0.78);
+      g.fillStyle(baseColor, isSelected ? 0.88 : isHovered ? 0.72 : 0.30);
       g.beginPath();
       province.polygon.forEach((p: { x: number; y: number }, i: number) =>
         i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
