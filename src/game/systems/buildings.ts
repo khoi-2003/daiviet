@@ -41,6 +41,11 @@ export const BUILDING_DEFINITIONS: Record<BuildingType, {
     description: 'Mở rộng bến thuyền, tăng thu giao thương và nguồn lợi thủy sản.',
     baseCost: 380, woodCost: 18, ironCost: 4, baseMonths: 5, icon: '⚓',
   },
+  river_dock: {
+    name: 'Bến thủy nội địa',
+    description: 'Lập bến tập kết thuyền, luân chuyển lúa gạo, gỗ và thủy sản theo sông, hồ.',
+    baseCost: 260, woodCost: 16, ironCost: 2, baseMonths: 3, icon: '🛶',
+  },
   road: {
     name: 'Đường quan lộ',
     description: 'Tu sửa đường bộ, giúp hàng hóa lưu thông nhanh hơn và quân đội cơ động thuận lợi.',
@@ -73,6 +78,9 @@ export function getBuildingRequirement(provinceId: string, type: BuildingType): 
   }
   if (type === 'road' && province.terrain === 'mountains' && !province.neighbors.some((id) => PROVINCE_BY_ID[id]?.terrain !== 'mountains')) {
     return 'Đường quan lộ cần kết nối được với ít nhất một vùng thấp hơn.';
+  }
+  if (type === 'river_dock' && province.terrain !== 'river_delta' && province.terrain !== 'coast' && !PORTS_BY_PROVINCE[provinceId]) {
+    return 'Bến thủy cần tỉnh ven sông, cửa biển hoặc có điểm bến được ghi nhận.';
   }
   return null;
 }
