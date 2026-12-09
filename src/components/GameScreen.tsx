@@ -14,7 +14,7 @@ import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
 import { areAtWar } from '@/game/systems/state';
-import { declareWar, makePeace, moveArmy, getProvinceSupplyReadiness, findProvinceRoute } from '@/game/systems/military';
+import { declareWar, makePeace, moveArmy, getProvinceSupplyReadiness, findProvinceRoute, beginSiege, liftSiege } from '@/game/systems/military';
 import { recruitArmy, recruitNavy, ARMY_RECRUITMENT, NAVY_RECRUITMENT } from '@/game/systems/recruitment';
 import { applyEventEffects, canChooseEventChoice, markEventResolved, pickEventForYear } from '@/game/systems/events';
 import { saveGame } from '@/game/systems/save';
@@ -44,6 +44,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const [activeEvent, setActiveEvent] = useState<GameEvent | null>(null);
   const [movementAmount, setMovementAmount] = useState('5');
+  const [siegeAmount, setSiegeAmount] = useState('5');
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true, settlements: true, resources: true, ports: true });
@@ -336,6 +337,25 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     setMovementMode(false);
     setSelectedProvinceId(provinceId);
     setShowProvinceInspector(true);
+  };
+
+  const handleBeginSiege = (fromProvinceId: string) => {
+    if (!beginAction() || !selectedProvinceId) return;
+    const amount = Number(siegeAmount);
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const defender = nextState.provinceOwners[selectedProvinceId];
+    if (!defender) return;
+    const result = beginSiege(nextState, nextState.playerNation, defender, selectedProvinceId, fromProvinceId, amount);
+    if (result.success) onStateChange(nextState);
+    flash(result.message);
+  };
+
+  const handleLiftSiege = (provinceId: string) => {
+    if (!beginAction()) return;
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const result = liftSiege(nextState, provinceId, nextState.playerNation);
+    if (result.success) onStateChange(nextState);
+    flash(result.message);
   };
 
   const handleAttack = (fromProvinceId: string) => {
@@ -1115,14 +1135,28 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 return atWar && sources.length > 0 ? (
                   <section className="rounded border border-[#c88b6f] bg-[#f1d9c9] p-3">
                     <p className="font-semibold text-[#873b2b] mb-1">Mục tiêu quân sự</p>
-                    <p className="text-xs text-[#6b543c] mb-2">Chọn tỉnh giáp ranh làm nơi xuất quân.</p>
-                    <div className="space-y-1">
-                      {sources.map((source) => (
-                        <button key={source.id} onClick={() => handleAttack(source.id)} className="w-full rounded bg-[#a64c36] px-2 py-2 text-left text-xs text-white">
-                          Tấn công từ {source.name} · {(state.provinceArmies[source.id] ?? 0).toFixed(1)} nghìn
-                        </button>
-                      ))}
-                    </div>
+                    <p className="text-xs text-[#6b543c] mb-2">Có thể đánh chiếm ngay hoặc lập vòng vây để cắt nguồn lương, buộc thành đầu hàng.</p>
+                    {state.provinceSieges?.[provinceInfo.province.id] && (() => {
+                      const siege = state.provinceSieges[provinceInfo.province.id];
+                      return <div className="mb-3 rounded border border-[#bd8a68] bg-[#fff0df] p-2 text-xs">
+                        <div className="flex justify-between gap-2 font-semibold"><span>🏰 Đang bị vây · {siege.months} tháng</span><span>{Math.round(siege.progress)}%</span></div>
+                        <div className="mt-1 h-2 overflow-hidden rounded bg-[#dfc8ae]"><div className="h-full bg-[#a64c36]" style={{width: siege.progress + '%'}} /></div>
+                        <p className="mt-1 text-[10px]">Quân vây: {siege.force.toFixed(1)} nghìn · Lương trong thành: {(state.provinceEconomy?.[provinceInfo.province.id]?.riceReserve ?? 0).toFixed(1)} thạch</p>
+                        {siege.attacker === state.playerNation && <button onClick={() => handleLiftSiege(provinceInfo.province.id)} className="mt-2 rounded border border-[#9b4938] px-2 py-1 text-[#873b2b]">Giải vây, rút quân</button>}
+                      </div>;
+                    })()}
+                    {state.provinceSieges?.[provinceInfo.province.id]?.attacker !== state.playerNation && <>
+                      <label className="mb-1 block text-[10px] text-[#6b543c]">Quân số đưa vào vòng vây (nghìn)</label>
+                      <input type="number" min="1" step="0.5" value={siegeAmount} onChange={event => setSiegeAmount(event.target.value)} className="mb-2 w-full rounded border border-[#b09869] bg-[#fff8eb] px-2 py-1 text-xs" />
+                      <div className="space-y-2">
+                        {sources.map((source) => (
+                          <div key={source.id} className="grid grid-cols-2 gap-2">
+                            <button onClick={() => handleAttack(source.id)} className="rounded bg-[#a64c36] px-2 py-2 text-left text-xs text-white">Công thành từ {source.name} · {(state.provinceArmies[source.id] ?? 0).toFixed(1)}</button>
+                            <button disabled={Number(siegeAmount) < 1 || Number(siegeAmount) > (state.provinceArmies[source.id] ?? 0)} onClick={() => handleBeginSiege(source.id)} className="rounded bg-[#80623e] px-2 py-2 text-xs text-white disabled:opacity-40">Vây thành</button>
+                          </div>
+                        ))}
+                      </div>
+                    </>}
                   </section>
                 ) : null;
               })()}
