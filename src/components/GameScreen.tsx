@@ -47,7 +47,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
   const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
-  const [showLayerMenu, setShowLayerMenu] = useState(false);\n  const [showHistoricalAdminPanel, setShowHistoricalAdminPanel] = useState(false);
+  const [showLayerMenu, setShowLayerMenu] = useState(false);
+  const [showHistoricalAdminPanel, setShowHistoricalAdminPanel] = useState(false);
   const [mapOverlay, setMapOverlay] = useState<'nation' | 'terrain' | 'order'>('nation');
   const [mapFocusProvinceId, setMapFocusProvinceId] = useState<string | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
