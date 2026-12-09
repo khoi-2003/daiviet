@@ -347,12 +347,20 @@ export class StrategicMapScene extends Phaser.Scene {
           if (!points.length) continue;
           const centroid = points.reduce((sum, p) => ({ lon: sum.lon + p[0], lat: sum.lat + p[1] }), { lon: 0, lat: 0 });
           centroid.lon /= points.length; centroid.lat /= points.length;
-          const candidates = strategicAnchors.filter((anchor) =>
-            country.code === 'VNM' ? !['minh','khmer','lanxang'].includes(PROVINCES.find(p=>p.id===anchor.id)?.owner ?? '') :
-            country.code === 'CHN' ? ['dienlac','qinhou','cao_bang','yunnan','guizhou'].includes(anchor.id) :
-            country.code === 'LAO' ? ['luangprabang','vientiane','lanxang_highlands'].includes(anchor.id) :
-            ['angkor','tonle_sap','mekong_delta'].includes(anchor.id)
-          );
+          const candidates = strategicAnchors.filter((anchor) => {
+            if (country.code === 'VNM') {
+              // Modern Vietnamese province shapes are only a geographic scaffold.
+              // Keep the historical gameplay realms separated by broad latitude bands:
+              // Đại Việt in the north/central north, Champa on the south-central coast,
+              // and Khmer influence in the lower Mekong.
+              if (centroid.lat < 11.7) return anchor.id === 'mekong_delta';
+              if (centroid.lat < 16.2) return ['vijaya', 'kauthara', 'panduranga'].includes(anchor.id);
+              return ['thanglong', 'thainguyen', 'thanhhoa', 'hue', 'quangnam', 'ai_lao'].includes(anchor.id);
+            }
+            if (country.code === 'CHN') return ['dienlac', 'qinhou', 'cao_bang', 'yunnan', 'guizhou'].includes(anchor.id);
+            if (country.code === 'LAO') return ['luangprabang', 'vientiane', 'lanxang_highlands'].includes(anchor.id);
+            return ['angkor', 'tonle_sap', 'mekong_delta'].includes(anchor.id);
+          });
           const nearest = candidates.reduce((best, item) => {
             const d = Math.pow(item.lon-centroid.lon,2)+Math.pow(item.lat-centroid.lat,2);
             return d < best.distance ? { id:item.id, distance:d } : best;
@@ -453,11 +461,11 @@ export class StrategicMapScene extends Phaser.Scene {
       // Historical five-circuit labels are approximate map anchors, not asserted
       // survey coordinates or reconstructed polygon borders.
       const circuitLabels = [
-        { name: 'ĐÔNG ĐẠO', lon: 106.35, lat: 21.15 },
-        { name: 'BẮC ĐẠO', lon: 106.0, lat: 22.45 },
-        { name: 'TÂY ĐẠO', lon: 103.55, lat: 21.1 },
-        { name: 'NAM ĐẠO', lon: 105.6, lat: 19.1 },
-        { name: 'HẢI TÂY ĐẠO', lon: 105.0, lat: 17.25 },
+        { name: 'ĐÔNG ĐẠO', lon: 106.8, lat: 21.0 },
+        { name: 'BẮC ĐẠO', lon: 105.8, lat: 22.1 },
+        { name: 'TÂY ĐẠO', lon: 103.8, lat: 21.0 },
+        { name: 'NAM ĐẠO', lon: 105.4, lat: 19.2 },
+        { name: 'HẢI TÂY ĐẠO', lon: 106.4, lat: 17.1 },
       ];
       for (const circuit of circuitLabels) {
         const point = project(circuit.lon, circuit.lat);
@@ -478,14 +486,15 @@ export class StrategicMapScene extends Phaser.Scene {
       }
 
       const realmLabels = [
-        { name: 'NHÀ MINH', x: 490, y: 165 },
-        { name: 'ĐẠI VIỆT', x: 820, y: 430 },
-        { name: 'LAN XANG', x: 535, y: 825 },
-        { name: 'CHÂN LẠP', x: 760, y: 900 },
-        { name: 'CHAMPA', x: 1030, y: 815 },
+        { name: 'NHÀ MINH', lon: 105.8, lat: 24.1 },
+        { name: 'ĐẠI VIỆT', lon: 105.9, lat: 19.0 },
+        { name: 'LAN XANG', lon: 102.8, lat: 18.8 },
+        { name: 'CHÂN LẠP', lon: 103.7, lat: 12.4 },
+        { name: 'CHAMPA', lon: 109.1, lat: 14.7 },
       ];
       for (const realm of realmLabels) {
-        const label = this.add.text(realm.x, realm.y, realm.name, {
+        const realmPoint = project(realm.lon, realm.lat);
+        const label = this.add.text(realmPoint.x, realmPoint.y, realm.name, {
           fontFamily: 'Arial, Tahoma, sans-serif',
           fontSize: '19px',
           fontStyle: 'bold',
