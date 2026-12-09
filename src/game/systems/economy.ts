@@ -240,6 +240,7 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
 
   // Move a portion of the national grain stock into provincial depots; it is a transfer, not new production.
   let grainBudget = Math.max(0, ns.resources.rice - 25) * 0.18;
+  const grainBudgetInitial = grainBudget;
   const depots = owned.map((provinceId) => {
     const profile = state.provinceEconomy?.[provinceId];
     if (!profile) return null;
@@ -257,7 +258,7 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
     depot.profile.riceReserve = (depot.profile.riceReserve ?? 0) + stored;
     grainBudget -= stored;
   }
-  ns.resources.rice = Math.max(0, ns.resources.rice - Math.max(0, ns.resources.rice - 25) * 0.0);
+  ns.resources.rice = Math.max(0, ns.resources.rice - (grainBudgetInitial - grainBudget));
   for (const key of ['copperCash', 'silver', 'rice', 'manpower', 'prestige', 'wood', 'iron', 'horses', 'cloth', 'fish'] as const) {
     const value = ns.resources[key] ?? 0;
     if (!Number.isFinite(value)) ns.resources[key] = 0;
