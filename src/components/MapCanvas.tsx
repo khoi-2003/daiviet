@@ -27,8 +27,8 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
     if (!focusProvinceId) return;
     const province = PROVINCES.find((item) => item.id === focusProvinceId);
     if (province) {
-      const width = Math.min(MAP_WIDTH, view.width);
-      const height = Math.min(MAP_HEIGHT, view.height);
+      const width = Math.min(1100, view.width);
+      const height = Math.min(720, view.height);
       setView({ x: Math.max(0, Math.min(MAP_WIDTH - width, province.center.x - width / 2)), y: Math.max(0, Math.min(MAP_HEIGHT - height, province.center.y - height / 2)), width, height });
     }
   }, [focusProvinceId]);
