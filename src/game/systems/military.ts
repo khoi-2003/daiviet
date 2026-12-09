@@ -121,7 +121,8 @@ export function resolveBattle(
       .reduce((levelSum, building) => levelSum + building.level, 0), 0);
 
   const defencePower = defendingGarrison * 1.2 + (province.fortLevel + fortressLevel) * 15 + 20;
-  const attackPower = attackingGarrison * 1.1 + 15 + smithyLevels * 2;
+  const roadLevel = (state.provinceBuildings?.[sourceId] ?? []).filter((building) => building.type === 'road').reduce((sum, building) => sum + building.level, 0);
+  const attackPower = attackingGarrison * (1.1 + Math.min(0.12, roadLevel * 0.04)) + 15 + smithyLevels * 2;
   const attackerLosses = defendingGarrison > 0
     ? Math.min(attackingGarrison, Math.max(1, Math.round(defendingGarrison * 0.12)))
     : 0;
