@@ -178,6 +178,8 @@ export function loadGame(slotId: string): GameState | undefined {
     legacy.pendingCrisis = legacy.pendingCrisis;
     legacy.socialEventCooldown = legacy.socialEventCooldown ?? 0;
     legacy.technologies = legacy.technologies ?? {};
+    legacy.provinceConstruction = legacy.provinceConstruction ?? {};
+    legacy.ministryPolicies = legacy.ministryPolicies ?? {};
     for (const nation of Object.values(legacy.nations)) {
       if (nation.court) {
         nation.court.examCandidates = nation.court.examCandidates ?? [];
