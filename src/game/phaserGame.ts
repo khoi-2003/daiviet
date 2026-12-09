@@ -15,7 +15,8 @@ export function createGame(
   getState: () => GameState,
   callbacks: MapSceneCallbacks
 ): PhaserHandle {
-  const scene = new StrategicMapScene({ getState, callbacks });
+  const scene = new StrategicMapScene();
+  scene.configure({ getState, callbacks });
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,
