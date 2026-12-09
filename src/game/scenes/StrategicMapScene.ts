@@ -296,12 +296,51 @@ export class StrategicMapScene extends Phaser.Scene {
         // Thin lines show ADM1 subdivisions; stronger strokes outline each country
         // from the union of its outer administrative rings.
         for (const feature of collection.features ?? []) {
-          drawGeometry(feature.geometry, country.color, 1.15);
+          drawGeometry(feature.geometry, country.color, 1.1);
+        }
+
+        const countryMetadataResponse = await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${country.code}/ADM0/`);
+        if (countryMetadataResponse.ok) {
+          const countryMetadata = await countryMetadataResponse.json() as BoundaryMetadata;
+          if (countryMetadata.simplifiedGeometryGeoJSON) {
+            const outlineResponse = await fetch(countryMetadata.simplifiedGeometryGeoJSON);
+            if (outlineResponse.ok) {
+              const outline = await outlineResponse.json() as GeoCollection;
+              for (const feature of outline.features ?? []) {
+                drawGeometry(feature.geometry, 0x18271f, 2.5);
+              }
+            }
+          }
         }
       }
 
       graphics.setDepth(6);
       world.add(graphics);
+
+      // Historical five-circuit labels are approximate map anchors, not asserted
+      // survey coordinates or reconstructed polygon borders.
+      const circuitLabels = [
+        { name: 'ĐÔNG ĐẠO', lon: 106.35, lat: 21.15 },
+        { name: 'BẮC ĐẠO', lon: 106.0, lat: 22.45 },
+        { name: 'TÂY ĐẠO', lon: 103.55, lat: 21.1 },
+        { name: 'NAM ĐẠO', lon: 105.6, lat: 19.1 },
+        { name: 'HẢI TÂY ĐẠO', lon: 105.0, lat: 17.25 },
+      ];
+      for (const circuit of circuitLabels) {
+        const point = project(circuit.lon, circuit.lat);
+        const label = this.add.text(point.x, point.y, circuit.name, {
+          fontFamily: 'Arial, Tahoma, sans-serif',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#f8edcf',
+          backgroundColor: '#344638cc',
+          padding: { x: 6, y: 4 },
+          stroke: '#17251e',
+          strokeThickness: 2,
+        }).setOrigin(0.5).setResolution(2);
+        label.setDepth(7);
+        world.add(label);
+      }
     } catch (error) {
       graphics.destroy();
       console.warn('[StrategicMap] Could not load geoBoundaries ADM1 reference:', error);
