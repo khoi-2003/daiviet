@@ -72,7 +72,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private pendingProvinceClick: string | null = null;
-  private layers = { labels: true, borders: true, terrain: true };
+  private layers: { labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean } = { labels: true, borders: true, terrain: true, settlements: true, resources: true };
   private overlay: 'nation' | 'terrain' | 'order' = 'nation';
 
   constructor(cfg: MapSceneConfig) {
