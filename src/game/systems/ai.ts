@@ -232,6 +232,123 @@ interface WarDecision {
   targetNation?: NationId;
 }
 
+function runMilitaryCampaign(state: GameState, nation: NationId, profile: CourtProfile): boolean {
+  const owned = provincesOf(state, nation);
+  let campaign = state.militaryCampaigns?.[nation];
+
+  if (campaign) {
+    const targetOwner = state.provinceOwners[campaign.targetProvinceId];
+    if (targetOwner !== campaign.targetNation || !areAtWar(state, nation, campaign.targetNation)
+      || state.provinceOwners[campaign.frontProvinceId] !== nation
+      || !PROVINCE_BY_ID[campaign.frontProvinceId]?.neighbors.includes(campaign.targetProvinceId)) {
+      delete state.militaryCampaigns?.[nation];
+      campaign = undefined;
+    }
+  }
+
+  if (!campaign) {
+    const candidates = owned.flatMap((frontId) => (PROVINCE_BY_ID[frontId]?.neighbors ?? [])
+      .map((targetId) => ({ frontId, targetId, targetNation: state.provinceOwners[targetId] }))
+      .filter((entry): entry is { frontId: string; targetId: string; targetNation: NationId } =>
+        Boolean(entry.targetNation && entry.targetNation !== nation && areAtWar(state, nation, entry.targetNation)))
+      .map((entry) => {
+        const target = PROVINCE_BY_ID[entry.targetId];
+        const force = state.provinceArmies[entry.frontId] ?? 0;
+        const enemy = state.provinceArmies[entry.targetId] ?? 0;
+        const value = (target?.isCapital ? 120 : 0) + (target?.baseTax ?? 0) * 0.1
+          + (target?.baseManpower ?? 0) * 0.06 + (target?.fortLevel ?? 0) * 9;
+        return { ...entry, score: value + Math.min(20, force - enemy) * 0.4 };
+      }))
+      .sort((a, b) => b.score - a.score);
+    const selected = candidates[0];
+    if (!selected) return false;
+    campaign = {
+      targetNation: selected.targetNation,
+      targetProvinceId: selected.targetId,
+      frontProvinceId: selected.frontId,
+      startedYear: state.currentYear,
+      lastActionYear: 0,
+      phase: 'mobilizing',
+    };
+    state.militaryCampaigns ??= {};
+    state.militaryCampaigns[nation] = campaign;
+    state.history.push({ year: state.currentYear, text: 'Triều đình ' + state.nations[nation].name
+      + ' lập chiến dịch tiến công ' + (PROVINCE_BY_ID[selected.targetId]?.name ?? selected.targetId)
+      + ', tập trung quân lực theo một hướng chủ công.' });
+  }
+
+  if (campaign.lastActionYear === state.currentYear) return true;
+  const frontId = campaign.frontProvinceId;
+  const targetId = campaign.targetProvinceId;
+  const frontForce = state.provinceArmies[frontId] ?? 0;
+  const enemyForce = state.provinceArmies[targetId] ?? 0;
+  const fort = (PROVINCE_BY_ID[targetId]?.fortLevel ?? 0)
+    + (state.provinceBuildings?.[targetId] ?? []).filter((building) => building.type === 'fortress')
+      .reduce((sum, building) => sum + building.level, 0);
+  const desiredForce = Math.max(14, enemyForce * (1.35 + fort * 0.08) + fort * 5);
+
+  if (frontForce < desiredForce) {
+    const donors = owned
+      .filter((id) => id !== frontId && !PROVINCE_BY_ID[id]?.isCapital)
+      .filter((id) => !PROVINCE_BY_ID[id]?.neighbors.some((neighborId) => {
+        const owner = state.provinceOwners[neighborId];
+        return owner && owner !== nation && areAtWar(state, nation, owner);
+      }))
+      .filter((id) => (state.provinceArmies[id] ?? 0) >= 8)
+      .filter((id) => findSafeRouteForAi(state, nation, id, frontId))
+      .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
+    const donor = donors[0];
+    if (donor) {
+      const amount = Math.min((state.provinceArmies[donor] ?? 0) - 3, Math.max(3, Math.min(14, desiredForce - frontForce)));
+      if (amount >= 3 && moveArmy(state, nation, donor, frontId, amount).success) {
+        campaign.lastActionYear = state.currentYear;
+        campaign.phase = 'mobilizing';
+        state.history.push({ year: state.currentYear, text: 'Chiến dịch của ' + state.nations[nation].name
+          + ' điều ' + amount.toFixed(1) + ' nghìn quân từ ' + (PROVINCE_BY_ID[donor]?.name ?? donor)
+          + ' đến tập kết tại ' + (PROVINCE_BY_ID[frontId]?.name ?? frontId) + '.' });
+        return true;
+      }
+    }
+    // If no safe reserve can reach this front, abandon it rather than repeatedly draining exposed provinces.
+    if (!donors.length) {
+      delete state.militaryCampaigns?.[nation];
+      state.history.push({ year: state.currentYear, text: 'Chiến dịch của ' + state.nations[nation].name
+        + ' bị đình hoãn vì không thể bảo đảm tuyến tiếp vận đến mặt trận.' });
+    }
+    return true;
+  }
+
+  campaign.phase = 'assaulting';
+  campaign.lastActionYear = state.currentYear;
+  if (campaign.targetNation === state.playerNation) {
+    state.pendingBattle = { attacker: nation, defender: campaign.targetNation, provinceId: targetId, fromProvinceId: frontId };
+    state.history.push({ year: state.currentYear, text: 'Đạo quân chủ lực ' + state.nations[nation].name
+      + ' triển khai chiến dịch đánh vào ' + (PROVINCE_BY_ID[targetId]?.name ?? targetId) + '; triều đình phải tổ chức phòng thủ.' });
+    return true;
+  }
+
+  const shouldBesiege = !state.provinceSieges?.[targetId] && fort >= 1
+    && profile.traits.wisdom + profile.traits.military >= 105;
+  if (shouldBesiege) {
+    const siege = beginSiege(state, nation, campaign.targetNation, targetId, frontId, Math.min(frontForce * 0.68, Math.max(6, enemyForce * 0.9)));
+    if (siege.success) {
+      state.history.push({ year: state.currentYear, text: 'Quân chủ lực ' + state.nations[nation].name
+        + ' khép vòng vây tại ' + (PROVINCE_BY_ID[targetId]?.name ?? targetId) + ' theo kế hoạch chiến dịch.' });
+      return true;
+    }
+  }
+  const captured = resolveBattle(state, nation, campaign.targetNation, targetId, frontId);
+  if (captured) {
+    delete state.militaryCampaigns?.[nation];
+    state.history.push({ year: state.currentYear, text: 'Chiến dịch của ' + state.nations[nation].name
+      + ' hoàn thành mục tiêu trước mắt sau khi chiếm được ' + (PROVINCE_BY_ID[targetId]?.name ?? targetId) + '.' });
+  } else {
+    // Keep the operational plan, but wait until the next annual decision before another assault.
+    campaign.phase = 'mobilizing';
+  }
+  return true;
+}
+
 /** Each independent court weighs domestic needs, ministerial advice and strategic risk once per year. */
 export function runAiTurn(state: GameState, nation: NationId): void {
   if (state.pendingBattle) return;
@@ -378,7 +495,7 @@ export function runAiTurn(state: GameState, nation: NationId): void {
     }
   }
 
-  if (warTargets.length > 0) {
+  // Continue a persistent campaign before falling back to isolated border skirmishes.\n  if (runMilitaryCampaign(state, nation, profile)) return;\n\n  if (warTargets.length > 0) {
     const strategicValue = (provinceId: string) => {
       const province = PROVINCE_BY_ID[provinceId];
       if (!province) return 0;
