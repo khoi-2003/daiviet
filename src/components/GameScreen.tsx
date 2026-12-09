@@ -34,6 +34,8 @@ type BattleSetup = { provinceId: string; fromProvinceId: string; attacker: Natio
 export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>('nation');
+  const [activePanel, setActivePanel] = useState<LeftTab | null>(null);
+  const [movementMode, setMovementMode] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [showSaveInput, setShowSaveInput] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -261,12 +263,23 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   const handleMoveArmy = (toProvinceId: string) => {
-    if (!selectedProvinceId) return;
+    if (!selectedProvinceId) return false;
     const amount = Number(movementAmount);
     const nextState = JSON.parse(JSON.stringify(state)) as GameState;
     const result = moveArmy(nextState, nextState.playerNation, selectedProvinceId, toProvinceId, amount);
     if (result.success) onStateChange(nextState);
     flash(result.message);
+    return result.success;
+  };
+
+  const handleMapProvinceClick = (provinceId: string) => {
+    if (movementMode && selectedProvinceId && provinceId !== selectedProvinceId) {
+      handleMoveArmy(provinceId);
+      setMovementMode(false);
+      return;
+    }
+    setMovementMode(false);
+    setSelectedProvinceId(provinceId);
   };
 
   const handleAttack = (fromProvinceId: string) => {
@@ -364,7 +377,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#cdbf9a] text-[#3b2d1c] font-serif overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-[#cdbf9a] text-[#3b2d1c] font-sans overflow-hidden">
       {/* ===== Top resource bar ===== */}
       <header className="flex items-center gap-4 px-4 py-2 bg-[#3b2d1c] text-[#f0e6cf] shadow-md z-10">
         <button
@@ -406,6 +419,10 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             <Shield size={16} />
             {Math.floor(player.stability)}%
           </span>
+        </div>
+        <div className="hidden xl:flex items-center gap-1 text-xs">
+          {([["court", "Chính vụ"], ["economy", "Kinh tế"], ["technology", "Học chế"], ["diplomacy", "Ngoại giao"], ["log", "Tấu báo"]] as [LeftTab, string][]).map(([tab, label]) => <button key={tab} onClick={() => { setLeftTab(tab); setActivePanel(tab); }} className="rounded border border-[#8a7355] px-2 py-1 hover:bg-[#57432e]">{label}</button>)}
+          <button onClick={() => { setLeftTab("nation"); setActivePanel("nation"); }} className="rounded border border-[#8a7355] px-2 py-1 hover:bg-[#57432e]">Quân vụ</button>
         </div>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <span className="text-xs text-[#e5c982]">{state.mode === 'historical' ? '📜 Lịch sử' : '🌏 Tự do'}</span>
@@ -451,9 +468,11 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
         </div>
       </header>
 
-      <div className="flex-1 flex min-h-0">
-        {/* ===== Left menu ===== */}
-        <aside className="w-72 shrink-0 bg-[#e6d8b5] border-r-2 border-[#b09869] flex flex-col">
+      <div className="flex-1 relative min-h-0">
+        {activePanel && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+          <button aria-label="Đóng bảng chức năng" onClick={() => setActivePanel(null)} className="absolute inset-0 cursor-default" />
+          <aside className="relative z-10 flex w-[min(94vw,760px)] max-h-[86vh] flex-col overflow-hidden rounded-xl border-2 border-[#9b835e] bg-[#e6d8b5] shadow-2xl text-sm">
+            <div className="flex items-center justify-between border-b border-[#b09869] px-4 py-2"><span className="font-semibold text-base">Sổ điều hành triều đình</span><button onClick={() => setActivePanel(null)} className="rounded px-3 py-1 text-lg hover:bg-[#d8c79c]" aria-label="Đóng">×</button></div>
           <div className="flex border-b border-[#b09869]">
             {(
               [
@@ -987,13 +1006,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               </ul>
             )}
           </div>
-        </aside>
+          </aside>
+        </div>}
 
         {/* ===== Center map ===== */}
-        <main className="flex-1 relative min-w-0">
+        <main className="absolute inset-0 min-w-0">
           <MapCanvas
             getState={() => state}
-            onProvinceClick={setSelectedProvinceId}
+            onProvinceClick={handleMapProvinceClick}
             selectedProvinceId={selectedProvinceId}
             layers={layers}
           />
@@ -1022,9 +1042,9 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               );
             })}
           </div>
-          <p className="absolute bottom-2 left-3 text-xs text-[#6b543c] pointer-events-none">
-            Lăn chuột để phóng to · Kéo chuột để di chuyển · Nhấp vào tỉnh để xem chi tiết
-          </p>
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-[#b09869] bg-[#f6f0e2]/95 px-4 py-2 text-center text-xs text-[#5b4931] shadow pointer-events-none">
+            Lăn chuột: phóng to · Kéo chuột: di chuyển bản đồ · Bấm tỉnh/thành: mở thanh tra
+          </div>
           {toast && (
             <div className="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded bg-[#3b2d1c] text-[#f0e6cf] text-sm shadow-lg">
               {toast}
@@ -1032,9 +1052,9 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           )}
         </main>
 
-        {/* ===== Right info panel ===== */}
-        <aside className="w-80 shrink-0 bg-[#e6d8b5] border-l-2 border-[#b09869] overflow-y-auto p-4 text-sm">
-          <h2 className="font-semibold text-base mb-3">Thông tin tỉnh</h2>
+        {provinceInfo && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={() => { setSelectedProvinceId(null); setMovementMode(false); }}>
+        <aside onClick={(event) => event.stopPropagation()} className="relative flex w-[min(94vw,680px)] max-h-[88vh] flex-col overflow-y-auto rounded-xl border-2 border-[#9b835e] bg-[#e6d8b5] p-4 text-sm shadow-2xl">
+          <div className="mb-3 flex items-center justify-between border-b border-[#c4ab7a] pb-2"><div><p className="text-[10px] uppercase tracking-widest text-[#8a7355]">Thanh tra địa phương</p><h2 className="font-semibold text-xl">Thông tin tỉnh · {provinceInfo.province.name}</h2></div><button onClick={() => { setSelectedProvinceId(null); setMovementMode(false); }} className="rounded px-3 py-1 text-xl hover:bg-[#d8c79c]" aria-label="Đóng">×</button></div>
           {provinceInfo ? (
             <div className="space-y-3">
               <div className="rounded border-2 p-3" style={{ borderColor: provinceInfo.ownerColor }}>
@@ -1130,6 +1150,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               {provinceInfo.isPlayerOwned && (
                 <section className="rounded border border-[#9eaf83] bg-[#edf0df] p-3">
                   <p className="font-semibold mb-1">Quân đồn trú: {(state.provinceArmies[provinceInfo.province.id] ?? 0).toFixed(1)} nghìn</p>
+                  <button onClick={() => setMovementMode(true)} className="mb-3 w-full rounded bg-[#526d45] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3d5635]">Chọn đích di chuyển trực tiếp trên bản đồ</button>
+                  {movementMode && <p className="mb-2 rounded border border-[#9eaf83] bg-white/70 p-2 text-xs font-semibold text-[#3d5635]">Đang chọn đường hành quân: hãy bấm một tỉnh liền kề trên bản đồ để điều quân từ tỉnh này.</p>}
                   <label className="block text-xs text-[#6b543c] mb-1" htmlFor="movement-amount">Số quân muốn điều chuyển (nghìn)</label>
                   <input
                     id="movement-amount"
@@ -1238,6 +1260,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             </p>
           )}
         </aside>
+        </div>}
       </div>
       {activeBattle && (
         <BattleScreen
