@@ -1,0 +1,133 @@
+{
+  "title": "Các mốc tổ chức hành chính thời Lê Thánh Tông",
+  "sourceNote": "Danh mục mốc dựa trên Cục Văn thư và Lưu trữ nhà nước và danh mục hiện vật Hồng Đức bản đồ của Viện Nghiên cứu Hán Nôm. Các dị danh năm 1490 được giữ riêng theo nguồn, không âm thầm hợp nhất.",
+  "snapshots": [
+    {
+      "year": 1466,
+      "title": "12 đạo thừa tuyên và phủ Trung Đô",
+      "description": "Bãi bỏ hệ thống 5 đạo đầu Lê sơ, đặt 12 đạo thừa tuyên; phủ Trung Đô (khu vực kinh thành) được ghi riêng.",
+      "thuaTuyen": [
+        "Bắc Giang",
+        "Lạng Sơn",
+        "Nam Sách",
+        "Quốc Oai",
+        "An Bang",
+        "Hưng Hóa",
+        "Thái Nguyên",
+        "Tuyên Quang",
+        "Thiên Trường",
+        "Thanh Hóa",
+        "Nghệ An",
+        "Thuận Hóa"
+      ],
+      "capitalAdministration": "Phủ Trung Đô",
+      "confidence": "documented"
+    },
+    {
+      "year": 1469,
+      "title": "Định bản đồ, đổi tên và sắp xếp lại cấp dưới",
+      "description": "Định lại bản đồ cả nước, bỏ cấp lộ/trấn trong hệ thống này; phủ, huyện được thống thuộc trực tiếp vào thừa tuyên. Một số thừa tuyên đổi tên.",
+      "thuaTuyen": [
+        "Sơn Nam",
+        "Kinh Bắc",
+        "Hải Dương",
+        "Sơn Tây",
+        "An Bang",
+        "Lạng Sơn",
+        "Thái Nguyên",
+        "Tuyên Quang",
+        "Hưng Hóa",
+        "Thanh Hóa",
+        "Nghệ An",
+        "Thuận Hóa"
+      ],
+      "renames": [
+        {
+          "from": "Quốc Oai",
+          "to": "Sơn Tây"
+        },
+        {
+          "from": "Bắc Giang",
+          "to": "Kinh Bắc"
+        },
+        {
+          "from": "Nam Sách",
+          "to": "Hải Dương"
+        },
+        {
+          "from": "Thiên Trường",
+          "to": "Sơn Nam"
+        }
+      ],
+      "capitalAdministration": "Phủ Trung Đô (kinh thành)",
+      "confidence": "documented"
+    },
+    {
+      "year": 1471,
+      "title": "Thành lập thừa tuyên Quảng Nam",
+      "description": "Sau chiến dịch năm 1471, lập thêm thừa tuyên Quảng Nam ở vùng đất mới sáp nhập phía nam; không áp thay đổi này ngược về bản đồ 1428.",
+      "addedThuaTuyen": [
+        "Quảng Nam"
+      ],
+      "thuaTuyenCount": 13,
+      "capitalAdministration": "Phủ Trung Đô (kinh thành)",
+      "confidence": "documented",
+      "thuaTuyen": [
+        "Sơn Nam",
+        "Kinh Bắc",
+        "Hải Dương",
+        "Sơn Tây",
+        "An Bang",
+        "Lạng Sơn",
+        "Thái Nguyên",
+        "Tuyên Quang",
+        "Hưng Hóa",
+        "Thanh Hóa",
+        "Nghệ An",
+        "Thuận Hóa",
+        "Quảng Nam"
+      ]
+    },
+    {
+      "year": 1490,
+      "title": "Bản đồ Hồng Đức – 13 xứ thừa tuyên",
+      "description": "Mốc bản đồ cuối thế kỷ XV thường gắn với 13 xứ thừa tuyên; phạm vi và đơn vị cấp dưới cần số hóa từ tư liệu bản đồ, không dựng polygon từ tỉnh hiện đại.",
+      "thuaTuyen": [
+        "Sơn Nam",
+        "Kinh Bắc",
+        "Sơn Tây",
+        "Hải Dương",
+        "An Bang",
+        "Lạng Sơn",
+        "Thái Nguyên",
+        "Tuyên Quang",
+        "Hưng Hóa",
+        "Thanh Hóa",
+        "Nghệ An",
+        "Thuận Hóa",
+        "Quảng Nam"
+      ],
+      "capitalAdministration": "Phủ Phụng Thiên / khu vực kinh thành",
+      "confidence": "documented_names_with_source_variants",
+      "sourceNameVariants": [
+        {
+          "unit": "Thái Nguyên",
+          "variant": "Ninh Sóc",
+          "note": "Nguồn Cục Văn thư và Lưu trữ nhà nước ghi Ninh Sóc (Thái Nguyên đổi tên); danh mục giới thiệu bản Hồng Đức tại Viện Nghiên cứu Hán Nôm ghi Thái Nguyên."
+        },
+        {
+          "unit": "An Bang",
+          "variant": "An Quảng",
+          "note": "Một số bảng tổng hợp hiện đại ghi An Quảng; danh mục bản Hồng Đức tại Viện Nghiên cứu Hán Nôm ghi An Bang."
+        }
+      ]
+    }
+  ],
+  "renderingRules": [
+    "Không tái sử dụng polygon 1428 cho các mốc 1466, 1469, 1471 hoặc 1490.",
+    "Không dùng ranh giới tỉnh/thành hiện đại làm đường biên lịch sử.",
+    "Chỉ vẽ polygon khi có nguồn bản đồ/tư liệu đủ căn cứ; nếu chưa có, dùng nhãn, vùng ảnh hưởng mờ hoặc nét đứt kèm trạng thái ước lượng.",
+    "Mốc 1466, 1469, 1471 và 1490 phải chọn được độc lập trong chế độ bản đồ lịch sử.",
+    "Sự mở rộng về phía nam năm 1471 và việc thành lập thừa tuyên Quảng Nam phải được thể hiện như thay đổi theo thời gian, không áp ngược về năm 1428."
+  ]
+}

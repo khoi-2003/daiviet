@@ -1,4 +1,5 @@
 import { PROVINCE_BY_ID } from '../data/nations';
+import { PORTS_BY_PROVINCE, RESOURCES_BY_PROVINCE } from '../data/settlements';
 import type { BuildingType, ConstructionProject, GameState, NationId } from '../types';
 
 export const BUILDING_DEFINITIONS: Record<BuildingType, {
@@ -30,6 +31,26 @@ export const BUILDING_DEFINITIONS: Record<BuildingType, {
     description: 'Tăng sản lượng sắt, phục vụ chế tác nông cụ và trang bị.',
     baseCost: 320, woodCost: 8, ironCost: 8, baseMonths: 4, icon: '⚒️',
   },
+  mine: {
+    name: 'Mỏ khai khoáng',
+    description: 'Khai thác quặng tại vùng có tiềm năng khoáng sản; tăng sắt và bạc dự trữ.',
+    baseCost: 420, woodCost: 14, ironCost: 6, baseMonths: 6, icon: '⛏️',
+  },
+  port: {
+    name: 'Bến cảng',
+    description: 'Mở rộng bến thuyền, tăng thu giao thương và nguồn lợi thủy sản.',
+    baseCost: 380, woodCost: 18, ironCost: 4, baseMonths: 5, icon: '⚓',
+  },
+  river_dock: {
+    name: 'Bến thủy nội địa',
+    description: 'Lập bến tập kết thuyền, luân chuyển lúa gạo, gỗ và thủy sản theo sông, hồ.',
+    baseCost: 260, woodCost: 16, ironCost: 2, baseMonths: 3, icon: '🛶',
+  },
+  road: {
+    name: 'Đường quan lộ',
+    description: 'Tu sửa đường bộ, giúp hàng hóa lưu thông nhanh hơn và quân đội cơ động thuận lợi.',
+    baseCost: 220, woodCost: 12, ironCost: 2, baseMonths: 3, icon: '🛤️',
+  },
   fortress: {
     name: 'Thành lũy',
     description: 'Gia cố phòng thủ tỉnh, tăng lợi thế cho quân đồn trú khi bị công kích.',
@@ -48,6 +69,18 @@ export function getBuildingRequirement(provinceId: string, type: BuildingType): 
   }
   if (type === 'smithy' && province.terrain !== 'hills' && province.terrain !== 'mountains' && !province.isCapital) {
     return 'Lò rèn cần vùng đồi núi có nguồn quặng hoặc kinh đô.';
+  }
+  if (type === 'mine' && !(RESOURCES_BY_PROVINCE[provinceId] ?? []).some((deposit) => deposit.kind === 'mineral')) {
+    return 'Chỉ có thể mở mỏ tại tỉnh có tiềm năng khoáng sản.';
+  }
+  if (type === 'port' && province.terrain !== 'coast' && province.terrain !== 'river_delta' && !PORTS_BY_PROVINCE[provinceId]) {
+    return 'Bến cảng cần địa hình ven biển, cửa sông hoặc bến giao thương đã được ghi nhận trong bản đồ.';
+  }
+  if (type === 'road' && province.terrain === 'mountains' && !province.neighbors.some((id) => PROVINCE_BY_ID[id]?.terrain !== 'mountains')) {
+    return 'Đường quan lộ cần kết nối được với ít nhất một vùng thấp hơn.';
+  }
+  if (type === 'river_dock' && province.terrain !== 'river_delta' && province.terrain !== 'coast' && !PORTS_BY_PROVINCE[provinceId]) {
+    return 'Bến thủy cần tỉnh ven sông, cửa biển hoặc có điểm bến được ghi nhận.';
   }
   return null;
 }

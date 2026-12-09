@@ -1,0 +1,156 @@
+{
+  "campaignYear": 1428,
+  "sourceNote": "Danh mục 5 đạo đầu Lê sơ năm 1428 và các lộ/trấn trực thuộc, đối chiếu tư liệu địa phương và nghiên cứu lịch sử. Đây là metadata hành chính, chưa phải polygon địa lý; một số chi tiết tên gọi/phân cấp cần tiếp tục đối chiếu bản gốc.",
+  "units": [
+    {
+      "id": "dong_dao",
+      "name": "Đông đạo",
+      "type": "circuit",
+      "owner": "daiviet",
+      "confidence": "documented",
+      "subdivisions": [
+        {
+          "id": "thuong_hong",
+          "name": "Thượng Hồng",
+          "type": "lo"
+        },
+        {
+          "id": "ha_hong",
+          "name": "Hạ Hồng",
+          "type": "lo"
+        },
+        {
+          "id": "nam_sach_thuong",
+          "name": "Nam Sách Thượng",
+          "type": "lo"
+        },
+        {
+          "id": "nam_sach_ha",
+          "name": "Nam Sách Hạ",
+          "type": "lo"
+        },
+        {
+          "id": "an_bang",
+          "name": "An Bang",
+          "type": "tran"
+        }
+      ]
+    },
+    {
+      "id": "bac_dao",
+      "name": "Bắc đạo",
+      "type": "circuit",
+      "owner": "daiviet",
+      "confidence": "documented",
+      "subdivisions": [
+        {
+          "id": "bac_giang",
+          "name": "Bắc Giang",
+          "type": "tran_lo"
+        },
+        {
+          "id": "thai_nguyen",
+          "name": "Thái Nguyên",
+          "type": "tran_lo"
+        },
+        {
+          "id": "lang_giang",
+          "name": "Lạng Giang",
+          "type": "tran_lo"
+        }
+      ]
+    },
+    {
+      "id": "tay_dao",
+      "name": "Tây đạo",
+      "type": "circuit",
+      "owner": "daiviet",
+      "confidence": "documented",
+      "subdivisions": [
+        {
+          "id": "tam_giang",
+          "name": "Tam Giang",
+          "type": "tran"
+        },
+        {
+          "id": "tuyen_quang",
+          "name": "Tuyên Quang",
+          "type": "tran"
+        },
+        {
+          "id": "hung_hoa",
+          "name": "Hưng Hóa",
+          "type": "tran"
+        },
+        {
+          "id": "gia_hung",
+          "name": "Gia Hưng",
+          "type": "tran"
+        }
+      ]
+    },
+    {
+      "id": "nam_dao",
+      "name": "Nam đạo",
+      "type": "circuit",
+      "owner": "daiviet",
+      "confidence": "documented",
+      "subdivisions": [
+        {
+          "id": "khoai_chau",
+          "name": "Khoái Châu",
+          "type": "lo"
+        },
+        {
+          "id": "ly_nhan",
+          "name": "Lý Nhân",
+          "type": "lo"
+        },
+        {
+          "id": "tan_hung",
+          "name": "Tân Hưng",
+          "type": "lo"
+        },
+        {
+          "id": "kien_xuong",
+          "name": "Kiến Xương",
+          "type": "lo"
+        },
+        {
+          "id": "thien_truong",
+          "name": "Thiên Trường",
+          "type": "lo"
+        }
+      ]
+    },
+    {
+      "id": "hai_tay_dao",
+      "name": "Hải Tây đạo",
+      "type": "circuit",
+      "owner": "daiviet",
+      "confidence": "documented",
+      "subdivisions": [
+        {
+          "id": "thanh_hoa",
+          "name": "Thanh Hóa",
+          "type": "lo"
+        },
+        {
+          "id": "nghe_an",
+          "name": "Nghệ An",
+          "type": "lo"
+        },
+        {
+          "id": "tan_binh",
+          "name": "Tân Bình",
+          "type": "lo"
+        },
+        {
+          "id": "thuan_hoa",
+          "name": "Thuận Hóa",
+          "type": "lo"
+        }
+      ]
+    }
+  ]
+}

@@ -1,12 +1,16 @@
 import { PROVINCE_BY_ID } from '../data/nations';
 import { areAtWar, provincesOf } from './state';
-import { computeStrength, declareWar, makePeace, resolveBattle } from './military';
+import { computeStrength, declareWar, makePeace, resolveBattle, beginSiege, moveArmy, findProvinceRoute } from './military';
 import { improveRelations, listRelations } from './diplomacy';
 import { recruitArmy } from './recruitment';
 import { computeEconomy } from './economy';
 import { BUILDING_DEFINITIONS, buildProvinceBuildingForNation, getBuildingRequirement } from './buildings';
 import type { BuildingType, CourtMinister, CourtProfile, GameState, NationId, MinisterRole } from '../types';
 import { TECHNOLOGIES } from './technology';
+
+function findSafeRouteForAi(state: GameState, nation: NationId, from: string, to: string): boolean {
+  return findProvinceRoute(state, nation, from, to) !== null;
+}
 
 export type PolicyId = 'farm' | 'granary' | 'market' | 'smithy' | 'fortress' | 'relief' | 'recruit' | 'diplomacy';
 
@@ -228,6 +232,123 @@ interface WarDecision {
   targetNation?: NationId;
 }
 
+function runMilitaryCampaign(state: GameState, nation: NationId, profile: CourtProfile): boolean {
+  const owned = provincesOf(state, nation);
+  let campaign = state.militaryCampaigns?.[nation];
+
+  if (campaign) {
+    const targetOwner = state.provinceOwners[campaign.targetProvinceId];
+    if (targetOwner !== campaign.targetNation || !areAtWar(state, nation, campaign.targetNation)
+      || state.provinceOwners[campaign.frontProvinceId] !== nation
+      || !PROVINCE_BY_ID[campaign.frontProvinceId]?.neighbors.includes(campaign.targetProvinceId)) {
+      delete state.militaryCampaigns?.[nation];
+      campaign = undefined;
+    }
+  }
+
+  if (!campaign) {
+    const candidates = owned.flatMap((frontId) => (PROVINCE_BY_ID[frontId]?.neighbors ?? [])
+      .map((targetId) => ({ frontId, targetId, targetNation: state.provinceOwners[targetId] }))
+      .filter((entry): entry is { frontId: string; targetId: string; targetNation: NationId } =>
+        Boolean(entry.targetNation && entry.targetNation !== nation && areAtWar(state, nation, entry.targetNation)))
+      .map((entry) => {
+        const target = PROVINCE_BY_ID[entry.targetId];
+        const force = state.provinceArmies[entry.frontId] ?? 0;
+        const enemy = state.provinceArmies[entry.targetId] ?? 0;
+        const value = (target?.isCapital ? 120 : 0) + (target?.baseTax ?? 0) * 0.1
+          + (target?.baseManpower ?? 0) * 0.06 + (target?.fortLevel ?? 0) * 9;
+        return { ...entry, score: value + Math.min(20, force - enemy) * 0.4 };
+      }))
+      .sort((a, b) => b.score - a.score);
+    const selected = candidates[0];
+    if (!selected) return false;
+    campaign = {
+      targetNation: selected.targetNation,
+      targetProvinceId: selected.targetId,
+      frontProvinceId: selected.frontId,
+      startedYear: state.currentYear,
+      lastActionYear: 0,
+      phase: 'mobilizing',
+    };
+    state.militaryCampaigns ??= {};
+    state.militaryCampaigns[nation] = campaign;
+    state.history.push({ year: state.currentYear, text: 'Triều đình ' + state.nations[nation].name
+      + ' lập chiến dịch tiến công ' + (PROVINCE_BY_ID[selected.targetId]?.name ?? selected.targetId)
+      + ', tập trung quân lực theo một hướng chủ công.' });
+  }
+
+  if (campaign.lastActionYear === state.currentYear) return true;
+  const frontId = campaign.frontProvinceId;
+  const targetId = campaign.targetProvinceId;
+  const frontForce = state.provinceArmies[frontId] ?? 0;
+  const enemyForce = state.provinceArmies[targetId] ?? 0;
+  const fort = (PROVINCE_BY_ID[targetId]?.fortLevel ?? 0)
+    + (state.provinceBuildings?.[targetId] ?? []).filter((building) => building.type === 'fortress')
+      .reduce((sum, building) => sum + building.level, 0);
+  const desiredForce = Math.max(14, enemyForce * (1.35 + fort * 0.08) + fort * 5);
+
+  if (frontForce < desiredForce) {
+    const donors = owned
+      .filter((id) => id !== frontId && !PROVINCE_BY_ID[id]?.isCapital)
+      .filter((id) => !PROVINCE_BY_ID[id]?.neighbors.some((neighborId) => {
+        const owner = state.provinceOwners[neighborId];
+        return owner && owner !== nation && areAtWar(state, nation, owner);
+      }))
+      .filter((id) => (state.provinceArmies[id] ?? 0) >= 8)
+      .filter((id) => findSafeRouteForAi(state, nation, id, frontId))
+      .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
+    const donor = donors[0];
+    if (donor) {
+      const amount = Math.min((state.provinceArmies[donor] ?? 0) - 3, Math.max(3, Math.min(14, desiredForce - frontForce)));
+      if (amount >= 3 && moveArmy(state, nation, donor, frontId, amount).success) {
+        campaign.lastActionYear = state.currentYear;
+        campaign.phase = 'mobilizing';
+        state.history.push({ year: state.currentYear, text: 'Chiến dịch của ' + state.nations[nation].name
+          + ' điều ' + amount.toFixed(1) + ' nghìn quân từ ' + (PROVINCE_BY_ID[donor]?.name ?? donor)
+          + ' đến tập kết tại ' + (PROVINCE_BY_ID[frontId]?.name ?? frontId) + '.' });
+        return true;
+      }
+    }
+    // If no safe reserve can reach this front, abandon it rather than repeatedly draining exposed provinces.
+    if (!donors.length) {
+      delete state.militaryCampaigns?.[nation];
+      state.history.push({ year: state.currentYear, text: 'Chiến dịch của ' + state.nations[nation].name
+        + ' bị đình hoãn vì không thể bảo đảm tuyến tiếp vận đến mặt trận.' });
+    }
+    return true;
+  }
+
+  campaign.phase = 'assaulting';
+  campaign.lastActionYear = state.currentYear;
+  if (campaign.targetNation === state.playerNation) {
+    state.pendingBattle = { attacker: nation, defender: campaign.targetNation, provinceId: targetId, fromProvinceId: frontId };
+    state.history.push({ year: state.currentYear, text: 'Đạo quân chủ lực ' + state.nations[nation].name
+      + ' triển khai chiến dịch đánh vào ' + (PROVINCE_BY_ID[targetId]?.name ?? targetId) + '; triều đình phải tổ chức phòng thủ.' });
+    return true;
+  }
+
+  const shouldBesiege = !state.provinceSieges?.[targetId] && fort >= 1
+    && profile.traits.wisdom + profile.traits.military >= 105;
+  if (shouldBesiege) {
+    const siege = beginSiege(state, nation, campaign.targetNation, targetId, frontId, Math.min(frontForce * 0.68, Math.max(6, enemyForce * 0.9)));
+    if (siege.success) {
+      state.history.push({ year: state.currentYear, text: 'Quân chủ lực ' + state.nations[nation].name
+        + ' khép vòng vây tại ' + (PROVINCE_BY_ID[targetId]?.name ?? targetId) + ' theo kế hoạch chiến dịch.' });
+      return true;
+    }
+  }
+  const captured = resolveBattle(state, nation, campaign.targetNation, targetId, frontId);
+  if (captured) {
+    delete state.militaryCampaigns?.[nation];
+    state.history.push({ year: state.currentYear, text: 'Chiến dịch của ' + state.nations[nation].name
+      + ' hoàn thành mục tiêu trước mắt sau khi chiếm được ' + (PROVINCE_BY_ID[targetId]?.name ?? targetId) + '.' });
+  } else {
+    // Keep the operational plan, but wait until the next annual decision before another assault.
+    campaign.phase = 'mobilizing';
+  }
+  return true;
+}
+
 /** Each independent court weighs domestic needs, ministerial advice and strategic risk once per year. */
 export function runAiTurn(state: GameState, nation: NationId): void {
   if (state.pendingBattle) return;
@@ -289,6 +410,28 @@ export function runAiTurn(state: GameState, nation: NationId): void {
     }
   }
 
+  // Relieve besieged territory first: attack the enemy's field camp from a neighboring province.
+  for (const [besiegedId, siege] of Object.entries(state.provinceSieges ?? {})) {
+    if (siege.defender !== nation || state.provinceOwners[besiegedId] !== nation) continue;
+    const campId = siege.fromProvinceId;
+    const reliefForces = (PROVINCE_BY_ID[campId]?.neighbors ?? [])
+      .filter((id) => id !== besiegedId && state.provinceOwners[id] === nation)
+      .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
+    const reliefFrom = reliefForces.find((id) => (state.provinceArmies[id] ?? 0) >= Math.max(4, siege.force * 0.45));
+    if (!reliefFrom || !areAtWar(state, nation, siege.attacker)) continue;
+    const relieved = resolveBattle(state, nation, siege.attacker, campId, reliefFrom);
+    if (relieved) {
+      state.provinceArmies[campId] = (state.provinceArmies[campId] ?? 0) + siege.force * 0.7;
+      state.nations[nation].army += siege.force * 0.7;
+      state.nations[siege.attacker].army = Math.max(0, state.nations[siege.attacker].army - siege.force);
+      delete state.provinceSieges![besiegedId];
+      state.history.push({ year: state.currentYear, text: 'Quân cứu viện ' + ns.name + ' đánh tan vòng vây tại ' + (PROVINCE_BY_ID[besiegedId]?.name ?? besiegedId) + ', giải cứu thành bị cô lập.' });
+    } else {
+      state.history.push({ year: state.currentYear, text: 'Đạo quân cứu viện của ' + ns.name + ' bị chặn đánh khi tìm cách phá vòng vây tại ' + (PROVINCE_BY_ID[besiegedId]?.name ?? besiegedId) + '.' });
+    }
+    return;
+  }
+
   // A court may exploit an enemy already fighting another neighbor, creating an opportunistic second front.
   const coalitionTarget = [...borderingNations]
     .filter((other) => !areAtWar(state, nation, other))
@@ -324,15 +467,109 @@ export function runAiTurn(state: GameState, nation: NationId): void {
     }
   }
 
+  // Capital defense takes precedence over opportunistic expansion.
+  const capitalId = owned.find((id) => PROVINCE_BY_ID[id]?.isCapital);
+  if (capitalId) {
+    const capitalThreat = (PROVINCE_BY_ID[capitalId]?.neighbors ?? [])
+      .filter((id) => {
+        const owner = state.provinceOwners[id];
+        return owner && owner !== nation && areAtWar(state, nation, owner);
+      })
+      .reduce((strongest, id) => Math.max(strongest, state.provinceArmies[id] ?? 0), 0);
+    const capitalForce = state.provinceArmies[capitalId] ?? 0;
+    if (capitalThreat > 0 && capitalForce < capitalThreat * 1.2) {
+      const donors = owned
+        .filter((id) => id !== capitalId && !PROVINCE_BY_ID[id]?.isCapital)
+        .filter((id) => (state.provinceArmies[id] ?? 0) >= 7)
+        .filter((id) => findSafeRouteForAi(state, nation, id, capitalId))
+        .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
+      const donor = donors[0];
+      if (donor) {
+        const reinforcement = Math.min((state.provinceArmies[donor] ?? 0) - 3, Math.max(3, Math.min(10, capitalThreat * 0.35)));
+        const moved = moveArmy(state, nation, donor, capitalId, reinforcement);
+        if (moved.success) {
+          state.history.push({ year: state.currentYear, text: 'Triều đình ' + ns.name + ' điều quân về bảo vệ kinh đô trước nguy cơ bị uy hiếp.' });
+          return;
+        }
+      }
+    }
+  }
+
+  // Continue a persistent campaign before falling back to isolated border skirmishes.
+  if (runMilitaryCampaign(state, nation, profile)) return;
+
   if (warTargets.length > 0) {
-    warTargets.sort((a, b) => (state.provinceArmies[b.fromProvince ?? ''] ?? 0) - (state.provinceArmies[a.fromProvince ?? ''] ?? 0));
+    const strategicValue = (provinceId: string) => {
+      const province = PROVINCE_BY_ID[provinceId];
+      if (!province) return 0;
+      return (province.isCapital ? 100 : 0)
+        + province.baseTax * 0.08
+        + province.baseManpower * 0.05
+        + province.fortLevel * 8;
+    };
+    warTargets.sort((a, b) => {
+      const aForce = state.provinceArmies[a.fromProvince ?? ''] ?? 0;
+      const bForce = state.provinceArmies[b.fromProvince ?? ''] ?? 0;
+      const aEnemy = state.provinceArmies[a.targetProvince ?? ''] ?? 0;
+      const bEnemy = state.provinceArmies[b.targetProvince ?? ''] ?? 0;
+      const aScore = strategicValue(a.targetProvince ?? '') + Math.min(30, aForce - aEnemy) * 0.6;
+      const bScore = strategicValue(b.targetProvince ?? '') + Math.min(30, bForce - bEnemy) * 0.6;
+      return bScore - aScore;
+    });
     const chosen = warTargets[0];
+
+    // Concentrate reserves on the most valuable front before committing to battle.
+    // Keep capitals and exposed border garrisons intact; only draw from safe rear provinces.
+    if (chosen.fromProvince && chosen.targetProvince) {
+      const frontId = chosen.fromProvince;
+      const frontForce = state.provinceArmies[frontId] ?? 0;
+      const targetForce = state.provinceArmies[chosen.targetProvince] ?? 0;
+      const rearDonors = owned
+        .filter((id) => id !== frontId && !PROVINCE_BY_ID[id]?.isCapital)
+        .filter((id) => !PROVINCE_BY_ID[id]?.neighbors.some((neighborId) => {
+          const owner = state.provinceOwners[neighborId];
+          return owner && owner !== nation && areAtWar(state, nation, owner);
+        }))
+        .filter((id) => (state.provinceArmies[id] ?? 0) >= 9)
+        .sort((a, b) => (state.provinceArmies[b] ?? 0) - (state.provinceArmies[a] ?? 0));
+      const donor = rearDonors.find((id) => findProvinceRoute(state, nation, id, frontId) !== null);
+      if (donor && frontForce < Math.max(12, targetForce * 1.35)) {
+        const reserve = state.provinceArmies[donor] ?? 0;
+        const reinforcement = Math.min(reserve - 3, Math.max(3, Math.min(12, targetForce * 0.45)));
+        if (reinforcement >= 3) {
+          const moved = moveArmy(state, nation, donor, frontId, reinforcement);
+          if (moved.success) {
+            state.history.push({ year: state.currentYear, text: 'Bộ chỉ huy ' + ns.name + ' điều viện binh từ ' + (PROVINCE_BY_ID[donor]?.name ?? donor) + ' đến ' + (PROVINCE_BY_ID[frontId]?.name ?? frontId) + ', tập trung binh lực cho hướng tiến công trọng yếu.' });
+            return;
+          }
+        }
+      }
+    }
     if (chosen.targetNation && chosen.targetProvince && chosen.fromProvince) {
       if (chosen.targetNation === state.playerNation) {
         state.pendingBattle = { attacker: nation, defender: chosen.targetNation, provinceId: chosen.targetProvince, fromProvinceId: chosen.fromProvince };
         state.history.push({ year: state.currentYear, text: `Quân ${state.nations[nation].name} tiến công ${PROVINCE_BY_ID[chosen.targetProvince]?.name ?? chosen.targetProvince}; triều đình phải tổ chức phòng thủ.` });
       } else {
-        resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+        const targetFort = (state.provinceBuildings?.[chosen.targetProvince] ?? [])
+          .filter((building) => building.type === 'fortress')
+          .reduce((sum, building) => sum + building.level, 0);
+        const localForce = state.provinceArmies[chosen.fromProvince] ?? 0;
+        const enemyForce = state.provinceArmies[chosen.targetProvince] ?? 0;
+        const shouldBesiege = !state.provinceSieges?.[chosen.targetProvince]
+          && localForce >= 8
+          && (targetFort + (PROVINCE_BY_ID[chosen.targetProvince]?.fortLevel ?? 0) >= 1 || enemyForce >= localForce * 0.55)
+          && (profile.traits.wisdom + profile.traits.military) >= 105;
+        if (shouldBesiege) {
+          const committed = Math.min(localForce * 0.62, Math.max(5, enemyForce * 0.85));
+          const siege = beginSiege(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince, committed);
+          if (siege.success) {
+            state.history.push({ year: state.currentYear, text: 'Hội đồng quân cơ ' + ns.name + ' chọn vây hãm ' + (PROVINCE_BY_ID[chosen.targetProvince]?.name ?? chosen.targetProvince) + ' thay vì công thành trực diện.' });
+          } else {
+            resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+          }
+        } else {
+          resolveBattle(state, nation, chosen.targetNation, chosen.targetProvince, chosen.fromProvince);
+        }
       }
     }
     return;

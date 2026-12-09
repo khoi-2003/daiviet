@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight, BookOpen,
+  Coins, CircleDollarSign, Wheat, Users, Crown, Shield, Swords, Save, Flag, ChevronRight, ScrollText, Map as MapIcon, EyeOff, Tag, Mountain, ArrowRight, BookOpen, Castle, Gem, Anchor,
 } from 'lucide-react';
 import MapCanvas, { type MapLayerToggles } from './MapCanvas';
 import BattleScreen from './BattleScreen';
 import { NATIONS, PROVINCES, PROVINCE_BY_ID, MAP_WIDTH, MAP_HEIGHT } from '@/game/data/nations';
-import { RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
+import historicalRegions1428 from '@/game/data/historicalRegions1428.json';
+import historicalRegionsLeThanhTong from '@/game/data/historicalRegionsLeThanhTong.json';
+import { PORTS_BY_PROVINCE, RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '@/game/data/settlements';
 import { getRulerPortrait } from '@/game/rulerPortraits';
 import { appointExamCandidate, conductRoyalExam, performRulerActivity, resolveMajorDecision, interactWithMinister, interactWithGovernor, resolveSocialCrisis } from '@/game/systems/governance';
 import { computeEconomy } from '@/game/systems/economy';
 import { enactCouncilPolicy, getCouncilAdvice, type PolicyId } from '@/game/systems/ai';
 import { improveRelations, listRelations } from '@/game/systems/diplomacy';
 import { areAtWar } from '@/game/systems/state';
-import { declareWar, makePeace, moveArmy } from '@/game/systems/military';
+import { declareWar, makePeace, moveArmy, getProvinceSupplyReadiness, findProvinceRoute, beginSiege, liftSiege } from '@/game/systems/military';
 import { recruitArmy, recruitNavy, ARMY_RECRUITMENT, NAVY_RECRUITMENT } from '@/game/systems/recruitment';
 import { applyEventEffects, canChooseEventChoice, markEventResolved, pickEventForYear } from '@/game/systems/events';
 import { saveGame } from '@/game/systems/save';
@@ -42,10 +44,12 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const [activeEvent, setActiveEvent] = useState<GameEvent | null>(null);
   const [movementAmount, setMovementAmount] = useState('5');
+  const [siegeAmount, setSiegeAmount] = useState('5');
   const [journeyDestination, setJourneyDestination] = useState('');
   const [selectedCourtNpcId, setSelectedCourtNpcId] = useState<string | null>(null);
-  const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true });
+  const [layers, setLayers] = useState<MapLayerToggles>({ labels: true, borders: true, terrain: true, settlements: true, resources: true, ports: true });
   const [showLayerMenu, setShowLayerMenu] = useState(false);
+  const [showHistoricalAdminPanel, setShowHistoricalAdminPanel] = useState(false);
   const [mapOverlay, setMapOverlay] = useState<'nation' | 'terrain' | 'order'>('nation');
   const [mapFocusProvinceId, setMapFocusProvinceId] = useState<string | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleSetup | null>(null);
@@ -87,6 +91,22 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const provinceInfo = selectedProvinceId ? getProvinceInfo(state, selectedProvinceId) : undefined;
   const selectedProvinceBuildings = selectedProvinceId ? (state.provinceBuildings?.[selectedProvinceId] ?? []) : [];
   const selectedConstruction = selectedProvinceId ? state.provinceConstruction?.[selectedProvinceId] : undefined;
+
+  const administrativeEra = state.currentYear < 1466
+    ? { title: '5 đạo thời Lê Thái Tổ', detail: 'Đông đạo · Bắc đạo · Tây đạo · Nam đạo · Hải Tây đạo', status: '1428–1465' }
+    : state.currentYear < 1469
+      ? { title: '12 đạo thừa tuyên', detail: 'Cải cách năm 1466; phủ Trung Đô được ghi riêng', status: '1466–1468' }
+      : state.currentYear < 1471
+        ? { title: '12 thừa tuyên sau định bản đồ', detail: '1469 đổi tên một số đạo; bỏ cấp lộ/trấn trong hệ thống mới', status: '1469–1470' }
+        : state.currentYear < 1490
+          ? { title: '13 thừa tuyên', detail: 'Năm 1471 lập thêm thừa tuyên Quảng Nam', status: '1471–1489' }
+          : { title: '13 xứ thừa tuyên thời Hồng Đức', detail: 'Mốc bản đồ 1490; khác hệ thống 5 đạo năm 1428', status: 'Từ 1490' };
+
+  const historicalAdministrativeUnits: string[] = state.currentYear < 1466
+    ? historicalRegions1428.units.map((unit) => `${unit.name}: ${unit.subdivisions.map((item) => item.name).join(' · ')}`)
+    : (historicalRegionsLeThanhTong.snapshots
+        .filter((snapshot) => snapshot.year <= state.currentYear)
+        .slice(-1)[0]?.thuaTuyen ?? []);
 
   const ownedProvinces = PROVINCES.filter((p) => state.provinceOwners[p.id] === state.playerNation);
 
@@ -317,6 +337,25 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
     setMovementMode(false);
     setSelectedProvinceId(provinceId);
     setShowProvinceInspector(true);
+  };
+
+  const handleBeginSiege = (fromProvinceId: string) => {
+    if (!beginAction() || !selectedProvinceId) return;
+    const amount = Number(siegeAmount);
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const defender = nextState.provinceOwners[selectedProvinceId];
+    if (!defender) return;
+    const result = beginSiege(nextState, nextState.playerNation, defender, selectedProvinceId, fromProvinceId, amount);
+    if (result.success) onStateChange(nextState);
+    flash(result.message);
+  };
+
+  const handleLiftSiege = (provinceId: string) => {
+    if (!beginAction()) return;
+    const nextState = JSON.parse(JSON.stringify(state)) as GameState;
+    const result = liftSiege(nextState, provinceId, nextState.playerNation);
+    if (result.success) onStateChange(nextState);
+    flash(result.message);
   };
 
   const handleAttack = (fromProvinceId: string) => {
@@ -622,12 +661,15 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <div className="flex justify-between"><span>Thu thuế và chợ</span><b>+{economy.copperIncome.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between"><span>Quân phí</span><b>-{economy.copperUpkeep.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between"><span>Hành chính địa phương</span><b>-{economy.administrationCost.toFixed(1)} đồng</b></div>
+                    <div className="flex justify-between"><span>Giao thương cảng, bến</span><b>+{economy.portTradeIncome.toFixed(1)} đồng</b></div>
+                    <div className="flex justify-between"><span>Hàng hóa lưu thông theo đường bộ, sông</span><b>+{economy.tradeGoodsIncome.toFixed(1)} đồng</b></div>
+                    <div className="flex justify-between"><span>Vận tải thủy nội địa, ven biển</span><b>+{economy.waterTransportIncome.toFixed(1)} đồng</b></div>
                     <div className="flex justify-between border-t border-[#d0bd96] pt-1 font-bold"><span>Thặng dư tiền đồng</span><b>{economy.netCopper >= 0 ? '+' : ''}{economy.netCopper.toFixed(1)}</b></div>
                     <div className="flex justify-between"><span>Lúa sản xuất</span><b>+{economy.riceIncome.toFixed(1)}</b></div>
                     <div className="flex justify-between"><span>Lương quân đội và thủy quân</span><b>-{economy.riceConsumption.toFixed(1)}</b></div>
                     <div className="flex justify-between border-t border-[#d0bd96] pt-1 font-bold"><span>Thặng dư lương thực</span><b>{economy.netRice >= 0 ? '+' : ''}{economy.netRice.toFixed(1)}</b></div>
                   </div>
-                  <p className="mt-2 text-[10px] text-[#8a7355]">Sản lượng vật tư mỗi tháng: gỗ +{economy.woodIncome.toFixed(1)} · sắt +{economy.ironIncome.toFixed(1)} · ngựa +{economy.horseIncome.toFixed(2)} · vải +{economy.clothIncome.toFixed(1)} · thủy sản +{economy.fishIncome.toFixed(1)}.</p>
+                  <p className="mt-2 text-[10px] text-[#8a7355]">Sản lượng mỗi tháng: bạc +{economy.silverIncome.toFixed(2)} · gỗ +{economy.woodIncome.toFixed(1)} · sắt +{economy.ironIncome.toFixed(1)} · ngựa +{economy.horseIncome.toFixed(2)} · vải +{economy.clothIncome.toFixed(1)} · thủy sản +{economy.fishIncome.toFixed(1)}.</p>
                 </section>
                 <section className="rounded border border-[#c4ab7a] bg-[#eee3c8] p-3">
                   <p className="font-semibold">Sản lượng theo tỉnh</p>
@@ -641,6 +683,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                           <span>Gỗ: {entry.woodProduction.toFixed(1)}</span><span>Sắt: {entry.ironProduction.toFixed(1)}</span>
                           <span>Ngựa: {entry.horseProduction.toFixed(2)}</span><span>Vải: {entry.clothProduction.toFixed(1)}</span>
                           <span>Thủy sản: {entry.fishProduction.toFixed(1)}</span>
+                          <span>Bạc khai khoáng: {entry.silverProduction.toFixed(2)}</span><span>Thương cảng: {entry.portTradeIncome.toFixed(1)} đồng</span><span>Tiếp cận thương mại: {(entry.tradeAccess * 100).toFixed(0)}%</span><span>Hàng hóa vận chuyển: {entry.tradeGoodsIncome.toFixed(1)} đồng</span><span>Tiếp cận đường thủy: {(entry.waterwayAccess * 100).toFixed(0)}%</span><span>Thu vận tải thủy: {entry.waterTransportIncome.toFixed(1)} đồng</span>
                         </div>
                       </div>;
                     })}
@@ -842,6 +885,14 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             overlay={mapOverlay}
             focusProvinceId={mapFocusProvinceId}
           />
+          <div className="absolute top-3 left-1/2 z-10 w-[min(460px,calc(100%-9rem))] -translate-x-1/2 rounded-lg border border-[#9b835e] bg-[#f4ead3]/95 px-3 py-2 text-center shadow-lg pointer-events-none">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-[9px] font-bold tracking-widest text-[#806b4b]">MỐC HÀNH CHÍNH · {administrativeEra.status}</span>
+              <span className="rounded bg-[#526d45] px-2 py-0.5 text-[10px] font-semibold text-white">{administrativeEra.title}</span>
+            </div>
+            <p className="mt-1 text-[10px] text-[#5b4931]">{administrativeEra.detail}</p>
+            <p className="mt-1 text-[9px] font-semibold text-[#9a4a2d]">Ranh giới polygon hiện tại chỉ là tham chiếu địa lý, chưa phải địa giới lịch sử phục dựng.</p>
+          </div>
           <div className="absolute top-3 left-3 z-10">
             <button
               onClick={() => setShowLayerMenu((open) => !open)}
@@ -855,13 +906,51 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 ['labels', 'Tên tỉnh', Tag],
                 ['borders', 'Biên giới tỉnh', Flag],
                 ['terrain', 'Địa hình', Mountain],
+                ['settlements', 'Thành · thôn · cảng', Castle],
+                ['resources', 'Khoáng sản · nông sản · lâm sản', Gem],
+                ['ports', 'Bến sông · cảng biển', Anchor],
               ] as const).map(([key, label, Icon]) => (
                 <label key={key} className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-xs text-[#3b2d1c] hover:bg-[#e2d3b2]">
                   <input type="checkbox" checked={layers[key]} onChange={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))} />
                   <Icon size={13} /> {label}
                 </label>
               ))}
+              <div className="mt-1 border-t border-[#c9b58f] px-2 pt-2 text-[10px] leading-5 text-[#5b4931]">
+                <p>👑 Kinh đô · 🏯 Thành · 🛡️ Trấn</p>
+                <p>🏘️ Chợ · 🌾 Thôn/ruộng · ⚓ Bến/cảng</p>
+                <p>⛏️ Khoáng · 🌲 Lâm sản · 🐟 Thủy sản · 🛶 Đường thủy</p>
+                <p className="mt-1 italic text-[#8a7355]">Một số điểm kinh tế là mô phỏng để phục vụ gameplay.</p>
+              </div>
             </div>}
+            <button
+              onClick={() => setShowHistoricalAdminPanel((open) => !open)}
+              className="mt-2 flex w-full items-center gap-2 rounded border border-[#b09869] bg-[#f0e6cf]/95 px-3 py-2 text-xs font-semibold text-[#3b2d1c] shadow hover:bg-white"
+              aria-expanded={showHistoricalAdminPanel}
+            >
+              <BookOpen size={14} /> Địa giới theo niên đại
+            </button>
+            {showHistoricalAdminPanel && (
+              <div className="mt-2 w-[min(330px,calc(100vw-2rem))] max-h-[52vh] overflow-y-auto rounded-lg border border-[#b09869] bg-[#f4ead3]/98 p-3 text-[#3b2d1c] shadow-xl">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#806b4b]">Danh mục hành chính · {administrativeEra.status}</p>
+                <p className="mt-1 text-sm font-bold">{administrativeEra.title}</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-[#806b4b]">{administrativeEra.detail}</p>
+                <div className="mt-2 space-y-2">
+                  {historicalAdministrativeUnits.map((unit, index) => (
+                    <div key={unit} className="rounded border border-[#d2c3a2] bg-[#fff9e9]/75 px-2 py-1.5 text-[11px]">
+                      {state.currentYear < 1466 ? unit : <><span className="mr-1 text-[#9a805a]">{index + 1}.</span>{unit}</>}
+                    </div>
+                  ))}
+                </div>
+                {state.currentYear >= 1490 && (
+                  <p className="mt-2 rounded border border-[#d2c3a2] bg-[#fff9e9]/75 p-2 text-[10px] leading-relaxed text-[#806b4b]">
+                    Dị danh theo nguồn: Thái Nguyên còn được ghi là Ninh Sóc; An Bang có tài liệu ghi An Quảng. Danh mục hiện vật Hồng Đức bản đồ của Viện Nghiên cứu Hán Nôm ghi Thái Nguyên và An Bang.
+                  </p>
+                )}
+                <p className="mt-2 border-t border-[#d2c3a2] pt-2 text-[10px] leading-relaxed text-[#9a4a2d]">
+                  Danh mục tên gọi theo tư liệu. Chưa phải polygon ranh giới đã phục dựng; không suy ra đường biên từ tỉnh hiện đại.
+                </p>
+              </div>
+            )}
           </div>
           <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
             <div className="rounded-lg border border-[#b09869] bg-[#f4ead3]/95 p-2 shadow-lg">
@@ -964,8 +1053,22 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     </div>
                   ))}
                 </div>
+                {PORTS_BY_PROVINCE[provinceInfo.province.id] && (
+                  <div className="mt-2 rounded bg-[#e4eee9] px-2 py-2">
+                    <p className="text-xs font-semibold">⚓ {PORTS_BY_PROVINCE[provinceInfo.province.id].name}</p>
+                    <p className="text-[10px] text-[#53695f]">{PORTS_BY_PROVINCE[provinceInfo.province.id].note}</p>
+                    {PORTS_BY_PROVINCE[provinceInfo.province.id].evidence === 'gameplay-placeholder' && <p className="text-[9px] italic text-[#8a7355]">Bến/cảng mô phỏng phục vụ gameplay.</p>}
+                  </div>
+                )}
                 <p className="mt-2 text-xs font-semibold">Tài nguyên và sản vật tiềm năng</p>
-                {(RESOURCES_BY_PROVINCE[provinceInfo.province.id] ?? []).map((resource) => <p key={resource.name} className="mt-1 text-[10px] text-[#6b543c]">• {resource.name} ({resource.abundance === 'high' ? 'cao' : resource.abundance === 'medium' ? 'vừa' : 'thấp'}) — {resource.note}</p>)}
+                {(RESOURCES_BY_PROVINCE[provinceInfo.province.id] ?? []).map((resource) => (
+                  <div key={resource.name} className="mt-1 rounded bg-[#f7efd9] px-2 py-1">
+                    <p className="text-[10px] font-semibold text-[#6b543c]">{resource.kind === 'mineral' ? '⛏️' : resource.kind === 'forest' ? '🌲' : resource.kind === 'agriculture' ? '🌾' : resource.kind === 'fisheries' ? '🐟' : '🛶'} {resource.name} · {resource.abundance === 'high' ? 'tiềm năng cao' : resource.abundance === 'medium' ? 'tiềm năng vừa' : 'tiềm năng thấp'}</p>
+                    {resource.siteName && <p className="text-[9px] text-[#806b4b]">{resource.siteName}</p>}
+                    <p className="text-[9px] text-[#6b543c]">{resource.note}</p>
+                    {resource.gameplayOnly && <p className="text-[9px] italic text-[#9b7955]">Gợi ý dã sử/gameplay, không khẳng định mỏ đã được xác nhận.</p>}
+                  </div>
+                ))}
               </section>
               <div>
                 <p className="font-semibold mb-1">Giáp láng</p>
@@ -992,8 +1095,9 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
               {provinceInfo.isPlayerOwned && (
                 <section className="rounded border border-[#9eaf83] bg-[#edf0df] p-3">
                   <p className="font-semibold mb-1">Quân đồn trú: {(state.provinceArmies[provinceInfo.province.id] ?? 0).toFixed(1)} nghìn</p>
-                  <button onClick={() => { setMovementMode(true); setShowProvinceInspector(false); }} className="mb-3 w-full rounded bg-[#526d45] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3d5635]">Chọn đích di chuyển trực tiếp trên bản đồ</button>
-                  {movementMode && <p className="mb-2 rounded border border-[#9eaf83] bg-white/70 p-2 text-xs font-semibold text-[#3d5635]">Đang chọn đường hành quân: hãy bấm một tỉnh liền kề trên bản đồ để điều quân từ tỉnh này.</p>}
+                  {(() => { const supply = getProvinceSupplyReadiness(state, provinceInfo.province.id, state.playerNation); return <div className="mb-3 rounded border border-[#b9aa86] bg-[#f7efd9] p-2"><div className="flex justify-between text-xs"><strong>🚚 {supply.label}</strong><span>{supply.score}/100</span></div><div className="mt-1 h-2 overflow-hidden rounded bg-[#d8c9a8]"><div className="h-full bg-[#718653]" style={{ width: `${supply.score}%` }} /></div><p className="mt-1 text-[10px] text-[#806b4b]">Kho lương +{supply.granaryLevel} · Đường +{supply.roadLevel} · Bến thủy/cảng +{supply.dockLevel} · Dự trữ: {supply.riceReserve.toFixed(1)}/{supply.riceCapacity.toFixed(0)} thạch · {supply.connected ? 'Có tuyến liên kết hậu cần' : 'Chưa nối được tuyến hậu cần'}</p></div>; })()}
+                  <button onClick={() => { setMovementMode(true); setShowProvinceInspector(false); }} className="mb-3 w-full rounded bg-[#526d45] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3d5635]">Chọn đích hành quân trên bản đồ</button>
+                  {movementMode && <p className="mb-2 rounded border border-[#9eaf83] bg-white/70 p-2 text-xs font-semibold text-[#3d5635]">Đang chọn đường hành quân: bấm tỉnh bất kỳ có tuyến đường an toàn; quân sẽ đi qua các tỉnh cùng quyền kiểm soát.</p>}
                   <label className="block text-xs text-[#6b543c] mb-1" htmlFor="movement-amount">Số quân muốn điều chuyển (nghìn)</label>
                   <input
                     id="movement-amount"
@@ -1005,13 +1109,12 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     className="w-full rounded border border-[#b09869] bg-[#f7efd9] px-2 py-1 mb-2"
                   />
                   <div className="space-y-1">
-                    {provinceInfo.province.neighbors
-                      .filter((id) => state.provinceOwners[id] === state.playerNation)
-                      .map((id) => PROVINCE_BY_ID[id])
-                      .filter((province): province is NonNullable<typeof province> => Boolean(province))
+                    {PROVINCES
+                      .filter((province) => province.id !== provinceInfo.province.id && state.provinceOwners[province.id] === state.playerNation && Boolean(findProvinceRoute(state, state.playerNation, provinceInfo.province.id, province.id)))
+                      .map((province) => ({ ...province, route: findProvinceRoute(state, state.playerNation, provinceInfo.province.id, province.id) ?? [] }))
                       .map((province) => (
                         <div key={province.id} className="flex items-center justify-between gap-2 text-xs">
-                          <span>{province.name} · {(state.provinceArmies[province.id] ?? 0).toFixed(1)} nghìn</span>
+                          <span>{province.name} · {(state.provinceArmies[province.id] ?? 0).toFixed(1)} nghìn · {province.route.length - 1} chặng</span>
                           <button
                             disabled={(state.provinceArmies[provinceInfo.province.id] ?? 0) < Number(movementAmount) || Number(movementAmount) <= 0}
                             onClick={() => handleMoveArmy(province.id)}
@@ -1032,14 +1135,28 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                 return atWar && sources.length > 0 ? (
                   <section className="rounded border border-[#c88b6f] bg-[#f1d9c9] p-3">
                     <p className="font-semibold text-[#873b2b] mb-1">Mục tiêu quân sự</p>
-                    <p className="text-xs text-[#6b543c] mb-2">Chọn tỉnh giáp ranh làm nơi xuất quân.</p>
-                    <div className="space-y-1">
-                      {sources.map((source) => (
-                        <button key={source.id} onClick={() => handleAttack(source.id)} className="w-full rounded bg-[#a64c36] px-2 py-2 text-left text-xs text-white">
-                          Tấn công từ {source.name} · {(state.provinceArmies[source.id] ?? 0).toFixed(1)} nghìn
-                        </button>
-                      ))}
-                    </div>
+                    <p className="text-xs text-[#6b543c] mb-2">Có thể đánh chiếm ngay hoặc lập vòng vây để cắt nguồn lương, buộc thành đầu hàng.</p>
+                    {state.provinceSieges?.[provinceInfo.province.id] && (() => {
+                      const siege = state.provinceSieges[provinceInfo.province.id];
+                      return <div className="mb-3 rounded border border-[#bd8a68] bg-[#fff0df] p-2 text-xs">
+                        <div className="flex justify-between gap-2 font-semibold"><span>🏰 Đang bị vây · {siege.months} tháng</span><span>{Math.round(siege.progress)}%</span></div>
+                        <div className="mt-1 h-2 overflow-hidden rounded bg-[#dfc8ae]"><div className="h-full bg-[#a64c36]" style={{width: siege.progress + '%'}} /></div>
+                        <p className="mt-1 text-[10px]">Quân vây: {siege.force.toFixed(1)} nghìn · Lương trong thành: {(state.provinceEconomy?.[provinceInfo.province.id]?.riceReserve ?? 0).toFixed(1)} thạch</p>
+                        {siege.attacker === state.playerNation && <button onClick={() => handleLiftSiege(provinceInfo.province.id)} className="mt-2 rounded border border-[#9b4938] px-2 py-1 text-[#873b2b]">Giải vây, rút quân</button>}
+                      </div>;
+                    })()}
+                    {state.provinceSieges?.[provinceInfo.province.id]?.attacker !== state.playerNation && <>
+                      <label className="mb-1 block text-[10px] text-[#6b543c]">Quân số đưa vào vòng vây (nghìn)</label>
+                      <input type="number" min="1" step="0.5" value={siegeAmount} onChange={event => setSiegeAmount(event.target.value)} className="mb-2 w-full rounded border border-[#b09869] bg-[#fff8eb] px-2 py-1 text-xs" />
+                      <div className="space-y-2">
+                        {sources.map((source) => (
+                          <div key={source.id} className="grid grid-cols-2 gap-2">
+                            <button onClick={() => handleAttack(source.id)} className="rounded bg-[#a64c36] px-2 py-2 text-left text-xs text-white">Công thành từ {source.name} · {(state.provinceArmies[source.id] ?? 0).toFixed(1)}</button>
+                            <button disabled={Number(siegeAmount) < 1 || Number(siegeAmount) > (state.provinceArmies[source.id] ?? 0)} onClick={() => handleBeginSiege(source.id)} className="rounded bg-[#80623e] px-2 py-2 text-xs text-white disabled:opacity-40">Vây thành</button>
+                          </div>
+                        ))}
+                      </div>
+                    </>}
                   </section>
                 ) : null;
               })()}
@@ -1126,6 +1243,8 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
           enemyTemperament={state.playerNation === activeBattle.attacker ? activeBattle.defenderTemperament : activeBattle.attackerTemperament}
           playerCommandCapacity={state.playerNation === activeBattle.attacker ? activeBattle.attackerCommandCapacity : activeBattle.defenderCommandCapacity}
           enemyCommandCapacity={state.playerNation === activeBattle.attacker ? activeBattle.defenderCommandCapacity : activeBattle.attackerCommandCapacity}
+          playerSupply={getProvinceSupplyReadiness(state, state.playerNation === activeBattle.attacker ? activeBattle.fromProvinceId : activeBattle.provinceId, state.playerNation).score}
+          enemySupply={getProvinceSupplyReadiness(state, state.playerNation === activeBattle.attacker ? activeBattle.provinceId : activeBattle.fromProvinceId, state.playerNation === activeBattle.attacker ? activeBattle.defender : activeBattle.attacker).score}
           technologies={state.technologies}
           onFinish={handleBattleFinish}
         />

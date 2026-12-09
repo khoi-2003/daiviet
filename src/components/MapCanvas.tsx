@@ -9,6 +9,9 @@ export interface MapLayerToggles {
   labels: boolean;
   borders: boolean;
   terrain: boolean;
+  settlements: boolean;
+  resources: boolean;
+  ports: boolean;
 }
 
 interface Props {
@@ -25,6 +28,7 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
   const handleRef = useRef<PhaserHandle | null>(null);
   const clickRef = useRef(onProvinceClick);
   const selectedRef = useRef(selectedProvinceId);
+  const currentYear = getState().currentYear;
 
   clickRef.current = onProvinceClick;
   selectedRef.current = selectedProvinceId;
@@ -47,6 +51,11 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
     const scene = handleRef.current?.scene;
     if (scene) scene.setSelected(selectedProvinceId);
   }, [selectedProvinceId]);
+
+  useEffect(() => {
+    const scene = handleRef.current?.scene;
+    if (scene) scene.setCurrentYear(getState().currentYear);
+  }, [currentYear]);
 
   useEffect(() => {
     const scene = handleRef.current?.scene;

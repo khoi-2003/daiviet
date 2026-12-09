@@ -222,7 +222,7 @@ export interface LogEntry {
   text: string;
 }
 
-export type BuildingType = 'farm' | 'granary' | 'market' | 'smithy' | 'fortress';
+export type BuildingType = 'farm' | 'granary' | 'market' | 'smithy' | 'mine' | 'port' | 'road' | 'river_dock' | 'fortress';
 
 export interface ProvinceBuilding {
   type: BuildingType;
@@ -240,6 +240,17 @@ export interface ConstructionProject {
 
 export interface PendingBattle { attacker: NationId; defender: NationId; provinceId: string; fromProvinceId: string; }
 
+export interface ProvinceSiegeState { attacker: NationId; defender: NationId; fromProvinceId: string; force: number; months: number; progress: number; }
+
+export interface MilitaryCampaignState {
+  targetNation: NationId;
+  targetProvinceId: string;
+  frontProvinceId: string;
+  startedYear: number;
+  lastActionYear: number;
+  phase: 'mobilizing' | 'assaulting';
+}
+
 export interface GameState {
   version: number;
   savedAt: number;
@@ -249,6 +260,9 @@ export interface GameState {
   rulerJourney?: RulerJourney;
   rulerStatus?: 'healthy' | 'wounded' | 'assassinated';
   pendingBattle?: PendingBattle;
+  provinceSieges?: Record<string, ProvinceSiegeState>;
+  /** Persistent AI operational plans; each plan coordinates reserve movements toward a selected front. */
+  militaryCampaigns?: Partial<Record<NationId, MilitaryCampaignState>>;
   triggeredEvents: string[];
   courtModel: CourtModel;
   currentYear: number;

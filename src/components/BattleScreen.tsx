@@ -18,6 +18,7 @@ interface Props {
   playerForce: number; enemyForce: number; fortLevel: number; settlementSize: 'small' | 'medium' | 'large'; playerIsAttacker: boolean;
   playerGeneral: string; playerSkill: number; enemyGeneral: string; enemySkill: number; playerTemperament?: string; enemyTemperament?: string;
   playerCommandCapacity: number; enemyCommandCapacity: number;
+  playerSupply: number; enemySupply: number;
   technologies?: Record<string, number>;
   onFinish: (result: BattleResult) => void;
 }
@@ -137,8 +138,8 @@ export default function BattleScreen(props: Props) {
   const hasWater = battleTerrain === 'coast' || battleTerrain === 'river_delta' || Boolean(plan.riverName);
   const board = useMemo(() => makeBoard(width, height, props.fortLevel, battleTerrain, props.provinceId, plan), [width, height, props.fortLevel, battleTerrain, props.provinceId, scenarioId, props.currentMonth]);
   const createArmies = () => [
-    ...makeArmy('player', props.playerForce, !props.playerIsAttacker, width, height, hasWater, Math.min(15, (props.technologies?.military_rites ?? 0) * 5)),
-    ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater, 0),
+    ...makeArmy('player', props.playerForce, !props.playerIsAttacker, width, height, hasWater, Math.min(15, (props.technologies?.military_rites ?? 0) * 5) + Math.round((props.playerSupply - 50) * 0.22)),
+    ...makeArmy('enemy', props.enemyForce, props.playerIsAttacker, width, height, hasWater, Math.round((props.enemySupply - 50) * 0.22)),
   ];
   const [units, setUnits] = useState<Unit[]>(createArmies);
   const [structures, setStructures] = useState<Record<string, FieldStructure>>({});
@@ -349,8 +350,8 @@ export default function BattleScreen(props: Props) {
         <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded bg-[#344c3b] px-3 py-2">🌦 {weather}</span><span className="rounded bg-[#554632] px-3 py-2">🧭 {tactic === 'assault' ? 'Tổng tiến công' : tactic === 'ambush' ? 'Phục kích' : 'Phòng ngự'}</span><button onClick={() => finish('retreat')} className="rounded border border-[#b28a65] px-3 py-2 hover:bg-[#553d30]">Rút quân</button></div>
       </header>
       <div className="mb-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-        <div className="rounded border border-blue-800 bg-blue-950/60 p-2">🟦 Quân ta <strong className="block text-lg">{currentPlayerCount} nghìn</strong><span className="text-[#c8c0ae]">Chỉ huy tối đa {props.playerCommandCapacity} nghìn</span></div>
-        <div className="rounded border border-red-900 bg-red-950/60 p-2">🟥 Quân địch <strong className="block text-lg">{currentEnemyCount} nghìn</strong><span className="text-[#c8c0ae]">Chỉ huy tối đa {props.enemyCommandCapacity} nghìn · Tướng {props.enemyGeneral}</span></div>
+        <div className="rounded border border-blue-800 bg-blue-950/60 p-2">🟦 Quân ta <strong className="block text-lg">{currentPlayerCount} nghìn</strong><span className="text-[#c8c0ae]">Chỉ huy tối đa {props.playerCommandCapacity} nghìn · Tiếp tế {props.playerSupply}%</span></div>
+        <div className="rounded border border-red-900 bg-red-950/60 p-2">🟥 Quân địch <strong className="block text-lg">{currentEnemyCount} nghìn</strong><span className="text-[#c8c0ae]">Chỉ huy tối đa {props.enemyCommandCapacity} nghìn · Tiếp tế {props.enemySupply}% · Tướng {props.enemyGeneral}</span></div>
         <div className="rounded border border-[#79694f] bg-[#282e2b] p-2">Chủ soái <strong className="block">{props.playerGeneral}</strong><span className="text-[#c8c0ae]">Thao lược {props.playerSkill}/100</span></div>
         <div className="rounded border border-[#79694f] bg-[#282e2b] p-2">Địa bàn <strong className="block">{width} × {height} ô</strong><span className="text-[#c8c0ae]">Thành trì cấp {props.fortLevel}</span></div>
       </div>

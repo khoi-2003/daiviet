@@ -5,6 +5,7 @@ import { runAiTurn } from './ai';
 import { NATIONS } from '../data/nations';
 import type { GameState, NationId } from '../types';
 import { runPlayerAdministration, completeRulerActivity, runSocialSimulation } from './governance';
+import { tickSieges } from './military';
 
 export interface TickResult {
   monthsAdvanced: number;
@@ -20,6 +21,7 @@ export function advanceMonth(state: GameState): TickResult {
   for (const nation of NATIONS) {
     applyMonthlyEconomy(state, nation.id);
   }
+  tickSieges(state);
   advanceConstruction(state);
   for (const nation of NATIONS) {
     const ns = state.nations[nation.id];
