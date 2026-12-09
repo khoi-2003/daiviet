@@ -328,6 +328,10 @@ export function interactWithMinister(state: GameState, ministerId: string, actio
   minister.social ??= createNpcSocialProfile(minister.skill + minister.ambition, minister.role);
   const social = minister.social;
   if (action === 'audience') {
+    const monthKey = String(state.currentYear) + '-' + String(state.currentMonth);
+    court.audienceCooldowns ??= {};
+    if (court.audienceCooldowns[minister.id] === monthKey) return false;
+    court.audienceCooldowns[minister.id] = monthKey;
     court.selectedAudienceNpcId = minister.id;
     social.happiness = clamp(social.happiness + 3);
     social.affinity = clamp(social.affinity + 4);
