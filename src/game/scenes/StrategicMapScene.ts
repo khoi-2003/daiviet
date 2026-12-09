@@ -227,6 +227,17 @@ export class StrategicMapScene extends Phaser.Scene {
         label.setDepth(5);
         world.add(label);
       }
+      const population = state.provinceEconomy?.[province.id]?.population ?? 0;
+      if (population > 0) {
+        const popLabel = this.add.text(x, y + size + 15, Math.round(population).toLocaleString('vi-VN') + 'k dân', {
+          fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '9px', color: '#3d4a2c',
+          backgroundColor: '#f4ead3', padding: { x: 2, y: 1 },
+        }).setOrigin(0.5).setResolution(2);
+        popLabel.setDepth(5);
+        popLabel.setVisible(false);
+        this.detailPool.push({ label: popLabel, minZoom: 0.72 });
+        world.add(popLabel);
+      }
       const army = state.provinceArmies[province.id] ?? 0;
       if (army > 0.1) {
         const amount = army >= 1000 ? (army / 1000).toFixed(0) + 'k' : army.toFixed(1) + 'k';
