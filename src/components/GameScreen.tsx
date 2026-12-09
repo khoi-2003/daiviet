@@ -424,6 +424,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
             {Math.floor(player.stability)}%
           </span>
         </div>
+        <button onClick={() => { setLeftTab("nation"); setActivePanel("nation"); }} className="flex items-center gap-1 rounded border border-[#8a7355] px-2 py-1 text-xs hover:bg-[#57432e]" title="Mở sổ điều hành"><BookOpen size={14} /> Điều hành</button>
         <div className="hidden xl:flex items-center gap-1 text-xs">
           {([["court", "Chính vụ"], ["economy", "Kinh tế"], ["technology", "Học chế"], ["diplomacy", "Ngoại giao"], ["log", "Tấu báo"]] as [LeftTab, string][]).map(([tab, label]) => <button key={tab} onClick={() => { setLeftTab(tab); setActivePanel(tab); }} className="rounded border border-[#8a7355] px-2 py-1 hover:bg-[#57432e]">{label}</button>)}
           <button onClick={() => { setLeftTab("nation"); setActivePanel("nation"); }} className="rounded border border-[#8a7355] px-2 py-1 hover:bg-[#57432e]">Quân vụ</button>
