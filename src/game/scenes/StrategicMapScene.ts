@@ -223,13 +223,14 @@ export class StrategicMapScene extends Phaser.Scene {
       marker.strokeRect(x - size, y - size, size * 2, size * 2);
       marker.fillStyle(0xf5e5bd, 1);
       marker.fillRect(x - 2, y - size - 5, 4, 5);
+      marker.setDepth(7);
       world.add(marker);
       if (settlement) {
         const label = this.add.text(x, y - size - 8, province.isCapital ? '♛' : '▣', {
           fontFamily: 'Arial, Tahoma, sans-serif', fontSize: province.isCapital ? '18px' : '13px',
           color: province.isCapital ? '#8b2f1d' : '#59442d', stroke: '#f3e7c9', strokeThickness: 3,
         }).setOrigin(0.5).setResolution(2);
-        label.setDepth(5);
+        label.setDepth(7);
         world.add(label);
       }
       const population = state.provinceEconomy?.[province.id]?.population ?? 0;
@@ -239,6 +240,7 @@ export class StrategicMapScene extends Phaser.Scene {
           backgroundColor: '#f4ead3', padding: { x: 2, y: 1 },
         }).setOrigin(0.5).setResolution(2);
         popLabel.setDepth(5);
+        popLabel.setDepth(7);
         popLabel.setVisible(false);
         this.detailPool.push({ label: popLabel, minZoom: 0.72 });
         world.add(popLabel);
@@ -250,15 +252,16 @@ export class StrategicMapScene extends Phaser.Scene {
           fontFamily: 'Arial, Tahoma, sans-serif', fontSize: '10px', color: '#5b241b',
           backgroundColor: '#f7efd9', padding: { x: 3, y: 2 }, stroke: '#f7efd9', strokeThickness: 2,
         }).setOrigin(0, 0.5).setResolution(2);
-        troop.setDepth(5);
+        troop.setDepth(7);
         world.add(troop);
       }
     }
   }
 
   /**
-   * Modern ADM1 outlines are shown only as a geographic reference layer.
-   * They are not treated as authentic 1428 borders or as gameplay provinces.
+   * Modern ADM1 polygons provide geographic gameplay hit areas, aggregated onto
+   * stable legacy province IDs. They are a modern geographic proxy, not authentic
+   * 1428 administrative boundaries.
    */
   private async loadModernAdminBoundaries(world: Phaser.GameObjects.Container): Promise<void> {
     type GeoGeometry = { type?: string; coordinates?: number[][][][] | number[][][] };
@@ -326,13 +329,12 @@ export class StrategicMapScene extends Phaser.Scene {
         if (!geometryResponse.ok) throw new Error(`geoBoundaries geometry unavailable for ${country.code}`);
         const collection = await geometryResponse.json() as GeoCollection;
         // Use real ADM1 geometry as the clickable map surface. Each modern unit is
-        // attached to the nearest legacy strategic ID, preserving all save/gameplay keys.
+        // attached to the nearest historically named strategic region, preserving save/gameplay keys.
         // This is an explicit gameplay aggregation, not a claim that modern borders
         // reproduce the 1428 lộ/trấn boundaries.
         for (const feature of collection.features ?? []) {
           const geometry = feature.geometry;
           if (!geometry?.coordinates) continue;
-          const rawName = String(feature.properties?.shapeName ?? feature.properties?.NAME_1 ?? feature.properties?.name ?? '');
           const allRings: number[][][] = geometry.type === 'Polygon'
             ? geometry.coordinates as number[][][]
             : geometry.type === 'MultiPolygon'
@@ -345,8 +347,8 @@ export class StrategicMapScene extends Phaser.Scene {
           centroid.lon /= points.length; centroid.lat /= points.length;
           const candidates = strategicAnchors.filter((anchor) =>
             country.code === 'VNM' ? !['minh','khmer','lanxang'].includes(PROVINCES.find(p=>p.id===anchor.id)?.owner ?? '') :
-            country.code === 'CHN' ? ['dienlac','qinhou','cao_bang','yunnan','guizhou','beijing'].includes(anchor.id) :
-            country.code === 'LAO' ? ['ai_lao','luangprabang','vientiane','lanxang_highlands'].includes(anchor.id) :
+            country.code === 'CHN' ? ['dienlac','qinhou','cao_bang','yunnan','guizhou'].includes(anchor.id) :
+            country.code === 'LAO' ? ['luangprabang','vientiane','lanxang_highlands'].includes(anchor.id) :
             ['angkor','tonle_sap','mekong_delta'].includes(anchor.id)
           );
           const nearest = candidates.reduce((best, item) => {
@@ -781,7 +783,9 @@ export class StrategicMapScene extends Phaser.Scene {
 
   centerOn(provinceId: string): void {
     const province = PROVINCES.find((p) => p.id === provinceId);
-    if (!province) return;
-    this.cameras.main.pan(province.center.x, province.center.y, 350, 'Sine.easeInOut');
+    const anchor = GEO_ANCHORS.find((item) => item.id === provinceId);
+    if (!province || !anchor) return;
+    const point = projectGeoPoint(anchor.lon, anchor.lat);
+    this.cameras.main.pan(point.x, point.y, 350, 'Sine.easeInOut');
   }
 }
