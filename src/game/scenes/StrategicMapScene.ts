@@ -426,7 +426,10 @@ export class StrategicMapScene extends Phaser.Scene {
       // Switch off the old schematic hit areas and fills only after real geometry loaded.
       for (const render of this.provinceRenders) render.graphics.setVisible(false);
       Object.values(this.provinceShapes).forEach((shape) => shape.disableInteractive());
-      this.labelPool.forEach((label) => label.setVisible(false));
+      this.labelPool.forEach((label) => label.destroy());
+      this.labelPool = [];
+      this.borderGraphics?.destroy();
+      this.borderGraphics = null;
       graphics.setDepth(6);
       graphics.setVisible(this.layers.borders);
       this.adminBoundaryGraphics = graphics;
@@ -685,6 +688,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.labelPool.forEach((l) => l.setVisible(this.layers.labels && this.cameras.main.zoom < 2.15));
     this.borderGraphics?.setVisible(this.layers.borders);
     this.adminBoundaryGraphics?.setVisible(this.layers.borders);
+    this.geographicProvinceRenders.forEach((render) => render.graphics.setVisible(this.layers.borders));
     this.terrainContainer?.setVisible(this.layers.terrain);
     this.terrainBaseImage?.setVisible(this.layers.terrain);
   }
