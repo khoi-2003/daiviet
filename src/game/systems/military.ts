@@ -183,7 +183,8 @@ export function moveArmy(
     return { success: false, message: 'Quân số điều chuyển không hợp lệ hoặc vượt quá quân đồn trú.' };
   }
 
-  const routeDistance = route.slice(1).reduce((total, id) => total + (PROVINCE_BY_ID[id]?.terrain === 'mountains' ? 1.45 : PROVINCE_BY_ID[id]?.terrain === 'hills' ? 1.18 : 1), 0);\n  const travelCost = amount * (0.08 + routeDistance * 0.035);
+  const routeDistance = route.slice(1).reduce((total, id) => total + (PROVINCE_BY_ID[id]?.terrain === 'mountains' ? 1.45 : PROVINCE_BY_ID[id]?.terrain === 'hills' ? 1.18 : 1), 0);
+  const travelCost = amount * (0.08 + routeDistance * 0.035);
   const sourceProfile = state.provinceEconomy?.[fromProvinceId];
   const localGrain = Math.min(sourceProfile?.riceReserve ?? 0, travelCost);
   const treasuryGrain = travelCost - localGrain;
