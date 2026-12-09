@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MAP_HEIGHT, MAP_WIDTH, MOUNTAINS, PROVINCES, RIVERS, SEA_AREA } from '../data/nations';
+import { MAP_HEIGHT, MAP_WIDTH, MOUNTAINS, PROVINCES, PROVINCE_BY_ID, RIVERS, SEA_AREA } from '../data/nations';
 import { PALETTE, NATION_LABEL } from '../theme';
 import { PORTS_BY_PROVINCE, RESOURCES_BY_PROVINCE, SETTLEMENTS_BY_PROVINCE } from '../data/settlements';
 import type { GameState, NationId, Province } from '../types';
@@ -23,6 +23,7 @@ interface EdgeRecord {
   a: { x: number; y: number };
   b: { x: number; y: number };
   owners: Set<NationId>;
+  occurrences: number;
 }
 
 const WORLD_BOUNDS = { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT };
@@ -268,11 +269,14 @@ export class StrategicMapScene extends Phaser.Scene {
     }
 
     for (const edge of edges.values()) {
-      if (edge.owners.size > 1) {
-        nationalGraphics.lineStyle(5, 0x3d3023, 0.95);
+      // A one-sided edge is on the outside of a realm; an edge shared by
+      // different owners is an international frontier. Both need the stronger
+      // stroke. Edges shared by same-owner provinces remain internal borders.
+      if (edge.occurrences === 1 || edge.owners.size > 1) {
+        nationalGraphics.lineStyle(3.2, 0x3d3023, 0.92);
         this.drawLine(nationalGraphics, [edge.a, edge.b]);
       } else {
-        provinceGraphics.lineStyle(1.6, 0x65533d, 0.72);
+        provinceGraphics.lineStyle(1.25, 0x65533d, 0.68);
         this.drawLine(provinceGraphics, [edge.a, edge.b]);
       }
     }
@@ -453,15 +457,16 @@ export class StrategicMapScene extends Phaser.Scene {
     this.portIconPool.forEach((icon) => icon.setVisible(this.layers.ports && zoom >= 0.62));
   }
 
-  update(): void {
-    if (this.mapReady) this.refreshDetail(this.cameras.main.zoom);
+  /** Refresh dynamic ownership/order overlays after the React game state changes. */
+  refreshState(): void {
+    if (this.mapReady) this.redrawProvinces();
   }
 
   redrawProvinces(): void {
     if (!this.cfg?.getState) return;
     const state = this.cfg.getState();
     for (const render of this.provinceRenders) {
-      const province = PROVINCES.find((item) => item.id === render.id);
+      const province = PROVINCE_BY_ID[render.id];
       if (!province) continue;
       const owner = state.provinceOwners[province.id] ?? province.owner;
       const adminOrder = state.provinceAdministration?.[province.id]?.order ?? 50;
@@ -514,7 +519,7 @@ export class StrategicMapScene extends Phaser.Scene {
   }
 
   centerOn(provinceId: string): void {
-    const province = PROVINCES.find((item) => item.id === provinceId);
+    const province = PROVINCE_BY_ID[provinceId];
     if (province && this.mapReady) this.cameras.main.pan(province.center.x, province.center.y, 350, 'Sine.easeInOut');
   }
 }
