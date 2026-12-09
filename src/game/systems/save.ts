@@ -16,14 +16,19 @@ function readSlots(): SaveSlot[] {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as SaveSlot[];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.filter((slot) => slot && typeof slot.id === 'string' && slot.data && typeof slot.data === 'object') : [];
   } catch {
     return [];
   }
 }
 
 function writeSlots(slots: SaveSlot[]): void {
-  localStorage.setItem(SAVE_KEY, JSON.stringify(slots));
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(slots));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'Không rõ nguyên nhân';
+    throw new Error(`Không thể ghi bản lưu. Hãy kiểm tra dung lượng bộ nhớ trình duyệt hoặc quyền lưu trữ. (${reason})`);
+  }
 }
 
 export function listSaves(): SaveSlot[] {
@@ -38,7 +43,7 @@ export function saveGame(state: GameState, slotName: string): SaveSlot {
   snapshot.version = GAME_STATE_VERSION;
 
   const slot: SaveSlot = {
-    id: existing?.id ?? crypto.randomUUID(),
+    id: existing?.id ?? (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `save-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`),
     name: slotName,
     savedAt: snapshot.savedAt,
     year: snapshot.currentYear,
@@ -54,7 +59,16 @@ export function saveGame(state: GameState, slotName: string): SaveSlot {
 export function loadGame(slotId: string): GameState | undefined {
   const slot = readSlots().find((s) => s.id === slotId);
   if (!slot) return undefined;
-  if (slot.data.version === GAME_STATE_VERSION) return slot.data;
+  if (slot.data.version === GAME_STATE_VERSION) {
+    // Optional systems were added without changing the core save format; normalize them on load.
+    slot.data.provinceConstruction ??= {};
+    slot.data.provinceBuildings ??= Object.fromEntries(Object.keys(slot.data.provinceOwners ?? {}).map((id) => [id, []]));
+    slot.data.technologies ??= {};
+    slot.data.ministryPolicies ??= {};
+    slot.data.triggeredEvents ??= [];
+    slot.data.history ??= [];
+    return slot.data;
+  }
 
   // Migrate older saves to the current currency and province-building schema.
   if (slot.data.version >= 1 && slot.data.version < GAME_STATE_VERSION) {
