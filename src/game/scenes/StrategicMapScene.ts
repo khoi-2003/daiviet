@@ -352,10 +352,43 @@ export class StrategicMapScene extends Phaser.Scene {
               ? (geometry.coordinates as number[][][][]).map((polygon) => polygon[0])
               : [];
           const validOuterRings = outerRings.filter((ring) => ring && ring.length >= 4);
-          const points = validOuterRings.flat();
-          if (!points.length) continue;
-          const centroid = points.reduce((sum, p) => ({ lon: sum.lon + p[0], lat: sum.lat + p[1] }), { lon: 0, lat: 0 });
-          centroid.lon /= points.length; centroid.lat /= points.length;
+          if (!validOuterRings.length) continue;
+
+          // Vertex averages are misleading: detailed coastlines contain many more
+          // points than straight borders, so they pull the "center" toward the
+          // most densely sampled edge. Use an area-weighted polygon centroid
+          // instead, including every outer component of a MultiPolygon.
+          let weightedLon = 0;
+          let weightedLat = 0;
+          let totalArea = 0;
+          for (const ring of validOuterRings) {
+            let twiceArea = 0;
+            let centroidLonNumerator = 0;
+            let centroidLatNumerator = 0;
+            for (let index = 0; index < ring.length; index += 1) {
+              const current = ring[index];
+              const next = ring[(index + 1) % ring.length];
+              const cross = current[0] * next[1] - next[0] * current[1];
+              twiceArea += cross;
+              centroidLonNumerator += (current[0] + next[0]) * cross;
+              centroidLatNumerator += (current[1] + next[1]) * cross;
+            }
+            if (Math.abs(twiceArea) < 1e-10) continue;
+            const area = Math.abs(twiceArea / 2);
+            const ringCentroidLon = centroidLonNumerator / (3 * twiceArea);
+            const ringCentroidLat = centroidLatNumerator / (3 * twiceArea);
+            weightedLon += ringCentroidLon * area;
+            weightedLat += ringCentroidLat * area;
+            totalArea += area;
+          }
+
+          const allPoints = validOuterRings.flat();
+          const centroid = totalArea > 0
+            ? { lon: weightedLon / totalArea, lat: weightedLat / totalArea }
+            : {
+                lon: allPoints.reduce((sum, point) => sum + point[0], 0) / allPoints.length,
+                lat: allPoints.reduce((sum, point) => sum + point[1], 0) / allPoints.length,
+              };
           const candidates = strategicAnchors.filter((anchor) => {
             if (country.code === 'VNM') {
               // Modern Vietnamese province shapes are only a geographic scaffold.
