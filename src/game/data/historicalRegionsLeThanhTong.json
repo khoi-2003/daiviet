@@ -1,0 +1,56 @@
+{
+  "title": "Các mốc tổ chức hành chính thời Lê Thánh Tông",
+  "sourceNote": "Dữ liệu danh mục để phân biệt các mốc cải cách; không phải dữ liệu polygon hay bản đồ địa giới đã phục dựng. Tên gọi và phạm vi cần tiếp tục đối chiếu Đại Việt sử ký toàn thư, Hồng Đức bản đồ và nghiên cứu chuyên ngành trước khi dựng đường biên.",
+  "snapshots": [
+    {
+      "year": 1466,
+      "description": "Bãi bỏ hệ thống 5 đạo đầu Lê sơ, tổ chức 12 đạo/thừa tuyên và phủ Trung Đô (khu vực kinh thành).",
+      "thuaTuyen": [
+        "Thanh Hóa",
+        "Nghệ An",
+        "Thuận Hóa",
+        "Thiên Trường",
+        "Nam Sách",
+        "Quốc Oai",
+        "Bắc Giang",
+        "Yên Bang",
+        "Hưng Hóa",
+        "Tuyên Quang",
+        "Lạng Sơn",
+        "Thái Nguyên"
+      ],
+      "capital府": "Trung Đô",
+      "confidence": "documented"
+    },
+    {
+      "year": 1469,
+      "description": "Định bản đồ và đổi tên một số thừa tuyên; cần thể hiện là một mốc riêng, không gộp với năm 1466.",
+      "renames": [
+        { "from": "Quốc Oai", "to": "Sơn Tây" },
+        { "from": "Bắc Giang", "to": "Kinh Bắc" },
+        { "from": "Nam Sách", "to": "Hải Dương" },
+        { "from": "Thiên Trường", "to": "Sơn Nam" }
+      ],
+      "confidence": "documented"
+    },
+    {
+      "year": 1471,
+      "description": "Sau biến động Đại Việt - Champa, lập thêm thừa tuyên Quảng Nam; phạm vi Đại Việt về phía nam thay đổi so với các mốc trước.",
+      "addedThuaTuyen": ["Quảng Nam"],
+      "confidence": "documented"
+    },
+    {
+      "year": 1490,
+      "description": "Mốc thường được mô tả là bản đồ cả nước gồm 13 xứ thừa tuyên; dùng làm một cấu hình cuối thế kỷ XV riêng, không thay thế bản đồ 1428.",
+      "thuaTuyenCount": 13,
+      "confidence": "documented_count_requires_unit_list_review"
+    }
+  ],
+  "renderingRules": [
+    "Không tái sử dụng polygon 1428 cho các mốc 1466, 1469, 1471 hoặc 1490.",
+    "Không dùng ranh giới tỉnh/thành hiện đại làm đường biên lịch sử.",
+    "Chỉ vẽ polygon khi có nguồn bản đồ/tư liệu đủ căn cứ; nếu chưa có, dùng nhãn, vùng ảnh hưởng mờ hoặc nét đứt kèm trạng thái ước lượng.",
+    "Mốc 1466, 1469, 1471 và 1490 phải chọn được độc lập trong chế độ bản đồ lịch sử.",
+    "Sự mở rộng về phía nam năm 1471 và việc thành lập thừa tuyên Quảng Nam phải được thể hiện như thay đổi theo thời gian, không áp ngược về năm 1428."
+  ]
+}
