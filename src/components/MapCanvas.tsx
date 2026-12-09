@@ -50,6 +50,11 @@ export default function MapCanvas({ getState, onProvinceClick, selectedProvinceI
 
   useEffect(() => {
     const scene = handleRef.current?.scene;
+    if (scene) scene.setCurrentYear(getState().currentYear);
+  }, [getState().currentYear]);
+
+  useEffect(() => {
+    const scene = handleRef.current?.scene;
     if (scene) scene.setLayers(layers);
   }, [layers]);
 
