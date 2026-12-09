@@ -106,3 +106,11 @@ Nhà Minh vẫn là một NationState do AI điều khiển, để giữ ngoại
 - Năm **1490** thường được ghi nhận với 13 xứ thừa tuyên; đây là mốc cuối thế kỷ XV, không đồng nhất với cấu trúc năm 1428 hay mặc định áp dụng cho toàn bộ triều Lê sơ.
 - Đã thêm `src/game/data/historicalRegionsLeThanhTong.json` làm danh mục mốc thời gian độc lập. File này hiện chỉ chứa danh mục/tên gọi và quy tắc hiển thị, **chưa chứa polygon địa giới**. Không được dựng đường biên giả từ các tỉnh hiện đại hoặc sao chép polygon giữa các mốc.
 - Nguồn đối chiếu ban đầu: tài liệu lịch sử địa phương Quảng Ngãi trích dẫn *Đại Việt sử ký toàn thư* và *Phủ biên tạp lục* về các mốc 1466, 1469, 1471; cần tiếp tục kiểm chứng danh sách và phạm vi từng đơn vị trước khi đưa vào gameplay.
+
+
+## Đối chiếu lại danh mục 5 đạo năm 1428 và các mốc Lê Thánh Tông
+
+- Danh mục 1428 được rà soát theo tư liệu về 5 đạo: Đông đạo (Thượng Hồng, Hạ Hồng, Nam Sách Thượng, Nam Sách Hạ, An Bang); Bắc đạo (Bắc Giang, Thái Nguyên, Lạng Giang); Tây đạo (Tam Giang, Tuyên Quang, Hưng Hóa, Gia Hưng); Nam đạo (Khoái Châu, Lý Nhân, Tân Hưng, Kiến Xương, Thiên Trường); Hải Tây đạo (Thanh Hóa, Nghệ An, Tân Bình, Thuận Hóa). Đã bổ sung Gia Hưng vào dữ liệu Tây đạo.
+- Mốc 1466 trong dữ liệu giữ đúng 12 tên thừa tuyên và phủ Trung Đô được ghi riêng. Mốc 1469 tách riêng việc định lại bản đồ và đổi tên Quốc Oai → Sơn Tây, Bắc Giang → Kinh Bắc, Nam Sách → Hải Dương, Thiên Trường → Sơn Nam. Mốc 1471 mới bổ sung Quảng Nam. Mốc 1490 dùng danh mục 13 xứ với Ninh Sóc thay tên Thái Nguyên.
+- GameScreen hiện hiển thị nhãn mốc hành chính theo năm chiến dịch: 1428–1465, 1466–1468, 1469–1470, 1471–1489 và từ 1490. Nhãn chỉ thông báo mô hình hành chính tương ứng; không tuyên bố rằng polygon hiện tại là đường biên lịch sử.
+- Nguồn đối chiếu chính: Trung tâm Lưu trữ quốc gia I, bài “Địa giới hành chính Việt Nam thời kỳ quân chủ” (phần Lê sơ); *Lịch sử Hải Dương*, tập 2, chương “Hải Dương thời Lê sơ”; bài của Viện Sử học về 13 đạo thừa tuyên thời Lê sơ.
