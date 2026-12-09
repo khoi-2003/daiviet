@@ -11,6 +11,7 @@ export interface MapLayerToggles {
   terrain: boolean;
   settlements: boolean;
   resources: boolean;
+  ports: boolean;
 }
 
 interface Props {
