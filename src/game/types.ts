@@ -242,6 +242,15 @@ export interface PendingBattle { attacker: NationId; defender: NationId; provinc
 
 export interface ProvinceSiegeState { attacker: NationId; defender: NationId; fromProvinceId: string; force: number; months: number; progress: number; }
 
+export interface MilitaryCampaignState {
+  targetNation: NationId;
+  targetProvinceId: string;
+  frontProvinceId: string;
+  startedYear: number;
+  lastActionYear: number;
+  phase: 'mobilizing' | 'assaulting';
+}
+
 export interface GameState {
   version: number;
   savedAt: number;
@@ -252,6 +261,8 @@ export interface GameState {
   rulerStatus?: 'healthy' | 'wounded' | 'assassinated';
   pendingBattle?: PendingBattle;
   provinceSieges?: Record<string, ProvinceSiegeState>;
+  /** Persistent AI operational plans; each plan coordinates reserve movements toward a selected front. */
+  militaryCampaigns?: Partial<Record<NationId, MilitaryCampaignState>>;
   triggeredEvents: string[];
   courtModel: CourtModel;
   currentYear: number;
