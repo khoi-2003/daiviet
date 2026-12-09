@@ -525,7 +525,7 @@ export class StrategicMapScene extends Phaser.Scene {
             lat: 20.0,
           },
           {
-            name: year >= 1490 ? 'PHỦ PHỤNG THIÊN' : 'PHỦ TRUNG ĐÔ',
+            name: year >= 1469 ? 'PHỦ PHỤNG THIÊN' : 'PHỦ TRUNG ĐÔ',
             lon: 105.85,
             lat: 21.12,
           },
