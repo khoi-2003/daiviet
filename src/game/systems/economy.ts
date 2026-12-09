@@ -114,6 +114,14 @@ export function applyMonthlyEconomy(state: GameState, nation: NationId): void {
   ns.resources.horses = (ns.resources.horses ?? 8) + report.horseIncome;
   ns.resources.cloth = (ns.resources.cloth ?? 20) + report.clothIncome;
   ns.resources.fish = (ns.resources.fish ?? 15) + report.fishIncome;
+
+  // Keep every stored resource non-negative, including legacy saves and fractional monthly updates.
+  for (const key of ['copperCash', 'silver', 'rice', 'manpower', 'prestige', 'wood', 'iron', 'horses', 'cloth', 'fish'] as const) {
+    const value = ns.resources[key];
+    if (!Number.isFinite(value)) ns.resources[key] = 0;
+    else ns.resources[key] = Math.max(0, value);
+  }
+
   if (ns.resources.rice <= 0) {
     ns.stability = Math.max(0, ns.stability - 2);
     // A prolonged grain shortage damages local order and prosperity, not just the treasury.
