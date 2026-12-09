@@ -38,6 +38,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private readonly terrainBaseKey = 'indochina-terrain-base';
   private readonly terrainBaseUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/export?bbox=10185733%2C501453%2C12746082%2C3186080&bboxSR=3857&imageSR=3857&size=1600%2C1000&format=jpg&f=image';
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
+  private adminBoundaryGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private pendingProvinceClick: string | null = null;
@@ -57,6 +58,8 @@ export class StrategicMapScene extends Phaser.Scene {
     this.hoveredId = null;
     this.labelPool = [];
     this.detailPool = [];
+    this.adminBoundaryGraphics = null;
+    this.terrainBaseImage = null;
   }
 
   preload(): void {
@@ -315,6 +318,8 @@ export class StrategicMapScene extends Phaser.Scene {
       }
 
       graphics.setDepth(6);
+      graphics.setVisible(this.layers.borders);
+      this.adminBoundaryGraphics = graphics;
       world.add(graphics);
 
       // Historical five-circuit labels are approximate map anchors, not asserted
@@ -509,6 +514,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.layers = { ...this.layers, ...next };
     this.labelPool.forEach((l) => l.setVisible(this.layers.labels && this.cameras.main.zoom < 2.15));
     this.borderGraphics?.setVisible(this.layers.borders);
+    this.adminBoundaryGraphics?.setVisible(this.layers.borders);
     this.terrainContainer?.setVisible(this.layers.terrain);
     this.terrainBaseImage?.setVisible(this.layers.terrain);
   }
