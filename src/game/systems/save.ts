@@ -61,7 +61,7 @@ export function loadGame(slotId: string): GameState | undefined {
     const legacy = slot.data as unknown as Omit<GameState, 'nations' | 'provinceArmies' | 'provinceBuildings' | 'mode' | 'triggeredEvents' | 'courtModel' | 'campaignEra' | 'difficulty' | 'rulerJourney' | 'rulerStatus'> & {
       nations: Record<string, {
         army: number;
-        resources: { gold?: number; copperCash: number; silver: number };
+        resources: { gold?: number; copperCash: number; silver: number; wood?: number; iron?: number; horses?: number; cloth?: number; fish?: number };
         court?: GameState['nations'][NationId]['court'];
       }>;
       provinceArmies?: Record<string, number>;
