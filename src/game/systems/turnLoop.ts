@@ -21,6 +21,24 @@ export function advanceMonth(state: GameState): TickResult {
     applyMonthlyEconomy(state, nation.id);
   }
   advanceConstruction(state);
+  for (const nation of NATIONS) {
+    const ns = state.nations[nation.id];
+    const project = ns.researchProject;
+    if (project) {
+      project.monthsRemaining -= 1;
+      if (project.monthsRemaining <= 0) {
+        ns.technologies ??= {};
+        ns.technologies[project.technologyId] = project.targetLevel;
+        if (nation.id === state.playerNation) {
+          state.technologies ??= {};
+          state.technologies[project.technologyId] = project.targetLevel;
+        }
+        const title = project.technologyId;
+        state.history.push({ year: state.currentYear, text: `${ns.name} hoàn thành nghiên cứu ${title}, đạt cấp ${project.targetLevel}.` });
+        ns.researchProject = undefined;
+      }
+    }
+  }
   completeRulerActivity(state);
   runSocialSimulation(state);
 
