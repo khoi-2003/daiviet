@@ -1,6 +1,6 @@
 {
   "campaignYear": 1428,
-  "sourceNote": "Danh sách đơn vị dưới năm đạo được tổng hợp từ tư liệu lịch sử dẫn trong docs/strategic-map-data-plan.md. Đây là metadata lịch sử, chưa phải polygon địa lý.",
+  "sourceNote": "Danh mục 5 đạo đầu Lê sơ năm 1428 và các lộ/trấn trực thuộc, đối chiếu tư liệu địa phương và nghiên cứu lịch sử. Đây là metadata hành chính, chưa phải polygon địa lý; một số chi tiết tên gọi/phân cấp cần tiếp tục đối chiếu bản gốc.",
   "units": [
     {
       "id": "dong_dao",
