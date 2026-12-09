@@ -69,6 +69,11 @@ export default function MapCanvas({
     // Phaser's Scene.create runs after construction. Re-apply the latest React
     // state after that event so initial selection/focus is not lost in init().
     const scene = handle.scene;
+    if (!scene) {
+      handle.destroy();
+      handleRef.current = null;
+      return;
+    }
     const syncAfterCreate = () => {
       scene.setSelected(selectedRef.current);
       scene.setCurrentYear(getStateRef.current().currentYear);
