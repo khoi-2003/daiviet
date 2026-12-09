@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MAP_HEIGHT, MAP_WIDTH, MOUNTAINS, PROVINCES, RIVERS, SEA_AREA } from '../data/nations';
+import { MAP_HEIGHT, MAP_WIDTH, PROVINCES } from '../data/nations';
 import { NATION_LABEL, PALETTE } from '../theme';
 import { SETTLEMENTS_BY_PROVINCE } from '../data/settlements';
 import type { GameState, NationId } from '../types';
