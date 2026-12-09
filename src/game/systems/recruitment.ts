@@ -13,6 +13,7 @@ export const ARMY_RECRUITMENT = {
   manpower: 10,
   iron: 3,
   cloth: 2,
+  wood: 0,
 };
 
 export const NAVY_RECRUITMENT = {
@@ -22,6 +23,7 @@ export const NAVY_RECRUITMENT = {
   manpower: 8,
   wood: 8,
   iron: 3,
+  cloth: 0,
 };
 
 function recruit(
