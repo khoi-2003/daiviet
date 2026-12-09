@@ -202,27 +202,25 @@ export class StrategicMapScene extends Phaser.Scene {
     this.terrainContainer.setDepth(1);
     world.add(this.terrainContainer);
 
-    // Province polygons
+    // Province interaction targets are positioned from geographic anchors.
+    // The legacy worldmap.json polygons use a different schematic coordinate
+    // space and must not be used as hit areas on the geographic raster.
     for (const province of PROVINCES) {
       const g = this.add.graphics();
       world.add(g);
       this.provinceRenders.push({ id: province.id, graphics: g, fill: 0xffffff });
 
-      // Legacy province polygons belong to the old schematic map and do not
-      // align with the supplied geographic raster. Use a small geographic
-      // anchor hit target until historically grounded province geometry exists.
       const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
       if (!anchor) continue;
       const point = projectGeoPoint(anchor.lon, anchor.lat);
-      // These gameplay regions use the same projected map coordinate system
-      // as GEO_ANCHORS. Polygon hit areas make the whole region selectable.
-      const polygon = new Phaser.Geom.Polygon(
-        province.polygon.map(({ x, y }) => new Phaser.Geom.Point(x, y))
-      );
+      const hitSize = province.isCapital ? 76 : 64;
+      const hitRadius = hitSize / 2;
       const shape = this.add
-        .zone(0, 0, MAP_WIDTH, MAP_HEIGHT)
-        .setOrigin(0)
-        .setInteractive(polygon, Phaser.Geom.Polygon.Contains);
+        .zone(point.x, point.y, hitSize, hitSize)
+        .setInteractive(
+          new Phaser.Geom.Circle(hitRadius, hitRadius, hitRadius),
+          Phaser.Geom.Circle.Contains,
+        );
       if (shape.input) shape.input.cursor = 'pointer';
       shape.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (pointer.leftButtonDown()) this.pendingProvinceClick = province.id;
@@ -849,25 +847,19 @@ export class StrategicMapScene extends Phaser.Scene {
       const isHovered = this.hoveredId === province.id;
 
       const g = render.graphics;
-      // These are strategic gameplay regions, not surveyed 15th-century
-      // administrative borders. Their centers are calibrated to the geographic
-      // raster; use a restrained fill so ownership covers the whole region.
+      // Until historically grounded province polygons are available, show
+      // only a compact geographic focus marker. Never paint the old schematic
+      // polygon over the unrelated geographic raster.
       g.clear();
-      if (province.polygon.length < 3) continue;
-      g.fillStyle(baseColor, isSelected ? 0.30 : isHovered ? 0.22 : 0.075);
-      g.lineStyle(
-        isSelected ? 3 : isHovered ? 2 : 1.15,
-        isSelected ? PALETTE.selected : baseColor,
-        this.layers.borders ? (isSelected || isHovered ? 1 : 0.58) : 0,
-      );
-      g.beginPath();
-      province.polygon.forEach((point, index) => {
-        if (index === 0) g.moveTo(point.x, point.y);
-        else g.lineTo(point.x, point.y);
-      });
-      g.closePath();
-      g.fillPath();
-      g.strokePath();
+      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      if (!anchor) continue;
+      const point = projectGeoPoint(anchor.lon, anchor.lat);
+      if (isSelected || isHovered) {
+        g.fillStyle(baseColor, isSelected ? 0.24 : 0.14);
+        g.lineStyle(isSelected ? 2.5 : 1.5, isSelected ? PALETTE.selected : baseColor, 0.95);
+        g.fillCircle(point.x, point.y, isSelected ? 34 : 27);
+        g.strokeCircle(point.x, point.y, isSelected ? 34 : 27);
+      }
     }
     for (const render of this.geographicProvinceRenders) {
       const province = PROVINCES.find((item) => item.id === render.provinceId);
