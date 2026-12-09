@@ -38,6 +38,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private layers = { labels: true, borders: true, terrain: true };
+  private overlay: 'nation' | 'terrain' | 'order' = 'nation';
 
   constructor(cfg: MapSceneConfig) {
     super('StrategicMap');
@@ -439,7 +440,13 @@ export class StrategicMapScene extends Phaser.Scene {
       if (!province) continue;
 
       const owner = state.provinceOwners[province.id] as NationId | undefined;
-      const baseColor = owner ? PALETTE.nation[owner] : PALETTE.parchmentDark;
+      const admin = state.provinceAdministration?.[province.id];
+      const terrainColors: Record<string, number> = { plains: 0x8eaa69, hills: 0xb49a64, mountains: 0x88847b, coast: 0x6e9eaa, river_delta: 0x72a77d };
+      const baseColor = this.overlay === 'terrain'
+        ? (terrainColors[province.terrain] ?? PALETTE.parchmentDark)
+        : this.overlay === 'order'
+          ? ((value: number) => value >= 70 ? 0x4f8b55 : value >= 45 ? 0xc5a94d : 0xb85b49)(admin?.order ?? 50)
+          : owner ? PALETTE.nation[owner] : PALETTE.parchmentDark;
       const isSelected = this.selectedId === province.id;
       const isHovered = this.hoveredId === province.id;
 
@@ -463,6 +470,11 @@ export class StrategicMapScene extends Phaser.Scene {
         g.strokePath();
       }
     }
+  }
+
+  setOverlay(overlay: 'nation' | 'terrain' | 'order'): void {
+    this.overlay = overlay;
+    this.redrawProvinces();
   }
 
   setSelected(provinceId: string | null): void {

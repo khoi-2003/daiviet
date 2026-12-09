@@ -16,9 +16,11 @@ interface Props {
   onProvinceClick: (provinceId: string) => void;
   selectedProvinceId: string | null;
   layers: MapLayerToggles;
+  overlay: 'nation' | 'terrain' | 'order';
+  focusProvinceId: string | null;
 }
 
-export default function MapCanvas({ getState, onProvinceClick, selectedProvinceId, layers }: Props) {
+export default function MapCanvas({ getState, onProvinceClick, selectedProvinceId, layers, overlay, focusProvinceId }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<PhaserHandle | null>(null);
   const clickRef = useRef(onProvinceClick);
