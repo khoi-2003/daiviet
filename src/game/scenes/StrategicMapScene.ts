@@ -62,6 +62,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private geographicMapReady = false;
   private detailPool: { label: Phaser.GameObjects.Text; minZoom: number }[] = [];
   private settlementIconPool: Phaser.GameObjects.Text[] = [];
+  private portIconPool: Phaser.GameObjects.Text[] = [];
   private resourceIconPool: Phaser.GameObjects.Text[] = [];
   private paperTextureKey = 'parchment';
   private terrainBaseImage: Phaser.GameObjects.Image | null = null;
@@ -72,7 +73,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private pendingProvinceClick: string | null = null;
-  private layers: { labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean } = { labels: true, borders: true, terrain: true, settlements: true, resources: true };
+  private layers: { labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean; ports: boolean } = { labels: true, borders: true, terrain: true, settlements: true, resources: true, ports: true };
   private overlay: 'nation' | 'terrain' | 'order' = 'nation';
 
   constructor(cfg: MapSceneConfig) {
@@ -94,6 +95,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.geographicMapReady = false;
     this.detailPool = [];
     this.settlementIconPool = [];
+    this.portIconPool = [];
     this.resourceIconPool = [];
     this.adminBoundaryGraphics = null;
     this.terrainBaseImage = null;
@@ -753,7 +755,7 @@ export class StrategicMapScene extends Phaser.Scene {
         port.setDepth(8);
         port.setVisible(false);
         world.add(port);
-        this.settlementIconPool.push(port);
+        this.portIconPool.push(port);
       }
     }
   }
@@ -789,6 +791,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private refreshMapDetail(zoom: number): void {
     this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && zoom >= minZoom));
     this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && zoom >= 0.72));
+    this.portIconPool.forEach((icon) => icon.setVisible(this.layers.ports && zoom >= 0.72));
     this.resourceIconPool.forEach((icon) => icon.setVisible(this.layers.resources && zoom >= 0.72));
     const labelsVisible = this.layers.labels && zoom < 2.15;
     this.labelPool.forEach((label) => label.setVisible(labelsVisible));
@@ -815,13 +818,14 @@ export class StrategicMapScene extends Phaser.Scene {
     world.add(g);
   }
 
-  setLayers(next: Partial<{ labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean }>): void {
+  setLayers(next: Partial<{ labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean; ports: boolean }>): void {
     this.layers = { ...this.layers, ...next };
     const labelsVisible = this.layers.labels && this.cameras.main.zoom < 2.15;
     this.labelPool.forEach((label) => label.setVisible(labelsVisible));
     this.administrativeEraLabelPool.forEach((label) => label.setVisible(labelsVisible));
     this.detailPool.forEach(({ label, minZoom }) => label.setVisible(this.layers.labels && this.cameras.main.zoom >= minZoom));
     this.settlementIconPool.forEach((icon) => icon.setVisible(this.layers.settlements && this.cameras.main.zoom >= 0.72));
+    this.portIconPool.forEach((icon) => icon.setVisible(this.layers.ports && this.cameras.main.zoom >= 0.72));
     this.resourceIconPool.forEach((icon) => icon.setVisible(this.layers.resources && this.cameras.main.zoom >= 0.72));
     this.borderGraphics?.setVisible(this.layers.borders);
     this.adminBoundaryGraphics?.setVisible(this.layers.borders);
