@@ -17,7 +17,7 @@ import { recruitArmy, recruitNavy, ARMY_RECRUITMENT, NAVY_RECRUITMENT } from '@/
 import { applyEventEffects, canChooseEventChoice, markEventResolved, pickEventForYear } from '@/game/systems/events';
 import { saveGame } from '@/game/systems/save';
 import { advanceMonth } from '@/game/systems/turnLoop';
-import { BUILDING_DEFINITIONS, buildProvinceBuilding } from '@/game/systems/buildings';
+import { BUILDING_DEFINITIONS, buildProvinceBuilding, getBuildingRequirement, getBuildingDuration } from '@/game/systems/buildings';
 import { getProvinceInfo, hexColor, NATION_LABEL, RELATION_LABEL, TERRAIN_LABEL } from '@/game/selectors';
 import { commandCapacity, MINISTRY_INFO, TECHNOLOGIES, researchTechnology, type MinistryTrack } from '@/game/systems/technology';
 import type { BuildingType, GameEvent, GameState, NationId } from '@/game/types';
@@ -73,6 +73,7 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
   const preReformOfficials = courtMinisters.filter((minister) => ['finance', 'military', 'interior', 'diplomacy'].includes(minister.role) && !minister.office?.startsWith('Đã '));
   const provinceInfo = selectedProvinceId ? getProvinceInfo(state, selectedProvinceId) : undefined;
   const selectedProvinceBuildings = selectedProvinceId ? (state.provinceBuildings?.[selectedProvinceId] ?? []) : [];
+  const selectedConstruction = selectedProvinceId ? state.provinceConstruction?.[selectedProvinceId] : undefined;
 
   const ownedProvinces = PROVINCES.filter((p) => state.provinceOwners[p.id] === state.playerNation);
 
@@ -1128,28 +1129,50 @@ export default function GameScreen({ state, onStateChange, onExit }: Props) {
                     <p className="font-semibold">Công trình tỉnh</p>
                     <span className="text-xs text-[#8a7355]">Tối đa cấp 3</span>
                   </div>
+                  {selectedConstruction && (
+                    <div className="mb-3 rounded border border-[#b49a69] bg-[#f7efd9] p-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <strong>Đang thi công: {BUILDING_DEFINITIONS[selectedConstruction.type].name} cấp {selectedConstruction.targetLevel}</strong>
+                        <span>{selectedConstruction.monthsRemaining}/{selectedConstruction.monthsTotal} tháng</span>
+                      </div>
+                      <div className="mt-2 h-2 overflow-hidden rounded bg-[#d8c9a8]">
+                        <div className="h-full bg-[#718653]" style={{ width: `${((selectedConstruction.monthsTotal - selectedConstruction.monthsRemaining) / selectedConstruction.monthsTotal) * 100}%` }} />
+                      </div>
+                      <p className="mt-1 text-[10px] text-[#806b4b]">Công trình chỉ phát huy tác dụng sau khi hoàn thành.</p>
+                    </div>
+                  )}
                   <div className="space-y-2">
                     {(Object.entries(BUILDING_DEFINITIONS) as [BuildingType, (typeof BUILDING_DEFINITIONS)[BuildingType]][]).map(([type, definition]) => {
                       const level = selectedProvinceBuildings.find((building) => building.type === type)?.level ?? 0;
-                      const cost = definition.baseCost * (level + 1);
+                      const targetLevel = level + 1;
+                      const cost = definition.baseCost * targetLevel;
+                      const woodCost = definition.woodCost * targetLevel;
+                      const ironCost = definition.ironCost * targetLevel;
+                      const requirement = getBuildingRequirement(provinceInfo.province.id, type);
+                      const duration = getBuildingDuration(type, targetLevel);
+                      const blocked = level >= 3 || Boolean(selectedConstruction) || Boolean(requirement)
+                        || player.resources.copperCash < cost || (player.resources.wood ?? 0) < woodCost || (player.resources.iron ?? 0) < ironCost;
                       return (
-                        <div key={type} className="flex items-center gap-2">
+                        <div key={type} className="flex items-start gap-2 border-b border-[#d2c3a2] pb-2 last:border-0">
                           <div className="min-w-0 flex-1">
                             <p className="font-medium">{definition.icon} {definition.name} · cấp {level}/3</p>
                             <p className="text-[11px] text-[#8a7355]">{definition.description}</p>
+                            <p className="mt-1 text-[10px] text-[#806b4b]">
+                              {level >= 3 ? 'Đã đạt cấp tối đa' : requirement ?? `Thi công ${duration} tháng · ${cost} đồng · ${woodCost} gỗ · ${ironCost} sắt`}
+                            </p>
                           </div>
                           <button
-                            disabled={level >= 3 || player.resources.copperCash < cost || (player.resources.wood ?? 0) < definition.woodCost * (level + 1) || (player.resources.iron ?? 0) < definition.ironCost * (level + 1)}
+                            disabled={blocked}
                             onClick={() => handleBuild(type)}
                             className="shrink-0 rounded bg-[#7d9b5e] px-2 py-1 text-xs text-white hover:bg-[#6a8550] disabled:cursor-not-allowed disabled:bg-[#b7aa8d]"
                           >
-                            {level >= 3 ? 'Tối đa' : `Xây · ${cost}đ / ${definition.woodCost * (level + 1)}g / ${definition.ironCost * (level + 1)}s`}
+                            {level >= 3 ? 'Tối đa' : selectedConstruction ? 'Đang thi công' : requirement ? 'Chưa phù hợp' : 'Khởi công'}
                           </button>
                         </div>
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-[11px] text-[#8a7355]">Chi phí tăng theo cấp công trình; xây dựng tiêu hao tiền đồng, gỗ và sắt theo từng loại công trình.</p>
+                  <p className="mt-2 text-[11px] text-[#8a7355]">Mỗi tỉnh chỉ thi công một công trình tại một thời điểm. Chi phí được trừ khi khởi công; tiến độ tăng theo từng tháng trong game.</p>
                 </section>
               )}
             </div>
