@@ -20,11 +20,11 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
-body { margin: 0; background: var(--dv-paper); color: var(--dv-ink); font-family: 'Inter', sans-serif; }
+body { margin: 0; background: var(--dv-paper); color: var(--dv-ink); font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(81, 109, 69, .45); outline-offset: 2px; }
-.dv-screen { min-height: 100vh; color: var(--dv-ink); background: radial-gradient(ellipse at 18% 12%, rgba(255,255,255,.52), transparent 38%), radial-gradient(ellipse at 85% 80%, rgba(113,132,83,.12), transparent 42%), var(--dv-paper); font-family: 'Crimson Pro', Georgia, serif; }
+.dv-screen { min-height: 100vh; color: var(--dv-ink); background: radial-gradient(ellipse at 18% 12%, rgba(255,255,255,.52), transparent 38%), radial-gradient(ellipse at 85% 80%, rgba(113,132,83,.12), transparent 42%), var(--dv-paper); font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
 .dv-shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 34px 0 52px; }
 .dv-eyebrow { color: var(--dv-muted); font: 700 11px/1.4 Inter, sans-serif; letter-spacing: .22em; text-transform: uppercase; }
 .dv-heading { color: var(--dv-ink); font: 700 clamp(30px, 4vw, 46px)/1.08 'Crimson Pro', Georgia, serif; letter-spacing: .01em; }
@@ -50,3 +50,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .dv-divider { height: 1px; background: linear-gradient(90deg, transparent, var(--dv-line), transparent); }
 .dv-card-label { color: var(--dv-muted); font: 700 10px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
 @media (max-width: 640px) { .dv-shell { width: min(100% - 28px, 1120px); padding: 22px 0 36px; } }
+
+/* Vietnamese glyph-safe defaults and map-first command overlays. */
+html, body, #root { width: 100%; min-height: 100%; }
+button, input, select, textarea { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
