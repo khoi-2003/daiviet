@@ -1,5 +1,3 @@
-import { NATION_LABEL } from '@/game/theme';
-
 interface Props {
   onNewGame: () => void;
   onLoadGame: () => void;
@@ -8,40 +6,36 @@ interface Props {
 
 export default function MainMenu({ onNewGame, onLoadGame, hasSaves }: Props) {
   return (
-    <div className="min-h-screen bg-[#e6d8b5] text-[#3b2d1c] font-serif relative overflow-hidden">
-      <div
-        className="absolute inset-0 pointer-events-none opacity-40"
-        style={{
-          background:
-            'radial-gradient(circle at 20% 20%, rgba(139,90,43,0.15) 0%, transparent 40%), radial-gradient(circle at 80% 70%, rgba(125,155,94,0.18) 0%, transparent 45%)',
-        }}
-      />
-      <div className="relative max-w-3xl mx-auto px-6 py-24 text-center">
-        <p className="text-sm tracking-[0.3em] text-[#8a7355] uppercase">Chiến thuật lịch sử · Thế giới mở</p>
-        <h1 className="mt-4 text-6xl font-bold tracking-wide">Đại Việt 1428</h1>
-        <p className="mt-6 text-lg text-[#6b543c] leading-relaxed max-w-xl mx-auto">
-          Năm Mậu Thân 1428, Lê Lợi lên ngôi sau thắng lợi Lam Sơn. Bạn có thể viết tiếp lịch sử hoặc tự tạo
-          một dòng thời gian hoàn toàn mới cho Đại Việt và các vương quốc lân cận.
-        </p>
-        <div className="mt-12 flex flex-col items-center gap-4">
-          <button
-            onClick={onNewGame}
-            className="w-72 px-8 py-4 rounded bg-[#7d9b5e] text-white text-lg font-semibold tracking-wide hover:bg-[#6a8550] hover:shadow-lg transition-all"
-          >
-            Chiến dịch mới
-          </button>
-          <button
-            onClick={onLoadGame}
-            disabled={!hasSaves}
-            className="w-72 px-8 py-4 rounded border-2 border-[#8b5a2b] text-[#6b543c] text-lg font-semibold tracking-wide hover:bg-[#eee3c8] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Tải ván đã lưu
-          </button>
+    <main className="dv-screen relative isolate overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[.16]" style={{ backgroundImage: 'linear-gradient(rgba(95,72,42,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(95,72,42,.08) 1px, transparent 1px)', backgroundSize: '34px 34px', maskImage: 'linear-gradient(to bottom, black, transparent 82%)' }} />
+      <div aria-hidden="true" className="pointer-events-none absolute -left-28 top-24 h-80 w-80 rounded-full border border-[#9c875f]/30" />
+      <div aria-hidden="true" className="pointer-events-none absolute -left-16 top-36 h-56 w-56 rounded-full border border-[#9c875f]/25" />
+      <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col items-center justify-center px-6 py-16 text-center">
+        <div className="mb-7 flex items-center gap-3">
+          <span className="h-px w-12 bg-[#a78a58]" />
+          <p className="dv-eyebrow">Quốc sử · Chiến lược · Triều chính</p>
+          <span className="h-px w-12 bg-[#a78a58]" />
         </div>
-        <p className="mt-12 text-xs text-[#8a7355]">
-          {NATION_LABEL.daiviet} · Nhà Minh · Lan Xang · Khmer · Champa
+        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full border border-[#a78a58] bg-[#f6f0e2]/70 shadow-[0_8px_28px_rgba(54,42,25,.12)]">
+          <div className="flex h-[76px] w-[76px] items-center justify-center rounded-full border border-[#b9a681] text-4xl text-[#963f32]" aria-hidden="true">大</div>
+        </div>
+        <p className="dv-eyebrow">Đại Việt · Khởi đầu năm 1428</p>
+        <h1 className="mt-3 font-serif text-6xl font-bold tracking-wide text-[#332b20] sm:text-7xl">ĐẠI VIỆT</h1>
+        <p className="mt-2 text-lg font-semibold tracking-[.32em] text-[#8a785d]">1428</p>
+        <div className="my-7 h-px w-40 bg-gradient-to-r from-transparent via-[#a78a58] to-transparent" />
+        <p className="max-w-2xl text-base leading-8 text-[#685943] sm:text-lg">
+          Sau thắng lợi Lam Sơn, một triều đại mới bắt đầu. Hãy dựng lại cơ nghiệp, an định bờ cõi,
+          điều hành triều chính và viết tiếp vận mệnh Đại Việt thời Lê sơ.
         </p>
+        <div className="mt-10 flex w-full max-w-sm flex-col gap-3">
+          <button onClick={onNewGame} className="dv-btn dv-btn-primary min-h-[52px] w-full text-sm tracking-wide">Bắt đầu chiến dịch</button>
+          <button onClick={onLoadGame} disabled={!hasSaves} className="dv-btn dv-btn-secondary min-h-[48px] w-full">Tải chiến dịch đã lưu</button>
+        </div>
+        <div className="mt-12 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs text-[#8a785d]">
+          <span>Đại Việt</span><span>◆</span><span>Nhà Minh</span><span>◆</span><span>Lan Xang</span><span>◆</span><span>Khmer</span><span>◆</span><span>Champa</span>
+        </div>
+        <p className="mt-8 text-[10px] tracking-[.18em] text-[#9b8a6d]">MÔ PHỎNG LỊCH SỬ · THẾ KỶ XV</p>
       </div>
-    </div>
+    </main>
   );
 }
